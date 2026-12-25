@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Sparkles, CheckCircle2, AlertCircle,
   ChevronRight, Loader2, Trash2, Plus, Wand2,
@@ -17,10 +18,68 @@ interface AIWBSItem {
   status: 'not_started';
 }
 
+const SAMPLE_SOWS: { label: string; text: string }[] = [
+  {
+    label: 'Digital Banking',
+    text: `Project: Digital Banking Platform Modernisation
+
+Phase 1: Discovery & Requirements
+The project will begin with a comprehensive discovery phase. The consultant team will conduct stakeholder interviews with all key business units, analyse the existing core banking system architecture, and document the current state process flows.
+
+Phase 2: Solution Design
+Design the target state architecture for the new digital banking platform. This includes designing the API gateway layer, the microservices architecture, and the mobile-first user experience. Develop detailed technical specifications and obtain design approval.
+
+Phase 3: Development & Integration
+Implement the core platform components including customer onboarding module, account management services, and transaction processing engine. Integrate with the existing core banking system via RESTful APIs. Build the mobile application for iOS and Android platforms.
+
+Phase 4: Testing & Quality Assurance
+Conduct comprehensive testing including unit testing, integration testing, performance testing, and user acceptance testing (UAT). Review security posture and perform penetration testing. Resolve all critical and high-severity defects.
+
+Phase 5: Deployment & Go-Live
+Deploy the solution to production environment. Configure monitoring and alerting. Conduct end-user training. Provide hypercare support for 30 days post go-live.`,
+  },
+  {
+    label: 'Cloud Modernization',
+    text: `Project: Enterprise Cloud Modernization
+
+Phase 1: Assessment & Landing Zone
+Analyse current on-premise workloads, network dependencies, and compliance baselines.
+Design the hub-and-spoke cloud landing zone, IAM guardrails, and FinOps tagging framework.
+
+Phase 2: Platform Foundations
+Build reusable Terraform modules, Kubernetes clusters, secrets management, and GitOps CI/CD pipelines.
+Configure centralized observability, log aggregation, and SLO alerting across environments.
+
+Phase 3: Application Migration Waves
+Migrate Wave 1 stateless APIs and Wave 2 relational databases with dual-run verification.
+Test failover resilience, load throughput, and security posture prior to cutover.
+
+Phase 4: Cutover & Hypercare
+Deploy production DNS cutover runbook and validate SLA telemetry.
+Document operational runbooks and train internal SRE teams during 4-week hypercare.`,
+  },
+  {
+    label: 'AI Data Lakehouse',
+    text: `Project: AI Data Lakehouse & Analytics
+
+Phase 1: Data Strategy & Governance
+Review source ERP, CRM, and POS schemas and document data retention requirements.
+Design the medallion lakehouse architecture, catalog taxonomy, and RBAC lineage policy.
+
+Phase 2: Ingestion & Transformation
+Implement CDC and batch ingestion pipelines into Bronze and Silver lakehouse layers.
+Build automated data quality checks, anomaly alerts, and schema drift handlers.
+
+Phase 3: Semantic Layer & BI Enablement
+Develop governed Gold KPI datasets and reusable feature store definitions for ML teams.
+Deploy executive self-service dashboards and run UAT workshops with business analysts.`,
+  },
+];
+
 // ─── Mock AI Parser (replace with real API call when key available) ────────────
 async function parseSOWWithAI(sowText: string): Promise<AIWBSItem[]> {
   // Simulate network delay
-  await new Promise(r => setTimeout(r, 2200));
+  await new Promise(r => setTimeout(r, 800));
 
   // Simple rule-based extraction for demo — replace with Gemini/OpenAI call
   const lines = sowText.split('\n').filter(l => l.trim().length > 10);
@@ -37,6 +96,7 @@ async function parseSOWWithAI(sowText: string): Promise<AIWBSItem[]> {
 
     if (phaseKeywords.test(clean) || clean.length < 50) {
       phaseCount++;
+      taskCount = 0;
       items.push({
         wbs_code: String(phaseCount),
         level: 1,
@@ -91,23 +151,6 @@ export function AISOWParserPage() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [importing, setImporting] = useState(false);
 
-  const SAMPLE_SOW = `Project: Digital Banking Platform Modernisation
-
-Phase 1: Discovery & Requirements
-The project will begin with a comprehensive discovery phase. The consultant team will conduct stakeholder interviews with all key business units, analyse the existing core banking system architecture, and document the current state process flows.
-
-Phase 2: Solution Design
-Design the target state architecture for the new digital banking platform. This includes designing the API gateway layer, the microservices architecture, and the mobile-first user experience. Develop detailed technical specifications and obtain design approval.
-
-Phase 3: Development & Integration
-Implement the core platform components including customer onboarding module, account management services, and transaction processing engine. Integrate with the existing core banking system via RESTful APIs. Build the mobile application for iOS and Android platforms.
-
-Phase 4: Testing & Quality Assurance
-Conduct comprehensive testing including unit testing, integration testing, performance testing, and user acceptance testing (UAT). Review security posture and perform penetration testing. Resolve all critical and high-severity defects.
-
-Phase 5: Deployment & Go-Live
-Deploy the solution to production environment. Configure monitoring and alerting. Conduct end-user training. Provide hypercare support for 30 days post go-live.`;
-
   async function handleParse() {
     if (!sowText.trim()) return;
     setStep('parsing');
@@ -126,19 +169,26 @@ Deploy the solution to production environment. Configure monitoring and alerting
     if (!activeProject) return;
     setImporting(true);
     let created = 0;
+    let lastParentId: string | null = null;
     try {
-      for (const idx of Array.from(selected)) {
-        const item = draftItems[idx];
-        await createWBS.mutateAsync({
+      const sortedIndices = Array.from(selected).sort((a, b) => a - b);
+      for (let pos = 0; pos < sortedIndices.length; pos++) {
+        const item = draftItems[sortedIndices[pos]];
+        const createdEl = await createWBS.mutateAsync({
           project_id: activeProject.id,
+          parent_id: item.level > 1 ? lastParentId : null,
           wbs_code: item.wbs_code,
           level: item.level,
           name: item.name,
           description: item.description || null,
           phase: item.phase || null,
           effort_hours: item.effort_hours || null,
+          sort_order: (pos + 1) * 10,
           status: item.status,
         });
+        if (item.level === 1) {
+          lastParentId = createdEl.id;
+        }
         created++;
       }
       success(`${created} WBS elements imported`, 'Go to the WBS Editor to review and refine.');
@@ -224,11 +274,21 @@ Deploy the solution to production environment. Configure monitoring and alerting
       {step === 'input' && (
         <div className="space-y-4">
           <div className="card p-6 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-sm font-semibold text-foreground">Statement of Work (SOW) Text</label>
-              <button onClick={() => setSowText(SAMPLE_SOW)} className="text-xs text-brand-400 hover:text-brand-300 font-medium">
-                Load sample SOW →
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] text-muted-foreground">Load sample:</span>
+                {SAMPLE_SOWS.map(sample => (
+                  <button
+                    key={sample.label}
+                    type="button"
+                    onClick={() => setSowText(sample.text)}
+                    className="text-xs px-2.5 py-1 rounded-lg border border-brand-500/30 bg-brand-500/10 text-brand-400 hover:bg-brand-500/20 font-medium transition-colors"
+                  >
+                    {sample.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <textarea
               className="input resize-none font-mono text-xs leading-relaxed"
@@ -377,7 +437,7 @@ Deploy the solution to production environment. Configure monitoring and alerting
             <button onClick={() => { setStep('input'); setSowText(''); setDraftItems([]); }} className="btn-secondary">
               Parse another SOW
             </button>
-            <a href="/wbs" className="btn-primary">Go to WBS Editor →</a>
+            <Link to="/wbs" className="btn-primary">Go to WBS Editor →</Link>
           </div>
         </div>
       )}

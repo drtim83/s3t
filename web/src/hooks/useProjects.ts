@@ -20,17 +20,20 @@ export const projectKeys = {
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
 export function useMyProjects() {
+  const { user } = useAuthStore();
   return useQuery({
-    queryKey: ['my-projects'],
-    queryFn: async () => fetchMyProjects(),
+    queryKey: ['my-projects', user?.id ?? ''],
+    enabled: !!user?.id,
+    queryFn: async () => fetchMyProjects(user?.id),
   });
 }
 
 export function useProjects(orgId: string | null) {
+  const { user } = useAuthStore();
   return useQuery({
-    queryKey: projectKeys.all(orgId ?? ''),
-    enabled: !!orgId,
-    queryFn: async () => fetchProjectsByOrg(orgId!),
+    queryKey: [...projectKeys.all(orgId ?? ''), user?.id ?? ''] as const,
+    enabled: !!orgId && !!user?.id,
+    queryFn: async () => fetchProjectsByOrg(orgId!, user?.id),
   });
 }
 

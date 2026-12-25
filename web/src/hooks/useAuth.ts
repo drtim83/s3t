@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -7,12 +8,27 @@ import {
   onAuthStateChanged,
   updateProfile as firebaseUpdateProfile,
 } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import { auth, isFirebaseConfigured } from '../lib/firebase';
 import { ensureProfile, upsertProfile } from '../lib/firestoreService';
-import { useAuthStore } from '../store';
+import {
+  DEMO_USER_PROFILE,
+  getPrimaryDemoProject,
+  isDemoCredentials,
+  seedDemoEngagementData,
+} from '../lib/demoSandbox';
+import { useAuthStore, useUIStore } from '../store';
+
+function assertAuthConfigured(): void {
+  if (!isFirebaseConfigured || !auth) {
+    throw new Error(
+      'Firebase Auth is not configured. Use Demo / demo for Sandbox Mode or set VITE_FIREBASE_* environment variables.'
+    );
+  }
+}
 
 export function useAuth() {
-  const { user, isLoading, setUser, setLoading, clearAuth } = useAuthStore();
+  const qc = useQueryClient();
+  const { user, isLoading, isDemoMode, setUser, setDemoMode, setSessionRole, setLoading, clearAuth } = useAuthStore();
 
   async function loadProfile(userId: string, email?: string | null, displayName?: string | null) {
     try {
@@ -32,12 +48,42 @@ export function useAuth() {
     }
   }
 
+  function enterDemoMode() {
+    seedDemoEngagementData(false);
+    setDemoMode(true);
+    setUser(DEMO_USER_PROFILE);
+    setSessionRole('Admin');
+    setLoading(false);
+    useUIStore.getState().setActiveProject(getPrimaryDemoProject());
+    qc.clear();
+  }
+
   useEffect(() => {
+    if (useAuthStore.getState().isDemoMode) {
+      seedDemoEngagementData(false);
+      if (useAuthStore.getState().user?.id !== DEMO_USER_PROFILE.id) {
+        setUser(DEMO_USER_PROFILE);
+      }
+      if (!useUIStore.getState().activeProject) {
+        useUIStore.getState().setActiveProject(getPrimaryDemoProject());
+      }
+      setLoading(false);
+    }
+
+    if (!isFirebaseConfigured || !auth) {
+      setLoading(false);
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
+        setDemoMode(false);
         await loadProfile(fbUser.uid, fbUser.email, fbUser.displayName);
       } else {
-        clearAuth();
+        // Never wipe an active client-side Demo Sandbox session when Firebase reports no user.
+        if (!useAuthStore.getState().isDemoMode) {
+          clearAuth();
+        }
         setLoading(false);
       }
     });
@@ -46,19 +92,29 @@ export function useAuth() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function signIn(email: string, password: string) {
-    const credential = await signInWithEmailAndPassword(auth, email, password);
+  async function signIn(identifier: string, password: string) {
+    if (isDemoCredentials(identifier, password)) {
+      enterDemoMode();
+      return;
+    }
+    assertAuthConfigured();
+    const credential = await signInWithEmailAndPassword(auth, identifier.trim(), password);
+    setDemoMode(false);
+    qc.clear();
     await loadProfile(credential.user.uid, credential.user.email, credential.user.displayName);
   }
 
   async function signUp(email: string, password: string, fullName: string) {
-    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    assertAuthConfigured();
+    const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
     if (fullName) {
       await firebaseUpdateProfile(credential.user, { displayName: fullName });
     }
+    setDemoMode(false);
+    qc.clear();
     const profile = await upsertProfile({
       id: credential.user.uid,
-      email: email.toLowerCase(),
+      email: email.trim().toLowerCase(),
       full_name: fullName,
       avatar_url: null,
       job_title: 'Solution Architect',
@@ -67,13 +123,18 @@ export function useAuth() {
   }
 
   async function signOut() {
-    await firebaseSignOut(auth);
+    if (!useAuthStore.getState().isDemoMode && isFirebaseConfigured && auth) {
+      await firebaseSignOut(auth);
+    }
     clearAuth();
+    useUIStore.getState().setActiveProject(null);
+    qc.clear();
   }
 
   async function resetPassword(email: string) {
-    await sendPasswordResetEmail(auth, email);
+    assertAuthConfigured();
+    await sendPasswordResetEmail(auth, email.trim());
   }
 
-  return { user, isLoading, signIn, signUp, signOut, resetPassword };
+  return { user, isLoading, isDemoMode, signIn, enterDemoMode, signUp, signOut, resetPassword };
 }

@@ -87,7 +87,7 @@ function InviteModal({ projectId, onClose }: { projectId: string; onClose: () =>
       </div>
       <div>
         <label className="label">Role</label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {(Object.keys(ROLE_CONFIG) as ProjectRole[]).map(r => (
             <button
               key={r} type="button"
@@ -189,7 +189,7 @@ export function UserManagementPage() {
       </div>
 
       {/* Role legend */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {(Object.entries(ROLE_CONFIG) as [ProjectRole, typeof ROLE_CONFIG[ProjectRole]][]).map(([role, cfg]) => (
           <div key={role} className="glass p-3 rounded-xl flex items-center gap-3">
             <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center shrink-0', cfg.color)}>

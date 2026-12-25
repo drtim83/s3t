@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Zap, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Zap, Mail, Lock, Eye, EyeOff, ArrowRight, FlaskConical } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { isDemoCredentials } from '../../lib/demoSandbox';
 import { useToast } from '../../store';
 import { Spinner } from '../../components/ui/Spinner';
 
 export function LoginPage() {
-  const { signIn } = useAuth();
+  const { signIn, enterDemoMode } = useAuth();
   const { success, error: toastError } = useToast();
   const navigate = useNavigate();
 
@@ -19,14 +20,21 @@ export function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!email)    errs.email    = 'Email is required';
+    const isDemo = isDemoCredentials(email, password);
+    if (!email.trim()) errs.email = 'Email or username is required';
+    else if (!isDemo && !email.includes('@')) errs.email = 'Enter a valid email address (or Demo / demo)';
     if (!password) errs.password = 'Password is required';
     if (Object.keys(errs).length) { setErrors(errs); return; }
 
+    setErrors({});
     setLoading(true);
     try {
       await signIn(email, password);
-      success('Welcome back!', 'Signed in successfully.');
+      if (isDemo) {
+        success('Demo Sandbox ready', 'Signed in as Demo (local browser sandbox).');
+      } else {
+        success('Welcome back!', 'Signed in successfully.');
+      }
       navigate('/dashboard');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Login failed';
@@ -34,6 +42,12 @@ export function LoginPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleLaunchDemo() {
+    enterDemoMode();
+    success('Demo Sandbox ready', 'Signed in as Demo (local browser sandbox).');
+    navigate('/dashboard');
   }
 
   return (
@@ -86,9 +100,45 @@ export function LoginPage() {
             <p className="text-muted-foreground mt-2">Access your project workspace</p>
           </div>
 
-          {/* Test Accounts Quick Login */}
+          {/* Interactive Demo Sandbox */}
+          <div className="card p-4 border-amber-500/30 bg-amber-500/5 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0 mt-0.5">
+                <FlaskConical className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-foreground uppercase tracking-widest">Interactive Demo Sandbox</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Username: <span className="font-mono font-semibold text-foreground">Demo</span> · Password: <span className="font-mono font-semibold text-foreground">demo</span> (runs locally in your browser — no production data touched)
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleLaunchDemo}
+                className="btn-primary flex-1 justify-center text-xs py-2"
+              >
+                <FlaskConical className="w-3.5 h-3.5" />
+                Launch Demo Sandbox
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('Demo');
+                  setPassword('demo');
+                  setErrors({});
+                }}
+                className="btn-secondary text-xs py-2 px-3"
+              >
+                Fill Demo / demo
+              </button>
+            </div>
+          </div>
+
+          {/* Firebase Test Accounts Quick Login */}
           <div className="card p-4 border-brand-500/20 bg-brand-500/5 space-y-3">
-            <p className="text-xs font-semibold text-foreground uppercase tracking-widest">Test Accounts</p>
+            <p className="text-xs font-semibold text-foreground uppercase tracking-widest">Firebase Test Accounts</p>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { role: 'Admin', email: 'admin@s3t-demo.com' },
@@ -102,6 +152,7 @@ export function LoginPage() {
                   onClick={() => {
                     setEmail(acc.email);
                     setPassword('Test1234!');
+                    setErrors({});
                   }}
                   className="text-left p-2 rounded-lg border border-border hover:border-brand-500/50 hover:bg-brand-500/10 transition-colors"
                 >
@@ -115,17 +166,17 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label htmlFor="email" className="label">Email address</label>
+              <label htmlFor="email" className="label">Email or Username</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/80" />
                 <input
                   id="email"
-                  type="email"
+                  type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@company.com"
+                  placeholder="you@company.com or Demo"
                   className={`input pl-10 ${errors.email ? 'input-error' : ''}`}
-                  autoComplete="email"
+                  autoComplete="username"
                 />
               </div>
               {errors.email && <p className="text-red-400 text-xs mt-1">{errors.email}</p>}

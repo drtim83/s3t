@@ -5,9 +5,11 @@ import type { Profile, Project, ProjectRole } from '../lib/database.types';
 interface AuthState {
   user: Profile | null;
   sessionRole: ProjectRole | null;
+  isDemoMode: boolean;
   isLoading: boolean;
   setUser: (user: Profile | null) => void;
   setSessionRole: (role: ProjectRole | null) => void;
+  setDemoMode: (v: boolean) => void;
   setLoading: (v: boolean) => void;
   clearAuth: () => void;
 }
@@ -15,11 +17,13 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()((set) => ({
   user: null,
   sessionRole: null,
+  isDemoMode: false,
   isLoading: true,
   setUser: (user) => set({ user }),
   setSessionRole: (role) => set({ sessionRole: role }),
+  setDemoMode: (v) => set({ isDemoMode: v }),
   setLoading: (v) => set({ isLoading: v }),
-  clearAuth: () => set({ user: null, sessionRole: null }),
+  clearAuth: () => set({ user: null, sessionRole: null, isDemoMode: false }),
 }));
 
 // ─── UI Store ────────────────────────────────────────────────────

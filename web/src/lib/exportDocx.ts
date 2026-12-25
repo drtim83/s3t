@@ -16,8 +16,10 @@ export async function generateSOW(
   wbsElements: SOWItem[],
   calcResources: CalcResourceResult[],
   totals: ProjectTotals,
-  config: ProjectEngagementConfig
+  config: ProjectEngagementConfig,
+  fxRate = 1
 ) {
+  const safeRate = Number.isFinite(fxRate) && fxRate > 0 ? fxRate : 1;
   const doc = new Document({
     sections: [
       {
@@ -80,7 +82,7 @@ export async function generateSOW(
           new Paragraph({
             children: [
               new TextRun({ text: "Total Price: ", bold: true }),
-              new TextRun(`${config.sell_currency || 'MYR'} ${totals.revenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
+              new TextRun(`${config.sell_currency || 'MYR'} ${(totals.revenue * safeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
             ],
           }),
         ],
