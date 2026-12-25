@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { MessageSquare, Send, Trash2, Reply, ChevronDown, ChevronRight } from 'lucide-react';
 import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useWBSElements } from '../../hooks/useWBS';
@@ -162,10 +163,13 @@ function DiscussionPanel({ wbsElement }: DiscussionPanelProps) {
 export function DiscussionsPage() {
   const { activeProject } = useUIStore();
   const { data, isLoading } = useWBSElements(activeProject?.id ?? null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const initialWbsId = searchParams.get('wbs');
+  const [selectedId, setSelectedId] = useState<string | null>(initialWbsId);
 
   const flat = data?.flat ?? [];
-  const selected = flat.find(e => e.id === selectedId);
+  const effectiveSelectedId = selectedId ?? (initialWbsId && flat.some(e => e.id === initialWbsId) ? initialWbsId : null);
+  const selected = flat.find(e => e.id === effectiveSelectedId);
 
   if (!activeProject) {
     return (
@@ -184,7 +188,7 @@ export function DiscussionsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* WBS Element list */}
-        <div className="card p-4 space-y-2 h-fit lg:sticky lg:top-6">
+        <div className="card p-4 space-y-2 h-fit lg:sticky lg:top-6 min-w-0">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-3">WBS Elements</p>
           {isLoading ? (
             <div className="space-y-2">{Array.from({length:6}).map((_,i) => <Skeleton key={i} className="h-10" />)}</div>
@@ -194,13 +198,14 @@ export function DiscussionsPage() {
             <button
               key={el.id}
               onClick={() => setSelectedId(el.id)}
-              className={`w-full text-left px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ${
-                selectedId === el.id
+              className={`w-full flex items-center text-left px-3 py-2.5 rounded-xl text-sm transition-all duration-200 min-w-0 ${
+                effectiveSelectedId === el.id
                   ? 'bg-brand-600/20 text-brand-300 border border-brand-500/30'
                   : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
               }`}
+              title={`${el.wbs_code} ${el.name}`}
             >
-              <code className="text-xs text-brand-400 mr-2">{el.wbs_code}</code>
+              <code className="text-xs text-brand-400 mr-2 shrink-0">{el.wbs_code}</code>
               <span className="truncate">{el.name}</span>
             </button>
           ))}

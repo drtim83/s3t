@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { signOut } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { fetchProjects as fetchFirestoreProjects } from '../lib/firestoreService';
+import { DEMO_PROJECTS } from '../lib/demoSandbox';
 import { useAuthStore } from '../store';
 import { Colors, Typography, Spacing, Radius } from '../theme/tokens';
 import type { Project } from '../lib/database.types';
@@ -73,7 +74,7 @@ function ProjectCard({ project }: { project: Project }) {
 
 // ─── Dashboard screen ────────────────────────────────────────────
 export default function DashboardScreen() {
-  const { user, clearAuth } = useAuthStore();
+  const { user, isDemoMode, clearAuth } = useAuthStore();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -81,13 +82,17 @@ export default function DashboardScreen() {
 
   const fetchProjects = useCallback(async () => {
     setError(null);
+    if (isDemoMode) {
+      setProjects(DEMO_PROJECTS);
+      return;
+    }
     try {
       const data = await fetchFirestoreProjects();
       setProjects(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load projects');
     }
-  }, []);
+  }, [isDemoMode]);
 
   useEffect(() => {
     fetchProjects().finally(() => setLoading(false));
@@ -100,7 +105,9 @@ export default function DashboardScreen() {
   };
 
   const handleSignOut = async () => {
-    await signOut(auth);
+    if (!isDemoMode) {
+      await signOut(auth);
+    }
     clearAuth();
   };
 
@@ -147,6 +154,14 @@ export default function DashboardScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {isDemoMode && (
+              <View style={styles.demoBanner}>
+                <Text style={styles.demoBannerText}>
+                  Sandbox Demo Mode (Demo / demo) — sample data only. Tap avatar to exit.
+                </Text>
+              </View>
+            )}
 
             {/* Summary cards */}
             <View style={styles.summaryRow}>
@@ -210,6 +225,20 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.background },
   listContent: { paddingHorizontal: Spacing[4], paddingBottom: Spacing[8] },
+  demoBanner: {
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing[3],
+    paddingVertical: Spacing[2],
+    marginBottom: Spacing[4],
+  },
+  demoBannerText: {
+    color: Colors.foreground,
+    fontSize: Typography.sizes.xs,
+    fontWeight: Typography.weights.medium,
+  },
 
   // Top bar
   topBar: {

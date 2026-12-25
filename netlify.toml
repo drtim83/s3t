@@ -1,10 +1,10 @@
 [build]
   base      = "web"
   command   = "npm run build"
-  publish   = "web/dist"
+  publish   = "dist"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 # SPA fallback — all routes serve index.html
 [[redirects]]

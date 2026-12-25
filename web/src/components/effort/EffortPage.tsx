@@ -25,9 +25,16 @@ export function EffortPage() {
 
   const updateEffort = (resIdx: number, mIdx: number, val: string) => {
     const next = [...resources];
+    const targetLen = Math.max(60, numMonths, mIdx + 1);
+    const padded: (number | null)[] = Array.from(
+      { length: targetLen },
+      (_, i) => next[resIdx].effort[i] ?? null
+    );
+    const parsed = val === '' ? null : parseFloat(val);
+    padded[mIdx] = parsed !== null && !Number.isFinite(parsed) ? null : parsed;
     next[resIdx] = {
       ...next[resIdx],
-      effort: next[resIdx].effort.map((v, i) => i === mIdx ? (val === '' ? null : parseFloat(val)) : v),
+      effort: padded,
     };
     setResources(pid, next);
   };
@@ -166,7 +173,7 @@ export function EffortPage() {
                             className={`w-full bg-transparent text-center outline-none tabular-nums transition-colors
                               ${isOver ? 'text-red-400 font-bold' : 'text-foreground/80'}
                               focus:bg-brand-500/10 rounded`}
-                            value={val === null ? '' : val}
+                            value={val == null ? '' : val}
                             onChange={e => updateEffort(idx, i, e.target.value)}
                           />
                         </td>

@@ -17,15 +17,15 @@ export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.projectId
 );
 
-const app = !getApps().length
-  ? initializeApp(firebaseConfig)
-  : getApp();
+const app = isFirebaseConfigured
+  ? (!getApps().length ? initializeApp(firebaseConfig) : getApp())
+  : null;
 
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+export const auth = app ? getAuth(app) : (null as unknown as ReturnType<typeof getAuth>);
+export const db = app ? getFirestore(app) : (null as unknown as ReturnType<typeof getFirestore>);
 
 export let analytics: ReturnType<typeof getAnalytics> | null = null;
-if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
+if (app && typeof window !== 'undefined' && firebaseConfig.measurementId) {
   isSupported().then((supported) => {
     if (supported) {
       analytics = getAnalytics(app);

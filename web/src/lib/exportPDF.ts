@@ -15,13 +15,16 @@ const DARK  = [15, 15, 23]  as [number, number, number];   // #0f0f17
 const LIGHT = [229, 231, 235] as [number, number, number]; // gray-200
 
 function addHeader(doc: jsPDF, title: string, subtitle: string) {
+  const pageW = doc.internal.pageSize.getWidth();
+  const rightX = pageW - 14;
+
   // Dark header bar
   doc.setFillColor(...DARK);
-  doc.rect(0, 0, 210, 28, 'F');
+  doc.rect(0, 0, pageW, 28, 'F');
 
   // Brand accent line
   doc.setFillColor(...BRAND);
-  doc.rect(0, 28, 210, 2, 'F');
+  doc.rect(0, 28, pageW, 2, 'F');
 
   // Logo text
   doc.setTextColor(255, 255, 255);
@@ -38,23 +41,25 @@ function addHeader(doc: jsPDF, title: string, subtitle: string) {
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
-  doc.text(title, 196, 12, { align: 'right' });
+  doc.text(title, rightX, 12, { align: 'right' });
 
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(156, 163, 175);
-  doc.text(subtitle, 196, 18, { align: 'right' });
+  doc.text(subtitle, rightX, 18, { align: 'right' });
 }
 
 function addFooter(doc: jsPDF, pageNum: number, totalPages: number) {
+  const pageW = doc.internal.pageSize.getWidth();
+  const rightX = pageW - 14;
   const y = doc.internal.pageSize.height - 10;
   doc.setFontSize(7);
   doc.setTextColor(107, 114, 128);
   doc.text(`Created by Dr Ming Chan Tok · S3T Platform · ${new Date().toLocaleDateString('en-MY', { year: 'numeric', month: 'long', day: 'numeric' })}`, 14, y);
-  doc.text(`Page ${pageNum} of ${totalPages}`, 196, y, { align: 'right' });
+  doc.text(`Page ${pageNum} of ${totalPages}`, rightX, y, { align: 'right' });
   // Footer line
   doc.setDrawColor(55, 65, 81);
-  doc.line(14, y - 3, 196, y - 3);
+  doc.line(14, y - 3, rightX, y - 3);
 }
 
 // ─── P&L Summary PDF ─────────────────────────────────────────────────────────
@@ -101,7 +106,7 @@ export async function exportPLSummaryPDF(
   doc.setTextColor(107, 114, 128);
   doc.setFont('helvetica', 'normal');
   doc.text(
-    `Discount: ${((config.global_discount ?? 0) * 100).toFixed(0)}%  ·  Allowance: ${((config.global_allowance ?? 0) * 100).toFixed(0)}%  ·  Currency: ${config.sell_currency ?? 'MYR'}`,
+    `Discount: ${((config.global_discount ?? 0) * 100).toFixed(1)}%  ·  Allowance: ${((config.global_allowance ?? 0) * 100).toFixed(1)}%  ·  Risk Reserve: ${((config.risk_reserve ?? 0) * 100).toFixed(1)}%  ·  Currency: ${config.sell_currency ?? 'MYR'}`,
     14, 58
   );
 

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useCallback } from 'react';
+import { useEffect, useMemo, useCallback, useRef } from 'react';
 import { Globe, RotateCcw } from 'lucide-react';
-import { useUIStore } from '../../store';
+import { useAuthStore, useUIStore } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import { formatCurrency, calcResource, calcTotals } from '../../lib/calculations';
 
@@ -10,6 +10,7 @@ export function ForexPage() {
     forex, setForex, setForexLoading, isForexLoading, secondaryCurrency, setSecondaryCurrency,
     getResources, getRateCard, getConfig, getExpenses,
   } = useEngagementStore();
+  const didAutoFetchRef = useRef(false);
 
   const pid = activeProject?.id ?? '';
   const resources = getResources(pid);
@@ -21,7 +22,10 @@ export function ForexPage() {
     resources.filter(r => r.code).map(r => calcResource(r, config, rateCard)),
     [resources, config, rateCard]
   );
-  const totals = useMemo(() => calcTotals(calcResources, expenses), [calcResources, expenses]);
+  const totals = useMemo(
+    () => calcTotals(calcResources, expenses, config.risk_reserve ?? 0),
+    [calcResources, expenses, config.risk_reserve]
+  );
 
   const fetchRates = useCallback(async () => {
     setForexLoading(true);
@@ -29,7 +33,8 @@ export function ForexPage() {
       const res = await fetch('https://open.er-api.com/v6/latest/MYR');
       const data = await res.json();
       if (data?.rates) {
-        setForex(forex.map(f => data.rates[f.code]
+        const currentForex = useEngagementStore.getState().forex;
+        setForex(currentForex.map(f => data.rates[f.code]
           ? { ...f, rate: data.rates[f.code], is_auto: true }
           : f
         ));
@@ -39,10 +44,14 @@ export function ForexPage() {
     } finally {
       setForexLoading(false);
     }
-  }, [forex, setForex, setForexLoading]);
+  }, [setForex, setForexLoading]);
 
   useEffect(() => {
-    fetchRates();
+    if (didAutoFetchRef.current) return;
+    didAutoFetchRef.current = true;
+    if (!useAuthStore.getState().isDemoMode) {
+      fetchRates();
+    }
   }, [fetchRates]);
 
   return (

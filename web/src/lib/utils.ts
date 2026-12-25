@@ -9,12 +9,16 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatDate(date: string | null | undefined): string {
   if (!date) return '—';
-  return format(new Date(date), 'MMM d, yyyy');
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return '—';
+  return format(d, 'MMM d, yyyy');
 }
 
 export function formatRelative(date: string | null | undefined): string {
   if (!date) return '—';
-  return formatDistanceToNow(new Date(date), { addSuffix: true });
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return '—';
+  return formatDistanceToNow(d, { addSuffix: true });
 }
 
 export function formatHours(hours: number | null | undefined): string {

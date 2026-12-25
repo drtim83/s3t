@@ -13,7 +13,33 @@ import {
   runTransaction,
   writeBatch
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { db, isFirebaseConfigured } from './firebase';
+import { useAuthStore } from '../store';
+import {
+  demoAddMemberByEmail,
+  demoCloneProjectDoc,
+  demoCreateDiscussionDoc,
+  demoCreateProjectDoc,
+  demoCreateWBSElementDoc,
+  demoDeleteDiscussionDoc,
+  demoDeleteProjectDoc,
+  demoDeleteWBSElementDoc,
+  demoEnsureProfile,
+  demoFetchDiscussions,
+  demoFetchMyProjects,
+  demoFetchProject,
+  demoFetchProjectMembers,
+  demoFetchProjectsByOrg,
+  demoFetchSharedProject,
+  demoFetchWBSElement,
+  demoFetchWBSElements,
+  demoGetProfile,
+  demoRemoveMember,
+  demoUpdateMemberRole,
+  demoUpdateProjectDoc,
+  demoUpdateWBSElementDoc,
+  demoUpsertProfile,
+} from './demoSandbox';
 import type {
   Profile,
   Project,
@@ -24,9 +50,23 @@ import type {
   SharedWBSElement
 } from './database.types';
 
+function isDemoMode(): boolean {
+  return useAuthStore.getState().isDemoMode;
+}
+
+function assertFirestoreConfigured(): void {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error(
+      'Cloud Firestore is not configured. Sign in with Demo / demo for Sandbox Mode or configure VITE_FIREBASE_* environment variables.'
+    );
+  }
+}
+
 // ─── User Profile Services ────────────────────────────────────────────────────
 
 export async function getProfile(userId: string): Promise<Profile | null> {
+  if (isDemoMode()) return demoGetProfile(userId);
+  assertFirestoreConfigured();
   const ref = doc(db, 'users', userId);
   const snap = await getDoc(ref);
   if (!snap.exists()) return null;
@@ -34,6 +74,8 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 }
 
 export async function ensureProfile(profile: Partial<Profile> & { id: string }): Promise<Profile> {
+  if (isDemoMode()) return demoEnsureProfile(profile);
+  assertFirestoreConfigured();
   const ref = doc(db, 'users', profile.id);
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -57,6 +99,8 @@ export async function ensureProfile(profile: Partial<Profile> & { id: string }):
 }
 
 export async function upsertProfile(profile: Partial<Profile> & { id: string }): Promise<Profile> {
+  if (isDemoMode()) return demoUpsertProfile(profile);
+  assertFirestoreConfigured();
   const ref = doc(db, 'users', profile.id);
   const existing = await getProfile(profile.id);
   const now = new Date().toISOString();
@@ -77,12 +121,16 @@ export async function upsertProfile(profile: Partial<Profile> & { id: string }):
 // ─── Project Services ────────────────────────────────────────────────────────
 
 export async function fetchMyProjects(): Promise<Project[]> {
+  if (isDemoMode()) return demoFetchMyProjects();
+  assertFirestoreConfigured();
   const q = query(collection(db, 'projects'), orderBy('created_at', 'desc'));
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() } as Project));
 }
 
 export async function fetchProjectsByOrg(orgId: string): Promise<Project[]> {
+  if (isDemoMode()) return demoFetchProjectsByOrg(orgId);
+  assertFirestoreConfigured();
   const q = query(
     collection(db, 'projects'),
     where('org_id', '==', orgId),
@@ -100,6 +148,8 @@ export async function fetchProjectsByOrg(orgId: string): Promise<Project[]> {
 }
 
 export async function fetchProject(projectId: string): Promise<Project> {
+  if (isDemoMode()) return demoFetchProject(projectId);
+  assertFirestoreConfigured();
   const ref = doc(db, 'projects', projectId);
   const snap = await getDoc(ref);
   if (!snap.exists()) throw new Error('Project not found');
@@ -107,6 +157,8 @@ export async function fetchProject(projectId: string): Promise<Project> {
 }
 
 export async function createProjectDoc(payload: Partial<Project>, currentUserId?: string): Promise<Project> {
+  if (isDemoMode()) return demoCreateProjectDoc(payload, currentUserId);
+  assertFirestoreConfigured();
   const now = new Date().toISOString();
   const projectData: Omit<Project, 'id'> = {
     org_id: payload.org_id || 'default-org',
@@ -141,6 +193,8 @@ export async function createProjectDoc(payload: Partial<Project>, currentUserId?
 }
 
 export async function updateProjectDoc(id: string, payload: Partial<Project>): Promise<Project> {
+  if (isDemoMode()) return demoUpdateProjectDoc(id, payload);
+  assertFirestoreConfigured();
   const ref = doc(db, 'projects', id);
   const now = new Date().toISOString();
   const updateData = {
@@ -172,6 +226,8 @@ export async function updateProjectDoc(id: string, payload: Partial<Project>): P
 }
 
 export async function deleteProjectDoc(id: string): Promise<string> {
+  if (isDemoMode()) return demoDeleteProjectDoc(id);
+  assertFirestoreConfigured();
   const ref = doc(db, 'projects', id);
   await deleteDoc(ref);
   return id;
@@ -183,6 +239,8 @@ export async function cloneProjectDoc(
   isTemplate: boolean,
   currentUserId?: string
 ): Promise<string> {
+  if (isDemoMode()) return demoCloneProjectDoc(sourceId, newName, isTemplate, currentUserId);
+  assertFirestoreConfigured();
   const sourceProject = await fetchProject(sourceId);
   const newProject = await createProjectDoc(
     {
@@ -223,6 +281,8 @@ export async function cloneProjectDoc(
 // ─── WBS Services ─────────────────────────────────────────────────────────────
 
 export async function fetchWBSElements(projectId: string): Promise<WBSElement[]> {
+  if (isDemoMode()) return demoFetchWBSElements(projectId);
+  assertFirestoreConfigured();
   const q = query(
     collection(db, 'wbs_elements'),
     where('project_id', '==', projectId),
@@ -240,6 +300,8 @@ export async function fetchWBSElements(projectId: string): Promise<WBSElement[]>
 }
 
 export async function fetchWBSElement(wbsId: string): Promise<WBSElement> {
+  if (isDemoMode()) return demoFetchWBSElement(wbsId);
+  assertFirestoreConfigured();
   const ref = doc(db, 'wbs_elements', wbsId);
   const snap = await getDoc(ref);
   if (!snap.exists()) throw new Error('WBS element not found');
@@ -249,6 +311,8 @@ export async function fetchWBSElement(wbsId: string): Promise<WBSElement> {
 export async function createWBSElementDoc(
   payload: Partial<WBSElement>
 ): Promise<WBSElement> {
+  if (isDemoMode()) return demoCreateWBSElementDoc(payload);
+  assertFirestoreConfigured();
   const now = new Date().toISOString();
   let isShared = false;
   if (payload.is_shared !== undefined) {
@@ -291,6 +355,8 @@ export async function updateWBSElementDoc(
   wbsId: string,
   payload: Partial<WBSElement>
 ): Promise<WBSElement> {
+  if (isDemoMode()) return demoUpdateWBSElementDoc(wbsId, payload);
+  assertFirestoreConfigured();
   const ref = doc(db, 'wbs_elements', wbsId);
   const updateData = {
     ...payload,
@@ -301,6 +367,8 @@ export async function updateWBSElementDoc(
 }
 
 export async function deleteWBSElementDoc(wbsId: string, projectId?: string): Promise<{ id: string; projectId: string }> {
+  if (isDemoMode()) return demoDeleteWBSElementDoc(wbsId, projectId);
+  assertFirestoreConfigured();
   const ref = doc(db, 'wbs_elements', wbsId);
   await deleteDoc(ref);
   return { id: wbsId, projectId: projectId || '' };
@@ -309,6 +377,8 @@ export async function deleteWBSElementDoc(wbsId: string, projectId?: string): Pr
 // ─── Discussion Services ──────────────────────────────────────────────────────
 
 export async function fetchDiscussions(wbsElementId: string): Promise<Discussion[]> {
+  if (isDemoMode()) return demoFetchDiscussions(wbsElementId);
+  assertFirestoreConfigured();
   const q = query(
     collection(db, 'discussions'),
     where('wbs_element_id', '==', wbsElementId),
@@ -335,6 +405,8 @@ export async function fetchDiscussions(wbsElementId: string): Promise<Discussion
 }
 
 export async function createDiscussionDoc(payload: Partial<Discussion>): Promise<Discussion> {
+  if (isDemoMode()) return demoCreateDiscussionDoc(payload);
+  assertFirestoreConfigured();
   const now = new Date().toISOString();
   const data: Omit<Discussion, 'id'> = {
     wbs_element_id: payload.wbs_element_id || '',
@@ -350,6 +422,8 @@ export async function createDiscussionDoc(payload: Partial<Discussion>): Promise
 }
 
 export async function deleteDiscussionDoc(id: string): Promise<string> {
+  if (isDemoMode()) return demoDeleteDiscussionDoc(id);
+  assertFirestoreConfigured();
   const ref = doc(db, 'discussions', id);
   await deleteDoc(ref);
   return id;
@@ -358,6 +432,11 @@ export async function deleteDiscussionDoc(id: string): Promise<string> {
 // ─── Shared Project (Client Portal) ───────────────────────────────────────────
 
 export async function fetchSharedProject(token: string): Promise<SharedProject> {
+  if (isDemoMode() || token.startsWith('demo-')) {
+    const demoShared = await demoFetchSharedProject(token);
+    if (demoShared) return demoShared;
+  }
+  assertFirestoreConfigured();
   const q = query(
     collection(db, 'projects'),
     where('share_token', '==', token),
@@ -419,6 +498,8 @@ export interface FirestoreProjectMember {
 }
 
 export async function fetchProjectMembers(projectId: string): Promise<FirestoreProjectMember[]> {
+  if (isDemoMode()) return demoFetchProjectMembers(projectId);
+  assertFirestoreConfigured();
   const snap = await getDocs(collection(db, 'projects', projectId, 'members'));
   const members = snap.docs.map(d => ({ user_id: d.id, ...d.data() } as { user_id: string; role: ProjectRole }));
 
@@ -439,16 +520,22 @@ export async function fetchProjectMembers(projectId: string): Promise<FirestoreP
 }
 
 export async function updateMemberRole(projectId: string, userId: string, role: ProjectRole): Promise<void> {
+  if (isDemoMode()) return demoUpdateMemberRole(projectId, userId, role);
+  assertFirestoreConfigured();
   const ref = doc(db, 'projects', projectId, 'members', userId);
   await updateDoc(ref, { role });
 }
 
 export async function removeMember(projectId: string, userId: string): Promise<void> {
+  if (isDemoMode()) return demoRemoveMember(projectId, userId);
+  assertFirestoreConfigured();
   const ref = doc(db, 'projects', projectId, 'members', userId);
   await deleteDoc(ref);
 }
 
 export async function addMemberByEmail(projectId: string, email: string, role: ProjectRole): Promise<void> {
+  if (isDemoMode()) return demoAddMemberByEmail(projectId, email, role);
+  assertFirestoreConfigured();
   const q = query(collection(db, 'users'), where('email', '==', email.toLowerCase()));
   const snap = await getDocs(q);
   if (snap.empty) {
