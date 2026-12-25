@@ -87,12 +87,12 @@ export default function DashboardScreen() {
       return;
     }
     try {
-      const data = await fetchFirestoreProjects();
+      const data = await fetchFirestoreProjects(user?.id);
       setProjects(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load projects');
     }
-  }, [isDemoMode]);
+  }, [isDemoMode, user?.id]);
 
   useEffect(() => {
     fetchProjects().finally(() => setLoading(false));

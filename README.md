@@ -14,6 +14,43 @@
 
 ---
 
+## 🧪 Quick Demo Access
+
+### Option A — Interactive Demo Sandbox (Web & Mobile, no backend required)
+
+Sign in without any Firebase configuration or production data access:
+
+- **Accepted credentials** (case-insensitive): `demo` / `demo`, `Demo` / `demo`, or `demo@s3t-demo.com` / `demo`
+- **One-click launch:** Click **Launch Demo Sandbox** on `/auth/login` (web) or **Try Demo Sandbox (Demo / demo)** on the mobile login screen.
+- **Isolation & controls:** Runs entirely in browser `localStorage` with zero Cloud Firestore reads or writes. Use **Reset Demo Data** and **Exit Demo** in the top banner anytime.
+
+**Pre-loaded sample data:**
+- **3 projects + 1 template:**
+  - *Enterprise Cloud Modernization* (`active`, public share link `/share/demo-cloud-modernization`)
+  - *AI Data Lakehouse & Analytics* (`draft`, T&M)
+  - *Core Banking API & Mobile Refresh* (`on_hold`, fixed-price with overdue/blocked WBS tasks)
+  - *Cloud Migration Blueprint (Template)* (`is_template: true`)
+- **5 Simulator presets:** *Baseline Plan*, *Competitive Bid*, *Fixed-Price Risk Shield*, *Scope Creep (+20% Overrun)*, and *Offshore Blended Factory*, plus effort-overrun/cost-shift sliders and a Fixed Price / T&M toggle.
+- **3 AI SOW Parser quick-load presets:** *Digital Banking*, *Cloud Modernization*, and *AI Data Lakehouse*.
+
+### Option B — Firebase Auth Test Accounts (Real Firebase backend, optional)
+
+To test against a real Firebase project instead of the local sandbox, provision these accounts via [`scripts/seed-firebase-demo-users.mjs`](scripts/seed-firebase-demo-users.mjs) (see [Section 5](#5-netlify-deployment--seeding-firebase-demo-accounts)):
+
+| Role | Email |
+| :--- | :--- |
+| Admin | `admin@s3t-demo.com` |
+| Pre Sales Solution Architect | `user@s3t-demo.com` |
+| Approver | `approver@s3t-demo.com` |
+| Auditor | `auditor@s3t-demo.com` |
+| Demo User | `demo@s3t-demo.com` |
+
+- **Default password:** `Test1234!` (override via `DEMO_PASSWORD`, minimum 8 characters).
+- **Important distinction:** `demo` / `demo` always enters the local **Demo Sandbox** (Firebase Auth requires passwords of at least 6 characters). Signing in with `demo@s3t-demo.com` + `Test1234!` (or any other `@s3t-demo.com` account above) authenticates against Firebase Auth once provisioned.
+- **Security note:** Deploy the hardened `firestore.rules` (`firebase deploy --only firestore:rules`) before exposing shared Firebase accounts publicly.
+
+---
+
 ## 🚀 Key Features
 
 - **Project Scoping & WBS Editor:** Hierarchical Work Breakdown Structure (WBS) with task estimation, dependencies, roles, and automated cost rollups.
@@ -52,7 +89,7 @@
 ## 💻 Getting Started
 
 ### Prerequisites
-- Node.js >= 18
+- Node.js >= 22
 - npm or yarn
 
 ### 1. Web Application
@@ -60,7 +97,7 @@
 ```bash
 cd web
 npm install
-cp .env.example .env
+cp .env.example .env   # Optional if only using the demo / demo sandbox
 npm run dev
 ```
 
@@ -97,15 +134,14 @@ Deploy the rules in `firestore.rules` via the Firebase Console or Firebase CLI:
 firebase deploy --only firestore:rules
 ```
 
-### 5. Demo Sandbox (`Demo` / `demo`) & Netlify Deployment
+### 5. Netlify Deployment & Seeding Firebase Demo Accounts
 
-- **Interactive Demo Sandbox (Web & Mobile):** Sign in with username `Demo` and password `demo` (or click **Launch Demo Sandbox** on `/auth/login`). All sample projects, WBS trees, financials, procurement items, discussions, members, and the shared proposal link (`/share/demo-cloud-modernization`) run locally in `localStorage` with zero Cloud Firestore writes.
-- **Netlify Deployment (`master`):** [netlify.toml](netlify.toml) builds `web/` with Node 22 (`base = "web"`, `publish = "dist"`). In Netlify Site Settings, configure the `VITE_FIREBASE_*` environment variables and trigger a deploy from `master`.
-- **Firebase Auth Demo Accounts:** To provision the standard Firebase Auth accounts (`admin@s3t-demo.com`, `user@s3t-demo.com`, `approver@s3t-demo.com`, `auditor@s3t-demo.com`, and `demo@s3t-demo.com`), set `VITE_FIREBASE_API_KEY` (or populate `web/.env`) and run:
+- **Netlify Deployment (`master`):** [`netlify.toml`](netlify.toml) builds `web/` with Node 22 (`base = "web"`, `publish = "dist"`). In Netlify Site Settings, configure the `VITE_FIREBASE_*` environment variables and trigger a deploy from `master`.
+- **Seeding Firebase Auth Accounts:** To provision the accounts listed in [Quick Demo Access](#option-b--firebase-auth-test-accounts-real-firebase-backend-optional), set `VITE_FIREBASE_API_KEY` (or populate `web/.env`) and run:
   ```bash
   node scripts/seed-firebase-demo-users.mjs
   ```
-  Override the default password (`Test1234!`) via `DEMO_PASSWORD` (minimum 8 characters), or create accounts individually via `/auth/signup` or the Firebase Console.
+  Override the default password (`Test1234!`) via `DEMO_PASSWORD` (minimum 8 characters), or create accounts individually via `/auth/signup` or the Firebase Console. Deploy the hardened `firestore.rules` (`firebase deploy --only firestore:rules`) before exposing shared Firebase accounts publicly.
 
 ---
 

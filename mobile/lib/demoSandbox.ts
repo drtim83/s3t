@@ -38,6 +38,7 @@ export const DEMO_PROJECTS: Project[] = [
     is_template: false,
     is_shared: true,
     share_token: 'demo-cloud-modernization',
+    member_ids: [DEMO_USER_PROFILE.id],
   },
   {
     id: 'demo-proj-2',
@@ -55,6 +56,7 @@ export const DEMO_PROJECTS: Project[] = [
     is_template: false,
     is_shared: false,
     share_token: null,
+    member_ids: [DEMO_USER_PROFILE.id],
   },
   {
     id: 'demo-proj-3',
@@ -72,6 +74,7 @@ export const DEMO_PROJECTS: Project[] = [
     is_template: false,
     is_shared: false,
     share_token: null,
+    member_ids: [DEMO_USER_PROFILE.id],
   },
   {
     id: 'demo-proj-tpl-1',
@@ -89,5 +92,6 @@ export const DEMO_PROJECTS: Project[] = [
     is_template: true,
     is_shared: false,
     share_token: null,
+    member_ids: [DEMO_USER_PROFILE.id],
   },
 ];

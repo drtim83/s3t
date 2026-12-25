@@ -102,9 +102,9 @@ export function EffortPage() {
             {/* Header */}
             <thead className="sticky top-0 z-30">
               <tr className="bg-card border-b border-border text-muted-foreground uppercase tracking-wider text-[10px]">
-                <th className="px-3 py-3 text-center font-bold border-r border-border sticky left-0 z-40 bg-card w-8">#</th>
-                <th className="px-3 py-3 text-left font-bold border-r border-border sticky left-8 z-40 bg-card min-w-[180px]">Resource Name</th>
-                <th className="px-3 py-3 text-left font-bold border-r border-border sticky left-[220px] z-40 bg-card min-w-[160px]">Job Code</th>
+                <th className="px-2 py-3 text-center font-bold border-r border-border sticky left-0 z-40 bg-card w-10 min-w-[40px] max-w-[40px]">#</th>
+                <th className="px-3 py-3 text-left font-bold border-r border-border sticky left-[40px] z-40 bg-card w-[180px] min-w-[180px] max-w-[180px]">Resource Name</th>
+                <th className="px-3 py-3 text-left font-bold border-r border-border sticky left-[220px] z-40 bg-card w-[170px] min-w-[170px] max-w-[170px] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]">Job Code</th>
                 <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[60px]">Per Diem</th>
                 <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[60px]">Travel</th>
                 <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[60px]">Stay</th>
@@ -114,7 +114,7 @@ export function EffortPage() {
                     {getMonthLabel(config.start_date ?? '', i)}
                   </th>
                 ))}
-                <th className="px-3 py-3 text-center font-bold bg-emerald-900/30 text-emerald-300 sticky right-0 z-40 min-w-[70px]">PM Total</th>
+                <th className="px-3 py-3 text-center font-bold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border-l border-emerald-500/30 sticky right-0 z-40 min-w-[76px] shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.2)]">PM Total</th>
               </tr>
             </thead>
 
@@ -123,20 +123,20 @@ export function EffortPage() {
                 const totalPM = (res.effort as (number | null)[]).reduce((s: number, v) => s + (v ?? 0), 0);
                 return (
                   <tr key={res.id ?? idx} className="border-b border-border hover:bg-muted/50 group transition-colors">
-                    <td className="px-3 py-2 text-center text-muted-foreground/80 sticky left-0 z-20 bg-card group-hover:bg-muted/50 border-r border-border">
+                    <td className="px-2 py-2 text-center text-muted-foreground/80 sticky left-0 z-20 bg-card group-hover:bg-muted border-r border-border w-10 min-w-[40px] max-w-[40px]">
                       <button onClick={() => deleteResource(idx)} className="text-gray-600 hover:text-red-400 transition-colors">
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </td>
-                    <td className="px-3 py-2 sticky left-8 z-20 bg-card group-hover:bg-muted/50 border-r border-border">
+                    <td className="px-3 py-2 sticky left-[40px] z-20 bg-card group-hover:bg-muted border-r border-border w-[180px] min-w-[180px] max-w-[180px]">
                       <input
-                        className="bg-transparent outline-none text-gray-200 w-full placeholder-gray-600 focus:text-foreground"
+                        className="bg-transparent outline-none text-foreground w-full placeholder:text-muted-foreground/60 focus:text-foreground"
                         placeholder="Resource name…"
                         value={res.name}
                         onChange={e => updateResource(idx, { name: e.target.value })}
                       />
                     </td>
-                    <td className="px-3 py-2 sticky left-[220px] z-20 bg-card group-hover:bg-muted/50 border-r border-border">
+                    <td className="px-3 py-2 sticky left-[220px] z-20 bg-card group-hover:bg-muted border-r border-border w-[170px] min-w-[170px] max-w-[170px] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]">
                       <select
                         className="bg-transparent outline-none text-brand-400 font-mono w-full cursor-pointer"
                         value={res.code}
@@ -149,7 +149,7 @@ export function EffortPage() {
                       </select>
                     </td>
                     {(['per_diem', 'travel', 'stay', 'cola'] as const).map(field => (
-                      <td key={field} className="px-1 py-2 border-r border-border bg-card/50 group-hover:bg-muted/50">
+                      <td key={field} className="px-1 py-2 border-r border-border bg-card group-hover:bg-muted">
                         <input
                           type="number"
                           step="100"
@@ -179,7 +179,7 @@ export function EffortPage() {
                         </td>
                       );
                     })}
-                    <td className="px-3 py-2 text-center font-bold text-emerald-300 tabular-nums sticky right-0 bg-emerald-900/20 border-l border-emerald-800/30">
+                    <td className="px-3 py-2 text-center font-bold text-emerald-700 dark:text-emerald-300 tabular-nums sticky right-0 z-20 bg-emerald-50 dark:bg-emerald-950 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900 border-l border-emerald-500/30 shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.2)]">
                       {formatPM(totalPM as number)}
                     </td>
                   </tr>
@@ -190,13 +190,13 @@ export function EffortPage() {
             {/* Footer totals */}
             <tfoot className="sticky bottom-0 z-30">
               <tr className="bg-secondary border-t border-input text-foreground/80 font-bold">
-                <td colSpan={7} className="px-4 py-2.5 text-right text-[10px] uppercase tracking-widest text-muted-foreground/80 sticky left-0 bg-secondary">Month Totals</td>
+                <td colSpan={7} className="px-4 py-2.5 text-right text-[10px] uppercase tracking-widest text-muted-foreground/80 sticky left-0 z-30 bg-secondary shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]">Month Totals</td>
                 {monthTotals.map((total, i) => (
                   <td key={i} className="px-2 py-2.5 text-center tabular-nums border-r border-border text-brand-300">
                     {total > 0 ? total.toFixed(1) : <span className="text-gray-600">—</span>}
                   </td>
                 ))}
-                <td className="px-3 py-2.5 text-center tabular-nums text-emerald-300 sticky right-0 bg-emerald-900/30">
+                <td className="px-3 py-2.5 text-center tabular-nums text-emerald-700 dark:text-emerald-300 sticky right-0 z-30 bg-emerald-100 dark:bg-emerald-950 border-l border-emerald-500/30 shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.2)]">
                   {grandTotal.toFixed(1)}
                 </td>
               </tr>

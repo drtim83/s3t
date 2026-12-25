@@ -94,6 +94,7 @@ function makeSeedData(): SandboxData {
       is_template: false,
       is_shared: true,
       share_token: 'demo-cloud-modernization',
+      member_ids: [DEMO_USER_PROFILE.id, DEMO_PM_PROFILE.id, DEMO_CONTRIB_PROFILE.id],
     },
     {
       id: 'demo-proj-2',
@@ -111,6 +112,7 @@ function makeSeedData(): SandboxData {
       is_template: false,
       is_shared: false,
       share_token: null,
+      member_ids: [DEMO_USER_PROFILE.id, DEMO_PM_PROFILE.id, DEMO_CONTRIB_PROFILE.id],
     },
     {
       id: 'demo-proj-3',
@@ -128,6 +130,7 @@ function makeSeedData(): SandboxData {
       is_template: false,
       is_shared: false,
       share_token: null,
+      member_ids: [DEMO_USER_PROFILE.id, DEMO_PM_PROFILE.id, DEMO_CONTRIB_PROFILE.id],
     },
     {
       id: 'demo-proj-tpl-1',
@@ -145,6 +148,7 @@ function makeSeedData(): SandboxData {
       is_template: true,
       is_shared: false,
       share_token: null,
+      member_ids: [DEMO_USER_PROFILE.id],
     },
   ];
 
@@ -623,6 +627,7 @@ function makeSeedData(): SandboxData {
   const discussions: Discussion[] = [
     {
       id: 'demo-disc-1',
+      project_id: 'demo-proj-1',
       wbs_element_id: 'demo-wbs-100',
       parent_comment_id: null,
       author_id: DEMO_USER_PROFILE.id,
@@ -638,6 +643,7 @@ function makeSeedData(): SandboxData {
     },
     {
       id: 'demo-disc-2',
+      project_id: 'demo-proj-1',
       wbs_element_id: 'demo-wbs-100',
       parent_comment_id: 'demo-disc-1',
       author_id: DEMO_PM_PROFILE.id,
@@ -653,6 +659,7 @@ function makeSeedData(): SandboxData {
     },
     {
       id: 'demo-disc-3',
+      project_id: 'demo-proj-1',
       wbs_element_id: 'demo-wbs-220',
       parent_comment_id: null,
       author_id: DEMO_PM_PROFILE.id,
@@ -1162,6 +1169,7 @@ export async function demoCreateProjectDoc(
     is_template: payload.is_template ?? false,
     is_shared: payload.is_shared ?? false,
     share_token: payload.share_token ?? null,
+    member_ids: [creatorId],
   };
   data.projects.unshift(project);
   const creatorProfile = data.profiles[creatorId] ?? DEMO_USER_PROFILE;
@@ -1364,7 +1372,11 @@ function attachAuthor(item: Discussion, profiles: Record<string, Profile>): Disc
   };
 }
 
-export async function demoFetchDiscussions(wbsElementId: string): Promise<Discussion[]> {
+export async function demoFetchDiscussions(
+  wbsElementId: string,
+  _projectId?: string
+): Promise<Discussion[]> {
+  void _projectId;
   const data = loadSandbox();
   const all = data.discussions
     .filter((d) => d.wbs_element_id === wbsElementId)
@@ -1384,9 +1396,13 @@ export async function demoCreateDiscussionDoc(
   const now = new Date().toISOString();
   const authorId = payload.author_id || DEMO_USER_PROFILE.id;
   const authorProfile = data.profiles[authorId] ?? DEMO_USER_PROFILE;
+  const wbsElementId = payload.wbs_element_id || '';
+  const resolvedProjectId =
+    payload.project_id || data.wbs_elements.find((w) => w.id === wbsElementId)?.project_id || '';
   const item: Discussion = {
     id: makeId('demo-disc'),
-    wbs_element_id: payload.wbs_element_id || '',
+    project_id: resolvedProjectId,
+    wbs_element_id: wbsElementId,
     parent_comment_id: payload.parent_comment_id || null,
     author_id: authorId,
     body: payload.body || '',
@@ -1471,6 +1487,14 @@ export async function demoRemoveMember(projectId: string, userId: string): Promi
   const data = loadSandbox();
   const list = data.members[projectId] ?? [];
   data.members[projectId] = list.filter((m) => m.user_id !== userId);
+  const pIdx = data.projects.findIndex((p) => p.id === projectId);
+  if (pIdx !== -1) {
+    data.projects[pIdx] = {
+      ...data.projects[pIdx],
+      member_ids: (data.projects[pIdx].member_ids ?? []).filter((id) => id !== userId),
+      updated_at: new Date().toISOString(),
+    };
+  }
   saveSandbox(data);
 }
 
@@ -1516,5 +1540,15 @@ export async function demoAddMemberByEmail(
     auth_email: cleanEmail,
   });
   data.members[projectId] = filtered;
+  const pIdx = data.projects.findIndex((p) => p.id === projectId);
+  if (pIdx !== -1) {
+    const existingIds = new Set(data.projects[pIdx].member_ids ?? []);
+    existingIds.add(userId);
+    data.projects[pIdx] = {
+      ...data.projects[pIdx],
+      member_ids: Array.from(existingIds),
+      updated_at: new Date().toISOString(),
+    };
+  }
   saveSandbox(data);
 }

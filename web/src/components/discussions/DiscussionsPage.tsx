@@ -13,10 +13,11 @@ import type { Discussion, WBSElement } from '../../lib/database.types';
 interface CommentProps {
   comment: Discussion;
   wbsElementId: string;
+  projectId: string;
   depth?: number;
 }
 
-function Comment({ comment, wbsElementId, depth = 0 }: CommentProps) {
+function Comment({ comment, wbsElementId, projectId, depth = 0 }: CommentProps) {
   const { user } = useAuthStore();
   const [showReply, setShowReply] = useState(false);
   const [showReplies, setShowReplies] = useState(true);
@@ -29,6 +30,7 @@ function Comment({ comment, wbsElementId, depth = 0 }: CommentProps) {
     e.preventDefault();
     if (!replyText.trim()) return;
     await createDiscussion.mutateAsync({
+      project_id: projectId,
       wbs_element_id: wbsElementId,
       parent_comment_id: comment.id,
       body: replyText.trim(),
@@ -93,7 +95,7 @@ function Comment({ comment, wbsElementId, depth = 0 }: CommentProps) {
         </div>
       </div>
       {showReplies && hasReplies && comment.replies!.map(reply => (
-        <Comment key={reply.id} comment={reply} wbsElementId={wbsElementId} depth={depth + 1} />
+        <Comment key={reply.id} comment={reply} wbsElementId={wbsElementId} projectId={projectId} depth={depth + 1} />
       ))}
     </div>
   );
@@ -104,7 +106,7 @@ interface DiscussionPanelProps { wbsElement: WBSElement; }
 
 function DiscussionPanel({ wbsElement }: DiscussionPanelProps) {
   const { user } = useAuthStore();
-  const { data: comments, isLoading } = useDiscussions(wbsElement.id);
+  const { data: comments, isLoading } = useDiscussions(wbsElement.id, wbsElement.project_id);
   const createDiscussion = useCreateDiscussion();
   const [body, setBody] = useState('');
 
@@ -112,6 +114,7 @@ function DiscussionPanel({ wbsElement }: DiscussionPanelProps) {
     e.preventDefault();
     if (!body.trim() || !user) return;
     await createDiscussion.mutateAsync({
+      project_id: wbsElement.project_id,
       wbs_element_id: wbsElement.id,
       body: body.trim(),
       author_id: user.id,
@@ -134,7 +137,7 @@ function DiscussionPanel({ wbsElement }: DiscussionPanelProps) {
       ) : (
         <div className="divide-y divide-surface-700">
           {(comments ?? []).map(comment => (
-            <Comment key={comment.id} comment={comment} wbsElementId={wbsElement.id} />
+            <Comment key={comment.id} comment={comment} wbsElementId={wbsElement.id} projectId={wbsElement.project_id} />
           ))}
         </div>
       )}
