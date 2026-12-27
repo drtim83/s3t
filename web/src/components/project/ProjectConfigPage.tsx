@@ -28,7 +28,7 @@ function Field({ label, value, onChange, type = 'text', step, readOnly, tooltip 
 
 export function ProjectConfigPage() {
   const { activeProject, setActiveProject } = useUIStore();
-  const { getConfig, updateConfig, forex } = useEngagementStore();
+  const { getConfig, updateConfig, setConfig, getRateCard, setRateCard, getResources, setResources, getExpenses, setExpenses, forex } = useEngagementStore();
   const clone = useCloneProject();
   const updateProject = useUpdateProject();
   const { success, error: toastError } = useToast();
@@ -43,6 +43,7 @@ export function ProjectConfigPage() {
   const endDate = useMemo(() => {
     if (!config.start_date || !config.duration_months) return '—';
     const d = new Date(config.start_date);
+    if (isNaN(d.getTime())) return '—';
     d.setMonth(d.getMonth() + (config.duration_months ?? 0));
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }, [config.start_date, config.duration_months]);
@@ -59,16 +60,38 @@ export function ProjectConfigPage() {
   const upd = <K extends keyof ProjectEngagementConfig>(field: K, value: ProjectEngagementConfig[K]) =>
     updateConfig(pid, { [field]: value } as Partial<ProjectEngagementConfig>);
 
+  const updInt = (field: 'duration_months' | 'hours_per_month', raw: string) => {
+    if (raw === '') { upd(field, 0); return; }
+    const n = parseInt(raw, 10);
+    if (Number.isFinite(n)) upd(field, Math.max(0, n));
+  };
+
+  const updPct = (field: 'risk_reserve' | 'global_discount' | 'global_allowance', raw: string) => {
+    if (raw === '') { upd(field, 0); return; }
+    const n = parseFloat(raw);
+    if (Number.isFinite(n)) upd(field, Math.max(0, n) / 100);
+  };
+
+  const fmtPctInput = (val?: number) => Math.round(((val ?? 0) * 1000)) / 10;
+
   async function handleClone(isTemplate: boolean) {
     if (!activeProject) return;
     setCloning(true);
     try {
       const newName = isTemplate ? `${activeProject.name} (Template)` : `${activeProject.name} (Scenario B)`;
-      await clone.mutateAsync({
+      const newProjectId = await clone.mutateAsync({
         sourceId: activeProject.id,
         newName,
         isTemplate
       });
+      // Copy engagement-level financial data to the cloned project
+      const srcRateCard = getRateCard(activeProject.id).map(r => ({ ...r, project_id: newProjectId }));
+      const srcResources = getResources(activeProject.id).map(r => ({ ...r, project_id: newProjectId, effort: [...r.effort] }));
+      const srcExpenses = getExpenses(activeProject.id).map(e => ({ ...e, project_id: newProjectId }));
+      setRateCard(newProjectId, srcRateCard);
+      setResources(newProjectId, srcResources);
+      setExpenses(newProjectId, srcExpenses);
+      setConfig(newProjectId, { ...config, project_name: newName });
       success(isTemplate ? 'Template created' : 'Scenario duplicated', newName);
     } catch (err: unknown) {
       toastError('Failed to duplicate', errMsg(err));
@@ -150,8 +173,8 @@ export function ProjectConfigPage() {
         <div className="card p-6 space-y-4">
           <h3 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Timeline & Effort</h3>
           <Field label="Start Date" type="date" value={config.start_date} onChange={v => upd('start_date', v)} />
-          <Field label="Duration (Months)" type="number" value={config.duration_months} onChange={v => upd('duration_months', parseInt(v))} />
-          <Field label="Hours per Month" type="number" value={config.hours_per_month} onChange={v => upd('hours_per_month', parseInt(v))} />
+          <Field label="Duration (Months)" type="number" value={config.duration_months ?? 0} onChange={v => updInt('duration_months', v)} />
+          <Field label="Hours per Month" type="number" value={config.hours_per_month ?? 0} onChange={v => updInt('hours_per_month', v)} />
           <div className="flex justify-between items-center pt-2 border-t border-border">
             <span className="text-sm text-muted-foreground/80">End Date (Calc)</span>
             <span className="text-sm font-bold text-foreground">{endDate}</span>
@@ -163,20 +186,20 @@ export function ProjectConfigPage() {
           <h3 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Commercial Terms</h3>
           <Field
             label="Risk Reserve (%)" type="number" step="0.1"
-            value={((config.risk_reserve ?? 0) * 100).toFixed(1)}
-            onChange={v => upd('risk_reserve', parseFloat(v) / 100)}
+            value={fmtPctInput(config.risk_reserve)}
+            onChange={v => updPct('risk_reserve', v)}
             tooltip="Contingency buffer for unforeseen delivery risks."
           />
           <Field
             label="Global Discount (%)" type="number" step="0.1"
-            value={((config.global_discount ?? 0) * 100).toFixed(1)}
-            onChange={v => upd('global_discount', parseFloat(v) / 100)}
+            value={fmtPctInput(config.global_discount)}
+            onChange={v => updPct('global_discount', v)}
             tooltip="Negotiated reduction applied across all resource list prices."
           />
           <Field
             label="Global Allowance (%)" type="number" step="0.1"
-            value={((config.global_allowance ?? 0) * 100).toFixed(1)}
-            onChange={v => upd('global_allowance', parseFloat(v) / 100)}
+            value={fmtPctInput(config.global_allowance)}
+            onChange={v => updPct('global_allowance', v)}
             tooltip="Contractual uplift for travel, overheads, or management fees."
           />
           <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">

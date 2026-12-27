@@ -35,8 +35,16 @@ export function WBSAnalyticsPage() {
     resources.filter(r => r.code).map(r => calcResource(r, config, rateCard)),
     [resources, config, rateCard]
   );
-  const s3tTotals = useMemo(() => calcTotals(calcResources, expenses), [calcResources, expenses]);
+  const s3tTotals = useMemo(
+    () => calcTotals(calcResources, expenses, config.risk_reserve ?? 0),
+    [calcResources, expenses, config.risk_reserve]
+  );
   const marginPct = s3tTotals.revenue > 0 ? s3tTotals.margin / s3tTotals.revenue : 0;
+
+  const leafItems = useMemo(() => {
+    const parentIds = new Set(flat.map(e => e.parent_id).filter(Boolean));
+    return flat.filter(e => !parentIds.has(e.id));
+  }, [flat]);
 
   // WBS: Effort by Level
   const effortByLevel = useMemo(() => {
@@ -50,17 +58,17 @@ export function WBSAnalyticsPage() {
     }));
   }, [flat]);
 
-  // WBS: Effort by Phase
+  // WBS: Effort by Phase (leaf nodes only to avoid double-counting parent rollups)
   const effortByPhase = useMemo(() => {
     const groups: Record<string, number> = {};
-    flat.forEach(e => {
+    leafItems.forEach(e => {
       const phase = e.phase ?? 'Unassigned';
       groups[phase] = (groups[phase] ?? 0) + (e.effort_hours ?? 0);
     });
     return Object.entries(groups)
       .map(([name, hours]) => ({ name, hours: Math.round(hours) }))
       .sort((a, b) => b.hours - a.hours);
-  }, [flat]);
+  }, [leafItems]);
 
   // WBS: Status distribution for pie
   const statusPie = useMemo(() => {
@@ -73,9 +81,9 @@ export function WBSAnalyticsPage() {
     }));
   }, [flat]);
 
-  // WBS: Elements by completion
-  const totalHours = flat.reduce((s, e) => s + (e.effort_hours ?? 0), 0);
-  const completedHours = flat.filter(e => e.status === 'completed').reduce((s, e) => s + (e.effort_hours ?? 0), 0);
+  // WBS: Elements by completion (leaf nodes only)
+  const totalHours = leafItems.reduce((s, e) => s + (e.effort_hours ?? 0), 0);
+  const completedHours = leafItems.filter(e => e.status === 'completed').reduce((s, e) => s + (e.effort_hours ?? 0), 0);
   const overdue = flat.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed').length;
 
   if (!activeProject) {
@@ -184,7 +192,7 @@ export function WBSAnalyticsPage() {
                 <span className="text-foreground font-bold">{item.fmt}</span>
               </div>
               <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                <div className={`h-full ${item.color} rounded-full transition-all duration-700`} style={{ width: `${Math.min(100, item.pct * 100)}%` }} />
+                <div className={`h-full ${item.color} rounded-full transition-all duration-700`} style={{ width: `${Math.max(0, Math.min(100, item.pct * 100))}%` }} />
               </div>
             </div>
           ))}

@@ -11,9 +11,38 @@ import {
   where,
   orderBy,
   runTransaction,
-  writeBatch
+  writeBatch,
+  arrayUnion,
+  arrayRemove,
+  limit,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db, isFirebaseConfigured } from './firebase';
+import { useAuthStore } from '../store';
+import {
+  demoAddMemberByEmail,
+  demoCloneProjectDoc,
+  demoCreateDiscussionDoc,
+  demoCreateProjectDoc,
+  demoCreateWBSElementDoc,
+  demoDeleteDiscussionDoc,
+  demoDeleteProjectDoc,
+  demoDeleteWBSElementDoc,
+  demoEnsureProfile,
+  demoFetchDiscussions,
+  demoFetchMyProjects,
+  demoFetchProject,
+  demoFetchProjectMembers,
+  demoFetchProjectsByOrg,
+  demoFetchSharedProject,
+  demoFetchWBSElement,
+  demoFetchWBSElements,
+  demoGetProfile,
+  demoRemoveMember,
+  demoUpdateMemberRole,
+  demoUpdateProjectDoc,
+  demoUpdateWBSElementDoc,
+  demoUpsertProfile,
+} from './demoSandbox';
 import type {
   Profile,
   Project,
@@ -24,9 +53,23 @@ import type {
   SharedWBSElement
 } from './database.types';
 
+function isDemoMode(): boolean {
+  return useAuthStore.getState().isDemoMode;
+}
+
+function assertFirestoreConfigured(): void {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error(
+      'Cloud Firestore is not configured. Sign in with Demo / demo for Sandbox Mode or configure VITE_FIREBASE_* environment variables.'
+    );
+  }
+}
+
 // ─── User Profile Services ────────────────────────────────────────────────────
 
 export async function getProfile(userId: string): Promise<Profile | null> {
+  if (isDemoMode()) return demoGetProfile(userId);
+  assertFirestoreConfigured();
   const ref = doc(db, 'users', userId);
   const snap = await getDoc(ref);
   if (!snap.exists()) return null;
@@ -34,6 +77,8 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 }
 
 export async function ensureProfile(profile: Partial<Profile> & { id: string }): Promise<Profile> {
+  if (isDemoMode()) return demoEnsureProfile(profile);
+  assertFirestoreConfigured();
   const ref = doc(db, 'users', profile.id);
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -57,6 +102,8 @@ export async function ensureProfile(profile: Partial<Profile> & { id: string }):
 }
 
 export async function upsertProfile(profile: Partial<Profile> & { id: string }): Promise<Profile> {
+  if (isDemoMode()) return demoUpsertProfile(profile);
+  assertFirestoreConfigured();
   const ref = doc(db, 'users', profile.id);
   const existing = await getProfile(profile.id);
   const now = new Date().toISOString();
@@ -74,25 +121,92 @@ export async function upsertProfile(profile: Partial<Profile> & { id: string }):
   return data;
 }
 
-// ─── Project Services ────────────────────────────────────────────────────────
+// ─── Helper: Resolve Authenticated UID ────────────────────────────────────────
 
-export async function fetchMyProjects(): Promise<Project[]> {
-  const q = query(collection(db, 'projects'), orderBy('created_at', 'desc'));
-  const snap = await getDocs(q);
-  return snap.docs.map(d => ({ id: d.id, ...d.data() } as Project));
+function resolveCurrentUid(explicit?: string): string | null {
+  return explicit || auth?.currentUser?.uid || useAuthStore.getState().user?.id || null;
 }
 
-export async function fetchProjectsByOrg(orgId: string): Promise<Project[]> {
+// ─── Helper: Sync Public Client Portal Snapshot ───────────────────────────────
+
+async function syncSharedProjectSnapshot(projectId: string, project?: Project): Promise<void> {
+  const proj = project ?? (await fetchProject(projectId));
+  if (!proj.is_shared || !proj.share_token || proj.share_token.length < 16) return;
+
+  const wbsItems = await fetchWBSElements(projectId);
+  const wbs: SharedWBSElement[] = wbsItems.map((item) => ({
+    id: item.id,
+    parent_id: item.parent_id,
+    wbs_code: item.wbs_code,
+    level: item.level,
+    name: item.name,
+    description: item.description,
+    status: item.status,
+    phase: item.phase,
+    effort_hours: item.effort_hours,
+    start_date: item.start_date,
+    end_date: item.end_date,
+    sort_order: item.sort_order,
+  }));
+
+  await setDoc(doc(db, 'shared_projects', proj.share_token), {
+    project_id: projectId,
+    name: proj.name,
+    description: proj.description ?? null,
+    status: proj.status,
+    start_date: proj.start_date ?? null,
+    end_date: proj.end_date ?? null,
+    wbs,
+    updated_at: new Date().toISOString(),
+  });
+}
+
+// ─── Project Services ────────────────────────────────────────────────────────
+
+export async function fetchMyProjects(userId?: string): Promise<Project[]> {
+  if (isDemoMode()) return demoFetchMyProjects();
+  assertFirestoreConfigured();
+  const uid = resolveCurrentUid(userId);
+  if (!uid) return [];
   const q = query(
     collection(db, 'projects'),
-    where('org_id', '==', orgId),
+    where('member_ids', 'array-contains', uid),
     orderBy('created_at', 'desc')
   );
   try {
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() } as Project));
   } catch {
-    const fallbackQ = query(collection(db, 'projects'), where('org_id', '==', orgId));
+    const fallbackQ = query(
+      collection(db, 'projects'),
+      where('member_ids', 'array-contains', uid)
+    );
+    const snap = await getDocs(fallbackQ);
+    const results = snap.docs.map(d => ({ id: d.id, ...d.data() } as Project));
+    return results.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+}
+
+export async function fetchProjectsByOrg(orgId: string, userId?: string): Promise<Project[]> {
+  if (isDemoMode()) return demoFetchProjectsByOrg(orgId);
+  assertFirestoreConfigured();
+  const uid = resolveCurrentUid(userId);
+  if (!uid) return [];
+  const q = query(
+    collection(db, 'projects'),
+    where('org_id', '==', orgId),
+    where('member_ids', 'array-contains', uid),
+    orderBy('created_at', 'desc')
+  );
+  try {
+    const snap = await getDocs(q);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() } as Project));
+  } catch {
+    const fallbackQ = query(
+      collection(db, 'projects'),
+      where('org_id', '==', orgId),
+      where('member_ids', 'array-contains', uid)
+    );
     const snap = await getDocs(fallbackQ);
     const results = snap.docs.map(d => ({ id: d.id, ...d.data() } as Project));
     return results.sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -100,6 +214,8 @@ export async function fetchProjectsByOrg(orgId: string): Promise<Project[]> {
 }
 
 export async function fetchProject(projectId: string): Promise<Project> {
+  if (isDemoMode()) return demoFetchProject(projectId);
+  assertFirestoreConfigured();
   const ref = doc(db, 'projects', projectId);
   const snap = await getDoc(ref);
   if (!snap.exists()) throw new Error('Project not found');
@@ -107,46 +223,73 @@ export async function fetchProject(projectId: string): Promise<Project> {
 }
 
 export async function createProjectDoc(payload: Partial<Project>, currentUserId?: string): Promise<Project> {
+  if (isDemoMode()) return demoCreateProjectDoc(payload, currentUserId);
+  assertFirestoreConfigured();
+  const creatorId = resolveCurrentUid(currentUserId);
+  if (!creatorId) {
+    throw new Error('You must be signed in to create a project.');
+  }
   const now = new Date().toISOString();
+  const orgId = payload.org_id || useAuthStore.getState().user?.org_id || 'default-org';
   const projectData: Omit<Project, 'id'> = {
-    org_id: payload.org_id || 'default-org',
+    org_id: orgId,
     name: payload.name || 'Untitled Engagement',
-    description: payload.description || '',
+    description: payload.description ?? '',
     status: payload.status || 'draft',
     start_date: payload.start_date || null,
     end_date: payload.end_date || null,
-    budget_hours: payload.budget_hours || 0,
-    created_by: currentUserId || null,
+    budget_hours: payload.budget_hours ?? 0,
+    created_by: creatorId,
     created_at: now,
     updated_at: now,
     is_template: payload.is_template ?? false,
     is_shared: payload.is_shared ?? false,
     share_token: payload.share_token ?? null,
+    member_ids: [creatorId],
   };
 
-  const docRef = await addDoc(collection(db, 'projects'), projectData);
-  const newProject = { id: docRef.id, ...projectData } as Project;
+  // Atomic batch write satisfies Firestore rule cross-checks on project + initial Admin member.
+  const projectRef = doc(collection(db, 'projects'));
+  const memberRef = doc(db, 'projects', projectRef.id, 'members', creatorId);
+  const batch = writeBatch(db);
+  batch.set(projectRef, projectData);
+  batch.set(memberRef, {
+    project_id: projectRef.id,
+    user_id: creatorId,
+    role: 'Admin',
+    joined_at: now,
+  });
+  await batch.commit();
 
-  if (currentUserId) {
-    const memberRef = doc(db, 'projects', docRef.id, 'members', currentUserId);
-    await setDoc(memberRef, {
-      project_id: docRef.id,
-      user_id: currentUserId,
-      role: 'Admin',
-      joined_at: now,
-    });
-  }
-
-  return newProject;
+  return { id: projectRef.id, ...projectData } as Project;
 }
 
 export async function updateProjectDoc(id: string, payload: Partial<Project>): Promise<Project> {
+  if (isDemoMode()) return demoUpdateProjectDoc(id, payload);
+  assertFirestoreConfigured();
   const ref = doc(db, 'projects', id);
   const now = new Date().toISOString();
-  const updateData = {
+
+  let previousToken: string | null = null;
+  if (payload.is_shared !== undefined || payload.share_token !== undefined) {
+    try {
+      const existing = await fetchProject(id);
+      previousToken = existing.share_token ?? null;
+    } catch {
+      previousToken = null;
+    }
+  }
+
+  // Strip immutable or non-schema fields before updating Firestore.
+  const updateData: Record<string, unknown> = {
     ...payload,
     updated_at: now,
   };
+  delete updateData.id;
+  delete updateData.org_id;
+  delete updateData.created_by;
+  delete updateData.created_at;
+
   await updateDoc(ref, updateData);
 
   if (payload.is_shared !== undefined) {
@@ -168,10 +311,36 @@ export async function updateProjectDoc(id: string, payload: Partial<Project>): P
     }
   }
 
-  return fetchProject(id);
+  const updated = await fetchProject(id);
+
+  if (payload.is_shared !== undefined || payload.share_token !== undefined) {
+    if (previousToken && (!updated.is_shared || updated.share_token !== previousToken)) {
+      try {
+        await deleteDoc(doc(db, 'shared_projects', previousToken));
+      } catch {
+        // Ignore missing snapshot docs during revocation/rotation.
+      }
+    }
+    if (updated.is_shared && updated.share_token) {
+      await syncSharedProjectSnapshot(id, updated);
+    }
+  }
+
+  return updated;
 }
 
 export async function deleteProjectDoc(id: string): Promise<string> {
+  if (isDemoMode()) return demoDeleteProjectDoc(id);
+  assertFirestoreConfigured();
+  // Remove public snapshot first while caller is still a project Admin.
+  try {
+    const existing = await fetchProject(id);
+    if (existing.share_token) {
+      await deleteDoc(doc(db, 'shared_projects', existing.share_token));
+    }
+  } catch {
+    // Best-effort cleanup if project or snapshot is already absent.
+  }
   const ref = doc(db, 'projects', id);
   await deleteDoc(ref);
   return id;
@@ -183,32 +352,54 @@ export async function cloneProjectDoc(
   isTemplate: boolean,
   currentUserId?: string
 ): Promise<string> {
+  if (isDemoMode()) return demoCloneProjectDoc(sourceId, newName, isTemplate, currentUserId);
+  assertFirestoreConfigured();
+  const creatorId = resolveCurrentUid(currentUserId);
   const sourceProject = await fetchProject(sourceId);
   const newProject = await createProjectDoc(
     {
-      ...sourceProject,
+      org_id: sourceProject.org_id,
       name: newName,
+      description: sourceProject.description,
+      start_date: sourceProject.start_date,
+      end_date: sourceProject.end_date,
+      budget_hours: sourceProject.budget_hours,
       is_template: isTemplate,
       is_shared: false,
       share_token: null,
       status: 'draft',
     },
-    currentUserId
+    creatorId ?? undefined
   );
 
   const sourceWBS = await fetchWBSElements(sourceId);
   if (sourceWBS.length > 0) {
     const now = new Date().toISOString();
+    const idMap = new Map<string, string>();
+    for (const item of sourceWBS) {
+      idMap.set(item.id, doc(collection(db, 'wbs_elements')).id);
+    }
     for (let i = 0; i < sourceWBS.length; i += 450) {
       const batch = writeBatch(db);
       for (const item of sourceWBS.slice(i, i + 450)) {
-        const rest = { ...item };
-        delete (rest as { id?: string }).id;
-        const newWBSRef = doc(collection(db, 'wbs_elements'));
+        const newWBSRef = doc(db, 'wbs_elements', idMap.get(item.id)!);
         batch.set(newWBSRef, {
-          ...rest,
           project_id: newProject.id,
+          parent_id: item.parent_id ? (idMap.get(item.parent_id) ?? null) : null,
+          wbs_code: item.wbs_code,
+          level: item.level,
+          name: item.name,
+          description: item.description ?? null,
+          status: item.status,
+          phase: item.phase ?? null,
+          effort_hours: item.effort_hours ?? 0,
+          effort_days: item.effort_days ?? 0,
+          start_date: item.start_date ?? null,
+          end_date: item.end_date ?? null,
+          assigned_to: item.assigned_to ?? null,
+          sort_order: item.sort_order ?? 0,
           is_shared: false,
+          created_by: creatorId ?? null,
           created_at: now,
           updated_at: now,
         });
@@ -223,6 +414,8 @@ export async function cloneProjectDoc(
 // ─── WBS Services ─────────────────────────────────────────────────────────────
 
 export async function fetchWBSElements(projectId: string): Promise<WBSElement[]> {
+  if (isDemoMode()) return demoFetchWBSElements(projectId);
+  assertFirestoreConfigured();
   const q = query(
     collection(db, 'wbs_elements'),
     where('project_id', '==', projectId),
@@ -240,6 +433,8 @@ export async function fetchWBSElements(projectId: string): Promise<WBSElement[]>
 }
 
 export async function fetchWBSElement(wbsId: string): Promise<WBSElement> {
+  if (isDemoMode()) return demoFetchWBSElement(wbsId);
+  assertFirestoreConfigured();
   const ref = doc(db, 'wbs_elements', wbsId);
   const snap = await getDoc(ref);
   if (!snap.exists()) throw new Error('WBS element not found');
@@ -249,17 +444,20 @@ export async function fetchWBSElement(wbsId: string): Promise<WBSElement> {
 export async function createWBSElementDoc(
   payload: Partial<WBSElement>
 ): Promise<WBSElement> {
+  if (isDemoMode()) return demoCreateWBSElementDoc(payload);
+  assertFirestoreConfigured();
   const now = new Date().toISOString();
+  let parentProject: Project | null = null;
   let isShared = false;
-  if (payload.is_shared !== undefined) {
-    isShared = Boolean(payload.is_shared);
-  } else if (payload.project_id) {
+  if (payload.project_id) {
     try {
-      const parentProject = await fetchProject(payload.project_id);
-      isShared = Boolean(parentProject.is_shared);
+      parentProject = await fetchProject(payload.project_id);
+      isShared = payload.is_shared !== undefined ? Boolean(payload.is_shared) : Boolean(parentProject.is_shared);
     } catch {
-      isShared = false;
+      isShared = payload.is_shared !== undefined ? Boolean(payload.is_shared) : false;
     }
+  } else if (payload.is_shared !== undefined) {
+    isShared = Boolean(payload.is_shared);
   }
 
   const data: Omit<WBSElement, 'id'> = {
@@ -278,12 +476,19 @@ export async function createWBSElementDoc(
     assigned_to: payload.assigned_to || null,
     sort_order: payload.sort_order ?? 0,
     is_shared: isShared,
-    created_by: payload.created_by || null,
+    created_by: payload.created_by || resolveCurrentUid() || null,
     created_at: now,
     updated_at: now,
   };
 
   const docRef = await addDoc(collection(db, 'wbs_elements'), data);
+  if (parentProject?.is_shared && parentProject.share_token) {
+    try {
+      await syncSharedProjectSnapshot(parentProject.id, parentProject);
+    } catch {
+      // Best-effort refresh (e.g. Contributor cannot update shared_projects snapshot).
+    }
+  }
   return { id: docRef.id, ...data } as WBSElement;
 }
 
@@ -291,26 +496,70 @@ export async function updateWBSElementDoc(
   wbsId: string,
   payload: Partial<WBSElement>
 ): Promise<WBSElement> {
+  if (isDemoMode()) return demoUpdateWBSElementDoc(wbsId, payload);
+  assertFirestoreConfigured();
   const ref = doc(db, 'wbs_elements', wbsId);
-  const updateData = {
+  const updateData: Record<string, unknown> = {
     ...payload,
     updated_at: new Date().toISOString(),
   };
+  delete updateData.id;
+  delete updateData.project_id;
+  delete updateData.created_by;
+  delete updateData.created_at;
+  delete updateData.assignee;
+  delete updateData.children;
+
   await updateDoc(ref, updateData);
-  return fetchWBSElement(wbsId);
+  const updated = await fetchWBSElement(wbsId);
+  if (updated.project_id) {
+    try {
+      const parentProject = await fetchProject(updated.project_id);
+      if (parentProject.is_shared && parentProject.share_token) {
+        await syncSharedProjectSnapshot(parentProject.id, parentProject);
+      }
+    } catch {
+      // Best-effort snapshot sync.
+    }
+  }
+  return updated;
 }
 
 export async function deleteWBSElementDoc(wbsId: string, projectId?: string): Promise<{ id: string; projectId: string }> {
+  if (isDemoMode()) return demoDeleteWBSElementDoc(wbsId, projectId);
+  assertFirestoreConfigured();
+  let resolvedProjectId = projectId || '';
+  if (!resolvedProjectId) {
+    try {
+      resolvedProjectId = (await fetchWBSElement(wbsId)).project_id;
+    } catch {
+      resolvedProjectId = '';
+    }
+  }
   const ref = doc(db, 'wbs_elements', wbsId);
   await deleteDoc(ref);
-  return { id: wbsId, projectId: projectId || '' };
+  if (resolvedProjectId) {
+    try {
+      const parentProject = await fetchProject(resolvedProjectId);
+      if (parentProject.is_shared && parentProject.share_token) {
+        await syncSharedProjectSnapshot(parentProject.id, parentProject);
+      }
+    } catch {
+      // Best-effort snapshot sync.
+    }
+  }
+  return { id: wbsId, projectId: resolvedProjectId };
 }
 
 // ─── Discussion Services ──────────────────────────────────────────────────────
 
-export async function fetchDiscussions(wbsElementId: string): Promise<Discussion[]> {
+export async function fetchDiscussions(wbsElementId: string, projectId?: string): Promise<Discussion[]> {
+  if (isDemoMode()) return demoFetchDiscussions(wbsElementId, projectId);
+  assertFirestoreConfigured();
+  const pid = projectId || (await fetchWBSElement(wbsElementId)).project_id;
   const q = query(
     collection(db, 'discussions'),
+    where('project_id', '==', pid),
     where('wbs_element_id', '==', wbsElementId),
     orderBy('created_at', 'asc')
   );
@@ -323,9 +572,15 @@ export async function fetchDiscussions(wbsElementId: string): Promise<Discussion
       replies: all.filter(c => c.parent_comment_id === parent.id),
     }));
   } catch {
-    const fallbackQ = query(collection(db, 'discussions'), where('wbs_element_id', '==', wbsElementId));
+    const fallbackQ = query(
+      collection(db, 'discussions'),
+      where('project_id', '==', pid),
+      where('wbs_element_id', '==', wbsElementId)
+    );
     const snap = await getDocs(fallbackQ);
-    const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as Discussion));
+    const all = snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as Discussion))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
     const root = all.filter(c => !c.parent_comment_id);
     return root.map(parent => ({
       ...parent,
@@ -335,11 +590,17 @@ export async function fetchDiscussions(wbsElementId: string): Promise<Discussion
 }
 
 export async function createDiscussionDoc(payload: Partial<Discussion>): Promise<Discussion> {
+  if (isDemoMode()) return demoCreateDiscussionDoc(payload);
+  assertFirestoreConfigured();
   const now = new Date().toISOString();
+  const wbsElementId = payload.wbs_element_id || '';
+  const pid = payload.project_id || (await fetchWBSElement(wbsElementId)).project_id;
+  const authorId = payload.author_id || auth?.currentUser?.uid || '';
   const data: Omit<Discussion, 'id'> = {
-    wbs_element_id: payload.wbs_element_id || '',
+    project_id: pid,
+    wbs_element_id: wbsElementId,
     parent_comment_id: payload.parent_comment_id || null,
-    author_id: payload.author_id || '',
+    author_id: authorId,
     body: payload.body || '',
     is_edited: false,
     created_at: now,
@@ -350,6 +611,8 @@ export async function createDiscussionDoc(payload: Partial<Discussion>): Promise
 }
 
 export async function deleteDiscussionDoc(id: string): Promise<string> {
+  if (isDemoMode()) return demoDeleteDiscussionDoc(id);
+  assertFirestoreConfigured();
   const ref = doc(db, 'discussions', id);
   await deleteDoc(ref);
   return id;
@@ -358,50 +621,35 @@ export async function deleteDiscussionDoc(id: string): Promise<string> {
 // ─── Shared Project (Client Portal) ───────────────────────────────────────────
 
 export async function fetchSharedProject(token: string): Promise<SharedProject> {
-  const q = query(
-    collection(db, 'projects'),
-    where('share_token', '==', token),
-    where('is_shared', '==', true)
-  );
-  const snap = await getDocs(q);
-  if (snap.empty) throw new Error('Shared proposal not found or link has expired');
-
-  const pDoc = snap.docs[0];
-  const pData = pDoc.data();
-  const wbsSnap = await getDocs(
-    query(
-      collection(db, 'wbs_elements'),
-      where('project_id', '==', pDoc.id),
-      where('is_shared', '==', true)
-    )
-  );
-  const wbsItems = wbsSnap.docs
-    .map(d => ({ id: d.id, ...d.data() } as WBSElement))
-    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-
-  const sharedWBS: SharedWBSElement[] = wbsItems.map(item => ({
-    id: item.id,
-    parent_id: item.parent_id,
-    wbs_code: item.wbs_code,
-    level: item.level,
-    name: item.name,
-    description: item.description,
-    status: item.status,
-    phase: item.phase,
-    effort_hours: item.effort_hours,
-    start_date: item.start_date,
-    end_date: item.end_date,
-    sort_order: item.sort_order,
-  }));
-
+  if (isDemoMode() || token.startsWith('demo-')) {
+    const demoShared = await demoFetchSharedProject(token);
+    if (demoShared) return demoShared;
+  }
+  assertFirestoreConfigured();
+  if (!token || token.length < 16) {
+    throw new Error('Shared proposal not found or link has expired');
+  }
+  const snap = await getDoc(doc(db, 'shared_projects', token));
+  if (!snap.exists()) {
+    throw new Error('Shared proposal not found or link has expired');
+  }
+  const d = snap.data() as {
+    project_id: string;
+    name: string;
+    description?: string | null;
+    status: SharedProject['status'];
+    start_date?: string | null;
+    end_date?: string | null;
+    wbs?: SharedWBSElement[];
+  };
   return {
-    id: pDoc.id,
-    name: pData.name,
-    description: pData.description,
-    status: pData.status,
-    start_date: pData.start_date || null,
-    end_date: pData.end_date || null,
-    wbs: sharedWBS,
+    id: d.project_id,
+    name: d.name,
+    description: d.description ?? null,
+    status: d.status,
+    start_date: d.start_date ?? null,
+    end_date: d.end_date ?? null,
+    wbs: d.wbs ?? [],
   };
 }
 
@@ -419,6 +667,8 @@ export interface FirestoreProjectMember {
 }
 
 export async function fetchProjectMembers(projectId: string): Promise<FirestoreProjectMember[]> {
+  if (isDemoMode()) return demoFetchProjectMembers(projectId);
+  assertFirestoreConfigured();
   const snap = await getDocs(collection(db, 'projects', projectId, 'members'));
   const members = snap.docs.map(d => ({ user_id: d.id, ...d.data() } as { user_id: string; role: ProjectRole }));
 
@@ -439,27 +689,51 @@ export async function fetchProjectMembers(projectId: string): Promise<FirestoreP
 }
 
 export async function updateMemberRole(projectId: string, userId: string, role: ProjectRole): Promise<void> {
+  if (isDemoMode()) return demoUpdateMemberRole(projectId, userId, role);
+  assertFirestoreConfigured();
   const ref = doc(db, 'projects', projectId, 'members', userId);
   await updateDoc(ref, { role });
 }
 
 export async function removeMember(projectId: string, userId: string): Promise<void> {
-  const ref = doc(db, 'projects', projectId, 'members', userId);
-  await deleteDoc(ref);
+  if (isDemoMode()) return demoRemoveMember(projectId, userId);
+  assertFirestoreConfigured();
+  const now = new Date().toISOString();
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'projects', projectId, 'members', userId));
+  batch.update(doc(db, 'projects', projectId), {
+    member_ids: arrayRemove(userId),
+    updated_at: now,
+  });
+  await batch.commit();
 }
 
 export async function addMemberByEmail(projectId: string, email: string, role: ProjectRole): Promise<void> {
-  const q = query(collection(db, 'users'), where('email', '==', email.toLowerCase()));
+  if (isDemoMode()) return demoAddMemberByEmail(projectId, email, role);
+  assertFirestoreConfigured();
+  const callerOrgId = useAuthStore.getState().user?.org_id || 'default-org';
+  const q = query(
+    collection(db, 'users'),
+    where('org_id', '==', callerOrgId),
+    where('email', '==', email.toLowerCase()),
+    limit(1)
+  );
   const snap = await getDocs(q);
   if (snap.empty) {
     throw new Error(`No user registered with email: ${email}`);
   }
   const userId = snap.docs[0].id;
-  const memberRef = doc(db, 'projects', projectId, 'members', userId);
-  await setDoc(memberRef, {
+  const now = new Date().toISOString();
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'projects', projectId, 'members', userId), {
     project_id: projectId,
     user_id: userId,
     role,
-    joined_at: new Date().toISOString(),
+    joined_at: now,
   });
+  batch.update(doc(db, 'projects', projectId), {
+    member_ids: arrayUnion(userId),
+    updated_at: now,
+  });
+  await batch.commit();
 }

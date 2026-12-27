@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useUIStore } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
-import { calcResource, calcTotals, formatPercent } from '../../lib/calculations';
+import { calcResource, calcTotals, formatPercent, getMonthLabel } from '../../lib/calculations';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, LineChart, Line,
@@ -33,7 +33,10 @@ export function AnalyticsPage() {
     [allCalc, filterCategory]
   );
 
-  const totals = useMemo(() => calcTotals(allCalc, expenses), [allCalc, expenses]);
+  const totals = useMemo(
+    () => calcTotals(allCalc, expenses, config.risk_reserve ?? 0),
+    [allCalc, expenses, config.risk_reserve]
+  );
   const catRevenue = filtered.reduce((s, r) => s + r.revenue, 0);
   const catCost = filtered.reduce((s, r) => s + r.costTotal, 0);
   const catMarginPct = catRevenue > 0 ? (catRevenue - catCost) / catRevenue : 0;
@@ -46,15 +49,39 @@ export function AnalyticsPage() {
     marginPct: parseFloat((r.marginPct * 100).toFixed(1)),
   }));
 
-  const yoyData = useMemo(() => {
-    const years = Math.ceil((config.duration_months ?? 12) / 12);
-    return Array.from({ length: years }, (_, y) => {
-      const frac = 1 - (y / years) * 0.15;
-      const rev = catRevenue / years * frac;
-      const cost = catCost / years * (frac * 1.08);
-      return { year: `Year ${y + 1}`, Revenue: Math.round(rev), Cost: Math.round(cost), Margin: Math.round(rev - cost) };
+  const monthlyData = useMemo(() => {
+    const activeRes = resources.filter(r => r.code);
+    const maxEffortIdx = activeRes.reduce((max, r) => {
+      const idx = r.effort.reduce<number>((last, v, i) => ((v ?? 0) > 0 ? i : last), -1);
+      return Math.max(max, idx);
+    }, -1);
+    const months = Math.max(1, Math.min(60, Math.max(config.duration_months ?? 12, maxEffortIdx + 1)));
+    const hpm = config.hours_per_month ?? 146;
+    const disc = config.global_discount ?? 0;
+    const allow = config.global_allowance ?? 0;
+
+    return Array.from({ length: months }, (_, m) => {
+      let rev = 0;
+      let cost = 0;
+      for (const r of activeRes) {
+        const rate = rateCard.find(rc => rc.code === r.code);
+        if (!rate) continue;
+        if (filterCategory !== 'All' && rate.category !== filterCategory) continue;
+        const pm = r.effort[m] ?? 0;
+        if (!pm) continue;
+        const hrs = pm * hpm;
+        const sell = rate.list_price * (1 - disc) * (1 + allow);
+        rev += hrs * sell;
+        cost += hrs * rate.cost_price;
+      }
+      return {
+        month: getMonthLabel(config.start_date ?? '', m),
+        Revenue: Math.round(rev),
+        Cost: Math.round(cost),
+        Margin: Math.round(rev - cost),
+      };
     });
-  }, [catRevenue, catCost, config.duration_months]);
+  }, [resources, rateCard, config, filterCategory]);
 
   const TOOLTIP = {
     backgroundColor: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)',
@@ -110,18 +137,18 @@ export function AnalyticsPage() {
         </div>
 
         <div className="card p-6 space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Year-over-Year View</h3>
+          <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Monthly Revenue, Cost & Margin Trajectory</h3>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={yoyData}>
+              <LineChart data={monthlyData}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.04)" />
-                <XAxis dataKey="year" fontSize={10} tick={{ fill: '#6b7280' }} />
+                <XAxis dataKey="month" fontSize={10} tick={{ fill: '#6b7280' }} />
                 <YAxis fontSize={9} tick={{ fill: '#6b7280' }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
-                <Tooltip contentStyle={TOOLTIP} />
+                <Tooltip contentStyle={TOOLTIP} formatter={(v: unknown) => `RM ${Number(v).toLocaleString()}`} />
                 <Legend wrapperStyle={{ fontSize: '11px', color: '#9ca3af' }} />
-                <Line type="monotone" dataKey="Revenue" stroke="#6366f1" strokeWidth={2.5} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="Revenue" stroke="#6366f1" strokeWidth={2.5} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="Cost" stroke="#6b7280" strokeWidth={2} strokeDasharray="5 5" dot={false} />
-                <Line type="monotone" dataKey="Margin" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="Margin" stroke="#10b981" strokeWidth={2.5} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>

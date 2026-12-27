@@ -67,10 +67,18 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
       const now = new Date();
       return { minDate: now, maxDate: addDays(now, 90), totalDays: 90 };
     }
-    const starts = tasks.map(t => t.start);
-    const ends   = tasks.map(t => t.end);
-    const min = projectStart ? new Date(projectStart) : new Date(Math.min(...starts.map(d => d.getTime())));
-    const max = projectEnd   ? new Date(projectEnd)   : new Date(Math.max(...ends.map(d => d.getTime())));
+    const startTimes = tasks.map(t => t.start.getTime());
+    const endTimes   = tasks.map(t => t.end.getTime());
+    if (projectStart) {
+      const ps = new Date(projectStart).getTime();
+      if (!isNaN(ps)) startTimes.push(ps);
+    }
+    if (projectEnd) {
+      const pe = new Date(projectEnd).getTime();
+      if (!isNaN(pe)) endTimes.push(pe);
+    }
+    const min = new Date(Math.min(...startTimes));
+    const max = new Date(Math.max(...endTimes));
     // Pad a bit
     const padded = addDays(max, 14);
     return { minDate: min, maxDate: padded, totalDays: Math.max(diffDays(min, padded), 30) };

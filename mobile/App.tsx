@@ -20,6 +20,7 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       try {
         if (fbUser) {
+          useAuthStore.getState().setDemoMode(false);
           const profile = await ensureProfile({
             id: fbUser.uid,
             email: fbUser.email?.toLowerCase() ?? null,
@@ -29,7 +30,7 @@ export default function App() {
             job_title: 'Solution Architect',
           });
           setUser(profile);
-        } else {
+        } else if (!useAuthStore.getState().isDemoMode) {
           clearAuth();
         }
       } catch (err) {

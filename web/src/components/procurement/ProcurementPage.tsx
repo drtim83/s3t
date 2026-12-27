@@ -83,9 +83,9 @@ export function ProcurementPage() {
         <p className="text-sm text-muted-foreground mt-0.5">{activeProject.name} · Non-resource costs & documents</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Expenses Table */}
-        <div className="space-y-3">
+        <div className="xl:col-span-8 space-y-3 min-w-0">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-foreground/80 flex items-center gap-2">
               <Plus className="w-4 h-4 text-brand-400" /> Non-Resource Expenses
@@ -95,20 +95,20 @@ export function ProcurementPage() {
 
           <div className="card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="table">
+              <table className="table [&_th]:px-3 [&_th]:py-2.5 [&_td]:px-3 [&_td]:py-2.5">
                 <thead>
                   <tr>
-                    <th>Description</th>
+                    <th className="min-w-[140px]">Description</th>
                     <th>Category</th>
                     <th className="text-right">Cost (MYR)</th>
                     <th className="text-right">Sell (MYR)</th>
-                    <th></th>
+                    <th className="w-9"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {expenses.map(exp => (
                     <tr key={exp.id}>
-                      <td>
+                      <td className="min-w-[140px]">
                         <input
                           className="bg-transparent outline-none text-foreground w-full placeholder-gray-600 text-sm"
                           value={exp.description}
@@ -127,7 +127,7 @@ export function ProcurementPage() {
                       <td className="text-right">
                         <input
                           type="number"
-                          className="bg-transparent text-right outline-none text-foreground/80 tabular-nums w-28 text-sm"
+                          className="bg-transparent text-right outline-none text-foreground/80 tabular-nums w-20 sm:w-24 text-sm"
                           value={exp.cost}
                           onChange={e => updateExpense(exp.id!, { cost: parseFloat(e.target.value) || 0 })}
                         />
@@ -135,12 +135,12 @@ export function ProcurementPage() {
                       <td className="text-right">
                         <input
                           type="number"
-                          className="bg-transparent text-right outline-none text-brand-400 font-semibold tabular-nums w-28 text-sm"
+                          className="bg-transparent text-right outline-none text-brand-400 font-semibold tabular-nums w-20 sm:w-24 text-sm"
                           value={exp.sell}
                           onChange={e => updateExpense(exp.id!, { sell: parseFloat(e.target.value) || 0 })}
                         />
                       </td>
-                      <td className="text-center">
+                      <td className="text-center w-9">
                         <button onClick={() => removeExpense(exp.id!)} className="text-gray-600 hover:text-red-400 transition-colors">
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -158,13 +158,13 @@ export function ProcurementPage() {
                 {expenses.length > 0 && (
                   <tfoot>
                     <tr className="bg-secondary font-bold border-t border-input">
-                      <td colSpan={2} className="px-4 py-2.5 text-xs text-muted-foreground/80 uppercase tracking-widest">Totals</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-foreground/80">{formatCurrency(totalCost)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-brand-300 font-black">{formatCurrency(totalSell)}</td>
+                      <td colSpan={2} className="text-xs text-muted-foreground/80 uppercase tracking-widest">Totals</td>
+                      <td className="text-right tabular-nums text-foreground/80 whitespace-nowrap">{formatCurrency(totalCost)}</td>
+                      <td className="text-right tabular-nums text-brand-300 font-black whitespace-nowrap">{formatCurrency(totalSell)}</td>
                       <td></td>
                     </tr>
                     <tr className="bg-emerald-900/20">
-                      <td colSpan={4} className="px-4 py-2 text-right text-xs text-emerald-400 font-bold">
+                      <td colSpan={4} className="py-2 text-right text-xs text-emerald-400 font-bold">
                         Margin: {formatPercent(totalSell > 0 ? (totalSell - totalCost) / totalSell : 0)}
                       </td>
                       <td></td>
@@ -177,7 +177,7 @@ export function ProcurementPage() {
         </div>
 
         {/* Attachments */}
-        <div className="space-y-3">
+        <div className="xl:col-span-4 space-y-3 min-w-0">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-foreground/80 flex items-center gap-2">
               <Info className="w-4 h-4 text-cyan-400" /> Audit Trail & Estimations
@@ -196,13 +196,13 @@ export function ProcurementPage() {
               </div>
             ) : (
               attachments.map(att => (
-                <div key={att.id} className="flex items-center justify-between bg-secondary hover:bg-surface-650 rounded-xl p-3 border border-border transition-all group">
-                  <div className="flex items-center gap-3 overflow-hidden">
+                <div key={att.id} className="flex items-center justify-between gap-2 bg-secondary hover:bg-surface-650 rounded-xl p-3 border border-border transition-all group">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="bg-brand-500/20 p-2 rounded-lg text-brand-400 shrink-0">
                       <FileText className="w-4 h-4" />
                     </div>
-                    <div className="overflow-hidden">
-                      <p className="text-sm font-semibold text-foreground truncate max-w-[180px]">{att.name}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground truncate" title={att.name}>{att.name}</p>
                       <p className="text-[10px] text-muted-foreground/80">
                         {(att.size / 1024).toFixed(1)} KB · {new Date(att.uploaded_at).toLocaleDateString()}
                       </p>

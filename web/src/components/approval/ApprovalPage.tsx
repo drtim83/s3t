@@ -70,7 +70,10 @@ export function ApprovalPage() {
     resources.filter(r => r.code).map(r => calcResource(r, config, rateCard)),
     [resources, config, rateCard]
   );
-  const totals = useMemo(() => calcTotals(calcResources, expenses), [calcResources, expenses]);
+  const totals = useMemo(
+    () => calcTotals(calcResources, expenses, config.risk_reserve ?? 0),
+    [calcResources, expenses, config.risk_reserve]
+  );
   const marginPct = totals.revenue > 0 ? totals.margin / totals.revenue : 0;
 
   if (!activeProject) return (

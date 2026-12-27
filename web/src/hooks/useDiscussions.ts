@@ -10,11 +10,11 @@ export const discussionKeys = {
   all: (wbsId: string) => ['discussions', wbsId] as const,
 };
 
-export function useDiscussions(wbsElementId: string | null) {
+export function useDiscussions(wbsElementId: string | null, projectId?: string | null) {
   return useQuery({
     queryKey: discussionKeys.all(wbsElementId ?? ''),
     enabled: !!wbsElementId,
-    queryFn: async () => fetchDiscussions(wbsElementId!),
+    queryFn: async () => fetchDiscussions(wbsElementId!, projectId ?? undefined),
   });
 }
 

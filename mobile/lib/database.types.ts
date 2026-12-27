@@ -41,6 +41,7 @@ export interface Project {
   is_template?: boolean | null;
   is_shared?: boolean | null;
   share_token?: string | null;
+  member_ids?: string[];
 }
 
 export interface ProjectMember {

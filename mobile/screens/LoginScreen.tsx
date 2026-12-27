@@ -15,6 +15,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '../navigation/types';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { DEMO_USER_PROFILE, isDemoCredentials } from '../lib/demoSandbox';
+import { useAuthStore } from '../store';
 import { Colors, Typography, Spacing, Radius } from '../theme/tokens';
 
 type Props = {
@@ -22,17 +24,29 @@ type Props = {
 };
 
 export default function LoginScreen({ navigation }: Props) {
+  const { setUser, setDemoMode, setSessionRole } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const enterDemoSandbox = () => {
+    setDemoMode(true);
+    setSessionRole('Admin');
+    setUser(DEMO_USER_PROFILE);
+  };
+
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      Alert.alert('Missing fields', 'Please enter your email and password.');
+      Alert.alert('Missing fields', 'Please enter your email/username and password.');
+      return;
+    }
+    if (isDemoCredentials(email, password)) {
+      enterDemoSandbox();
       return;
     }
     setLoading(true);
     try {
+      setDemoMode(false);
       await signInWithEmailAndPassword(auth, email.trim(), password);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Unable to sign in';
@@ -66,16 +80,16 @@ export default function LoginScreen({ navigation }: Props) {
           <Text style={styles.title}>Welcome back</Text>
           <Text style={styles.subtitle}>Sign in to your account</Text>
 
-          {/* Email */}
+          {/* Email or Username */}
           <View style={styles.field}>
-            <Text style={styles.label}>Email address</Text>
+            <Text style={styles.label}>Email or Username</Text>
             <TextInput
               style={styles.input}
               value={email}
               onChangeText={setEmail}
-              placeholder="you@company.com"
+              placeholder="you@company.com or Demo"
               placeholderTextColor={Colors.mutedForeground}
-              keyboardType="email-address"
+              keyboardType="default"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
@@ -117,6 +131,15 @@ export default function LoginScreen({ navigation }: Props) {
             ) : (
               <Text style={styles.btnText}>Sign in</Text>
             )}
+          </TouchableOpacity>
+
+          {/* Demo Sandbox button */}
+          <TouchableOpacity
+            style={styles.demoBtn}
+            onPress={enterDemoSandbox}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.demoBtnText}>Try Demo Sandbox (Demo / demo)</Text>
           </TouchableOpacity>
         </View>
 
@@ -240,6 +263,20 @@ const styles = StyleSheet.create({
     fontSize: Typography.sizes.base,
     fontWeight: Typography.weights.semibold,
     color: Colors.primaryFg,
+  },
+  demoBtn: {
+    marginTop: Spacing[3],
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceAlt,
+    paddingVertical: Spacing[3],
+    alignItems: 'center',
+  },
+  demoBtnText: {
+    fontSize: Typography.sizes.sm,
+    fontWeight: Typography.weights.semibold,
+    color: Colors.foreground,
   },
 
   // Footer

@@ -26,11 +26,15 @@ export function SharedProjectView() {
   }, [token]);
 
   const stats = useMemo(() => {
-    if (!project?.wbs) return { totalHours: 0, count: 0 };
-    const wbs = project.wbs;
+    const wbs = project?.wbs ?? [];
+    const parentIds = new Set(
+      wbs.map(el => el.parent_id).filter((id): id is string => Boolean(id))
+    );
+    const leafItems = wbs.filter(el => !parentIds.has(el.id));
     return {
-      totalHours: wbs.reduce((acc, el) => acc + (el.effort_hours || 0), 0),
-      count: wbs.length
+      totalHours: leafItems.reduce((acc, el) => acc + (el.effort_hours || 0), 0),
+      count: wbs.length,
+      parentIds,
     };
   }, [project]);
 
@@ -123,16 +127,36 @@ export function SharedProjectView() {
                 <tbody className="divide-y divide-border">
                   {project.wbs.length === 0 ? (
                     <tr><td colSpan={3} className="px-6 py-8 text-center text-muted-foreground">No WBS elements found.</td></tr>
-                  ) : project.wbs.map((el: SharedWBSElement) => (
-                    <tr key={el.id} className="hover:bg-secondary/30 transition-colors">
-                      <td className="px-6 py-4 font-mono text-xs text-brand-400">{el.wbs_code}</td>
-                      <td className="px-6 py-4">
-                        <p className="font-semibold text-foreground">{el.name}</p>
-                        {el.description && <p className="text-xs text-muted-foreground/80 mt-1 line-clamp-2">{el.description}</p>}
-                      </td>
-                      <td className="px-6 py-4 text-right font-medium tabular-nums">{el.effort_hours || 0}</td>
-                    </tr>
-                  ))}
+                  ) : project.wbs.map((el: SharedWBSElement) => {
+                    const isParent = stats.parentIds.has(el.id);
+                    const indentPx = (Math.max(1, el.level) - 1) * 16;
+                    return (
+                      <tr
+                        key={el.id}
+                        className={isParent ? 'bg-secondary/20 hover:bg-secondary/40 transition-colors' : 'hover:bg-secondary/30 transition-colors'}
+                      >
+                        <td className="px-6 py-4 font-mono text-xs text-brand-400 whitespace-nowrap">{el.wbs_code}</td>
+                        <td className="px-6 py-4">
+                          <div style={{ paddingLeft: indentPx }}>
+                            <p className={isParent ? 'font-bold text-foreground' : 'font-semibold text-foreground'}>
+                              {el.name}
+                            </p>
+                            {el.description && <p className="text-xs text-muted-foreground/80 mt-1 line-clamp-2">{el.description}</p>}
+                          </div>
+                        </td>
+                        <td
+                          className={
+                            isParent
+                              ? 'px-6 py-4 text-right font-medium tabular-nums text-muted-foreground italic'
+                              : 'px-6 py-4 text-right font-medium tabular-nums'
+                          }
+                          title={isParent ? 'Phase rollup (included in child tasks)' : undefined}
+                        >
+                          {(el.effort_hours || 0).toLocaleString()}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

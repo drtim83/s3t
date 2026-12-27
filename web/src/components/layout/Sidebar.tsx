@@ -40,7 +40,7 @@ const utilNav = [
 
 export function Sidebar() {
   const { sidebarOpen, toggleSidebar } = useUIStore();
-  const { user, signOut } = useAuth();
+  const { user, isDemoMode, signOut } = useAuth();
   const navigate = useNavigate();
 
   async function handleSignOut() {
@@ -106,7 +106,14 @@ export function Sidebar() {
           <Avatar name={user?.full_name} src={user?.avatar_url} size="sm" className="shrink-0" />
           {sidebarOpen && (
             <div className="flex-1 min-w-0 animate-fade-in">
-              <p className="text-xs font-semibold text-foreground truncate">{user?.full_name ?? 'User'}</p>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <p className="text-xs font-semibold text-foreground truncate">{user?.full_name ?? 'User'}</p>
+                {isDemoMode && (
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500 border border-amber-500/30 shrink-0">
+                    DEMO
+                  </span>
+                )}
+              </div>
               <p className="text-[10px] text-muted-foreground/80 truncate">{user?.job_title ?? 'Member'}</p>
             </div>
           )}

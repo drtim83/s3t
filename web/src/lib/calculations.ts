@@ -178,8 +178,48 @@ export function calcResource(
   };
 }
 
+export interface SimulationOptions {
+  effortMultiplier?: number;
+  costMultiplier?: number;
+  contractMode?: 'fixed_price' | 'tm';
+}
+
+export function calcSimulatedResource(
+  r: EngagementResource,
+  config: ProjectEngagementConfig,
+  rateCard: RateCardItem[],
+  opts: SimulationOptions = {}
+): CalcResourceResult {
+  const base = calcResource(r, config, rateCard);
+  const effortMult = opts.effortMultiplier ?? 1;
+  const costMult = opts.costMultiplier ?? 1;
+  const contractMode = opts.contractMode ?? 'fixed_price';
+
+  if (base.list === 0 && base.cost === 0 && base.totalPM === 0) return base;
+
+  const laborCost = base.totalHours * base.cost;
+  const totalPM = base.totalPM * effortMult;
+  const totalHours = base.totalHours * effortMult;
+  const revenue = contractMode === 'tm' ? base.revenue * effortMult : base.revenue;
+  const costTotal = (laborCost * effortMult * costMult) + base.extraCost;
+  const margin = revenue - costTotal;
+  const marginPct = revenue > 0 ? margin / revenue : 0;
+
+  return {
+    ...base,
+    totalPM,
+    totalHours,
+    revenue,
+    costTotal,
+    margin,
+    marginPct,
+  };
+}
+
 export interface ProjectTotals {
   revenue: number;
+  baseCost: number;
+  riskBuffer: number;
   cost: number;
   margin: number;
   pm: number;
@@ -190,7 +230,8 @@ export interface ProjectTotals {
 
 export function calcTotals(
   calcResources: CalcResourceResult[],
-  expenses: ExpenseItem[]
+  expenses: ExpenseItem[],
+  riskReserve = 0
 ): ProjectTotals {
   const resTotals = calcResources.reduce((acc, curr) => ({
     revenue: acc.revenue + curr.revenue,
@@ -205,10 +246,18 @@ export function calcTotals(
     revenue: acc.revenue + curr.sell,
   }), { cost: 0, revenue: 0 });
 
+  const revenue = resTotals.revenue + expTotals.revenue;
+  const baseCost = resTotals.cost + expTotals.cost;
+  const safeReserve = Number.isFinite(riskReserve) ? Math.max(0, riskReserve) : 0;
+  const riskBuffer = baseCost * safeReserve;
+  const cost = baseCost + riskBuffer;
+
   return {
-    revenue: resTotals.revenue + expTotals.revenue,
-    cost: resTotals.cost + expTotals.cost,
-    margin: (resTotals.revenue + expTotals.revenue) - (resTotals.cost + expTotals.cost),
+    revenue,
+    baseCost,
+    riskBuffer,
+    cost,
+    margin: revenue - cost,
     pm: resTotals.pm,
     hours: resTotals.hours,
     expenseCost: expTotals.cost,

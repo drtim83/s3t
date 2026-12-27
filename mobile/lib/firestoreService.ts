@@ -7,8 +7,9 @@ import {
   query,
   runTransaction,
   setDoc,
+  where,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import type { Profile, Project } from './database.types';
 
 export async function getProfile(userId: string): Promise<Profile | null> {
@@ -63,13 +64,23 @@ export async function upsertProfile(
   return data;
 }
 
-export async function fetchProjects(): Promise<Project[]> {
+export async function fetchProjects(userId?: string): Promise<Project[]> {
+  const uid = userId || auth.currentUser?.uid;
+  if (!uid) return [];
   try {
-    const q = query(collection(db, 'projects'), orderBy('updated_at', 'desc'));
+    const q = query(
+      collection(db, 'projects'),
+      where('member_ids', 'array-contains', uid),
+      orderBy('updated_at', 'desc')
+    );
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Project));
   } catch {
-    const snap = await getDocs(collection(db, 'projects'));
+    const fallbackQ = query(
+      collection(db, 'projects'),
+      where('member_ids', 'array-contains', uid)
+    );
+    const snap = await getDocs(fallbackQ);
     const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Project));
     return items.sort((a, b) =>
       (b.updated_at ?? '').localeCompare(a.updated_at ?? '')

@@ -48,13 +48,15 @@ export function DashboardPage() {
   const pid = activeProject?.id ?? '';
   const flat = data?.flat ?? [];
 
-  // WBS metrics
+  // WBS metrics (sum effort on leaf nodes only to avoid double-counting parent rollups)
+  const parentIds = new Set(flat.map(e => e.parent_id).filter(Boolean));
+  const leafItems = flat.filter(e => !parentIds.has(e.id));
   const byStatus = flat.reduce<Record<WBSStatus, number>>(
     (acc, el) => { acc[el.status] = (acc[el.status] ?? 0) + 1; return acc; },
     {} as Record<WBSStatus, number>
   );
-  const totalHours = flat.reduce((s, el) => s + (el.effort_hours ?? 0), 0);
-  const completedHours = flat.filter(e => e.status === 'completed').reduce((s, e) => s + (e.effort_hours ?? 0), 0);
+  const totalHours = leafItems.reduce((s, el) => s + (el.effort_hours ?? 0), 0);
+  const completedHours = leafItems.filter(e => e.status === 'completed').reduce((s, e) => s + (e.effort_hours ?? 0), 0);
   const completionPct = totalHours > 0 ? Math.round((completedHours / totalHours) * 100) : 0;
   const overdue = flat.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed').length;
 
@@ -68,7 +70,10 @@ export function DashboardPage() {
     resources.filter(r => r.code).map(r => calcResource(r, config, rateCard)),
     [resources, config, rateCard]
   );
-  const s3tTotals = useMemo(() => calcTotals(calcResources, expenses), [calcResources, expenses]);
+  const s3tTotals = useMemo(
+    () => calcTotals(calcResources, expenses, config.risk_reserve ?? 0),
+    [calcResources, expenses, config.risk_reserve]
+  );
   const marginPct = s3tTotals.revenue > 0 ? s3tTotals.margin / s3tTotals.revenue : 0;
 
   const { data: allProjects = [] } = useMyProjects();
@@ -188,7 +193,7 @@ export function DashboardPage() {
                 <span className={`font-semibold ${marginPct >= 0.3 ? 'text-emerald-400' : 'text-amber-400'}`}>{formatPercent(marginPct)}</span>
               </div>
               <div className="h-2 bg-secondary/50 rounded-full overflow-hidden">
-                <div className={`h-full rounded-full transition-all duration-700 ${marginPct >= 0.3 ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${Math.min(100, marginPct * 100)}%` }} />
+                <div className={`h-full rounded-full transition-all duration-700 ${marginPct >= 0.3 ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${Math.max(0, Math.min(100, marginPct * 100))}%` }} />
               </div>
             </div>
           )}

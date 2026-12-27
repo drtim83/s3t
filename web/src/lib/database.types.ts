@@ -46,6 +46,7 @@ export type Project = {
   is_template: boolean | null;
   is_shared: boolean | null;
   share_token: string | null;
+  member_ids?: string[];
 }
 
 export type ProjectMember = {
@@ -106,6 +107,7 @@ export type ScopeDocument = {
 
 export type Discussion = {
   id: string;
+  project_id?: string;
   wbs_element_id: string;
   parent_comment_id: string | null;
   author_id: string;

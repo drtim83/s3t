@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Plus, Search, ChevronRight, ChevronDown, Pencil, Trash2, MessageSquare, ListTree, Download } from 'lucide-react';
 import { useUIStore, useToast } from '../../store';
 import { useWBSElements, useCreateWBSElement, useUpdateWBSElement, useDeleteWBSElement } from '../../hooks/useWBS';
@@ -20,6 +21,7 @@ interface WBSRowProps {
 
 function WBSRow({ element, depth, onEdit, onDelete, onAddChild }: WBSRowProps) {
   const [expanded, setExpanded] = useState(true);
+  const navigate = useNavigate();
   const hasChildren = (element.children?.length ?? 0) > 0;
   const updateWBS = useUpdateWBSElement();
 
@@ -65,7 +67,11 @@ function WBSRow({ element, depth, onEdit, onDelete, onAddChild }: WBSRowProps) {
             <button onClick={() => onDelete(element)} className="btn btn-danger btn-sm" title="Delete">
               <Trash2 className="w-3 h-3" />
             </button>
-            <button className="btn btn-ghost btn-sm" title="Comments">
+            <button
+              onClick={() => navigate(`/discussions?wbs=${encodeURIComponent(element.id)}`)}
+              className="btn btn-ghost btn-sm"
+              title="Comments"
+            >
               <MessageSquare className="w-3 h-3" />
             </button>
           </div>
@@ -112,6 +118,7 @@ function WBSForm({ initial, parentId, projectId, onClose }: WBSFormProps) {
     if (!form.wbs_code || !form.name) return;
     const payload: Partial<WBSElement> = {
       ...form,
+      level:        Number(form.level) || 1,
       project_id:   projectId,
       parent_id:    parentId ?? initial?.parent_id ?? null,
       effort_hours: form.effort_hours ? parseFloat(form.effort_hours) : null,

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { TrendingUp, Users, Briefcase, Calculator, Download, type LucideIcon } from 'lucide-react';
 import { useUIStore } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
+import { useWBSElements } from '../../hooks/useWBS';
 import {
   calcResource, calcTotals, formatCurrency, formatPM, formatPercent
 } from '../../lib/calculations';
@@ -35,6 +36,7 @@ export function SummaryPage() {
   const { getResources, getRateCard, getConfig, getExpenses, secondaryCurrency, forex } = useEngagementStore();
 
   const pid = activeProject?.id ?? '';
+  const { data: wbsData } = useWBSElements(activeProject?.id ?? null);
   const resources = getResources(pid);
   const rateCard = getRateCard(pid);
   const config = getConfig(pid);
@@ -42,13 +44,17 @@ export function SummaryPage() {
 
   const fxEntry = forex.find(f => f.code === secondaryCurrency);
   const fxRate = fxEntry?.rate ?? 1;
+  const sellFxRate = forex.find(f => f.code === (config.sell_currency || 'MYR'))?.rate ?? 1;
 
   const calcResources = useMemo(() =>
     resources.filter(r => r.code).map(r => calcResource(r, config, rateCard)),
     [resources, config, rateCard]
   );
 
-  const totals = useMemo(() => calcTotals(calcResources, expenses), [calcResources, expenses]);
+  const totals = useMemo(
+    () => calcTotals(calcResources, expenses, config.risk_reserve ?? 0),
+    [calcResources, expenses, config.risk_reserve]
+  );
   const marginPct = totals.revenue > 0 ? totals.margin / totals.revenue : 0;
 
   if (!activeProject) {
@@ -78,7 +84,7 @@ export function SummaryPage() {
             Export PDF
           </button>
           <button
-            onClick={() => import('../../lib/exportDocx').then(m => m.generateSOW(activeProject, getResources(pid), calcResources, totals, config))}
+            onClick={() => import('../../lib/exportDocx').then(m => m.generateSOW(activeProject, wbsData?.flat ?? [], calcResources, totals, config, sellFxRate))}
             className="btn-primary bg-blue-600 hover:bg-blue-700 text-white"
           >
             <Download className="w-4 h-4" />
