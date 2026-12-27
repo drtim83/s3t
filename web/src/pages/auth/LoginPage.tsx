@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Zap, Mail, Lock, Eye, EyeOff, ArrowRight, FlaskConical } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { isFirebaseConfigured } from '../../lib/firebase';
 import { isDemoCredentials } from '../../lib/demoSandbox';
 import { useToast } from '../../store';
 import { Spinner } from '../../components/ui/Spinner';
@@ -107,9 +108,9 @@ export function LoginPage() {
                 <FlaskConical className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-foreground uppercase tracking-widest">Interactive Demo Sandbox</p>
+                <p className="text-xs font-semibold text-foreground uppercase tracking-widest">Interactive Demo Account</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Username: <span className="font-mono font-semibold text-foreground">Demo</span> · Password: <span className="font-mono font-semibold text-foreground">demo</span> (runs locally in your browser — no production data touched)
+                  Sign in with <span className="font-mono font-semibold text-foreground">demo</span> / <span className="font-mono font-semibold text-foreground">demo</span> or enter in one click. Pre-loaded with 5 simulation projects: 3-Yr Data Migration, 12-Mo ML, 3-Mo Gen AI Pilot, 18-Mo Data Governance, and 9-Mo Agentic AI.
                 </p>
               </div>
             </div>
@@ -117,52 +118,54 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={handleLaunchDemo}
-                className="btn-primary flex-1 justify-center text-xs py-2"
+                className="btn-primary flex-1 justify-center text-xs py-2.5 font-semibold"
               >
                 <FlaskConical className="w-3.5 h-3.5" />
-                Launch Demo Sandbox
+                Enter Demo Account (1-Click)
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setEmail('Demo');
+                  setEmail('demo');
                   setPassword('demo');
                   setErrors({});
                 }}
-                className="btn-secondary text-xs py-2 px-3"
+                className="btn-secondary text-xs py-2.5 px-3 whitespace-nowrap"
               >
-                Fill Demo / demo
+                Fill demo / demo
               </button>
             </div>
           </div>
 
           {/* Firebase Test Accounts Quick Login */}
-          <div className="card p-4 border-brand-500/20 bg-brand-500/5 space-y-3">
-            <p className="text-xs font-semibold text-foreground uppercase tracking-widest">Firebase Test Accounts</p>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { role: 'Admin', email: 'admin@s3t-demo.com' },
-                { role: 'Pre Sales Solution Architect', email: 'user@s3t-demo.com' },
-                { role: 'Approver', email: 'approver@s3t-demo.com' },
-                { role: 'Auditor', email: 'auditor@s3t-demo.com' }
-              ].map(acc => (
-                <button
-                  key={acc.role}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword('Test1234!');
-                    setErrors({});
-                  }}
-                  className="text-left p-2 rounded-lg border border-border hover:border-brand-500/50 hover:bg-brand-500/10 transition-colors"
-                >
-                  <p className="text-xs font-bold text-foreground">{acc.role}</p>
-                  <p className="text-[10px] text-muted-foreground truncate">{acc.email}</p>
-                </button>
-              ))}
+          {isFirebaseConfigured && (
+            <div className="card p-4 border-brand-500/20 bg-brand-500/5 space-y-3">
+              <p className="text-xs font-semibold text-foreground uppercase tracking-widest">Firebase Test Accounts</p>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { role: 'Admin', email: 'admin@s3t-demo.com' },
+                  { role: 'Pre Sales Solution Architect', email: 'user@s3t-demo.com' },
+                  { role: 'Approver', email: 'approver@s3t-demo.com' },
+                  { role: 'Auditor', email: 'auditor@s3t-demo.com' }
+                ].map(acc => (
+                  <button
+                    key={acc.role}
+                    type="button"
+                    onClick={() => {
+                      setEmail(acc.email);
+                      setPassword('Test1234!');
+                      setErrors({});
+                    }}
+                    className="text-left p-2 rounded-lg border border-border hover:border-brand-500/50 hover:bg-brand-500/10 transition-colors"
+                  >
+                    <p className="text-xs font-bold text-foreground">{acc.role}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">{acc.email}</p>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1 text-right">Password: Test1234!</p>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1 text-right">Password: Test1234!</p>
-          </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>

@@ -251,6 +251,10 @@ export function SimulatorPage() {
   const revDelta = simTotals.revenue - baseTotals.revenue;
   const margDelta = simMarginPct - baseMarginPct;
   const revDeltaPrefix = revDelta > 0 ? '+' : revDelta < 0 ? '-' : '';
+  const baseManDays = baseTotals.hours / 8;
+  const simManDays = simTotals.hours / 8;
+  const mdDelta = simManDays - baseManDays;
+  const blendedDayRate = simManDays > 0 ? (simTotals.revenue - simTotals.expenseRevenue) / simManDays : 0;
 
   const TOOLTIP_STYLE = {
     backgroundColor: '#1a1a24',
@@ -429,6 +433,41 @@ export function SimulatorPage() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="card p-4 space-y-1">
+              <p className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest">Total Man-Days</p>
+              <p className="text-2xl font-black text-foreground tabular-nums">
+                {Math.round(simManDays).toLocaleString()} <span className="text-xs font-semibold text-muted-foreground">MD</span>
+              </p>
+              <p className="text-[11px] text-muted-foreground tabular-nums">
+                {simTotals.pm.toFixed(1)} PM · {Math.round(simTotals.hours).toLocaleString()} hrs
+                {Math.round(mdDelta) !== 0 && (
+                  <span className={`ml-1.5 font-semibold ${mdDelta > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                    ({mdDelta > 0 ? '+' : ''}{Math.round(mdDelta).toLocaleString()} MD)
+                  </span>
+                )}
+              </p>
+            </div>
+
+            <div className="card p-4 space-y-1">
+              <p className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest">Blended Labor Day Rate</p>
+              <p className="text-2xl font-black text-foreground tabular-nums">
+                RM {formatCurrency(blendedDayRate)}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Effective sell rate / MD (8 hrs)</p>
+            </div>
+
+            <div className="card p-4 space-y-1">
+              <p className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest">Procurement / Non-Labor</p>
+              <p className="text-2xl font-black text-foreground tabular-nums">
+                RM {formatCurrency(simTotals.expenseRevenue)}
+              </p>
+              <p className="text-[11px] text-muted-foreground tabular-nums">
+                Cost: RM {formatCurrency(simTotals.expenseCost)}
+              </p>
+            </div>
+          </div>
+
           {/* Scenario Comparison Chart */}
           <div className="card p-5 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Scenario Comparison (MYR)</h3>
@@ -460,7 +499,9 @@ export function SimulatorPage() {
                 <thead>
                   <tr>
                     <th>Resource</th>
+                    <th className="text-right">Man-Days</th>
                     <th className="text-right">Sim. Hours</th>
+                    <th className="text-right">Sell Rate / Day</th>
                     <th className="text-right">Sim. Revenue</th>
                     <th className="text-right">Sim. Margin</th>
                     <th className="text-right">Margin %</th>
@@ -470,7 +511,9 @@ export function SimulatorPage() {
                   {calcSim.map((res, i) => (
                     <tr key={i}>
                       <td className="text-foreground font-medium">{res.name}</td>
+                      <td className="text-right tabular-nums text-foreground">{Math.round(res.totalHours / 8).toLocaleString()} MD</td>
                       <td className="text-right tabular-nums text-muted-foreground">{Math.round(res.totalHours).toLocaleString()}h</td>
+                      <td className="text-right tabular-nums text-muted-foreground">RM {formatCurrency(res.sell * 8)}</td>
                       <td className="text-right tabular-nums">{formatCurrency(res.revenue)}</td>
                       <td className="text-right tabular-nums text-foreground">{formatCurrency(res.margin)}</td>
                       <td className={`text-right tabular-nums font-bold ${res.marginPct >= 0.4 ? 'text-emerald-400' : res.marginPct >= 0.2 ? 'text-amber-400' : 'text-red-400'}`}>

@@ -21,16 +21,18 @@
 Sign in without any Firebase configuration or production data access:
 
 - **Accepted credentials** (case-insensitive): `demo` / `demo`, `Demo` / `demo`, or `demo@s3t-demo.com` / `demo`
-- **One-click launch:** Click **Launch Demo Sandbox** on `/auth/login` (web) or **Try Demo Sandbox (Demo / demo)** on the mobile login screen.
+- **One-click launch:** Click **Enter Demo Account (1-Click)** on `/auth/login` (web) or **Try Demo Sandbox (Demo / demo)** on the mobile login screen.
 - **Isolation & controls:** Runs entirely in browser `localStorage` with zero Cloud Firestore reads or writes. Use **Reset Demo Data** and **Exit Demo** in the top banner anytime.
 
-**Pre-loaded sample data:**
-- **3 projects + 1 template:**
-  - *Enterprise Cloud Modernization* (`active`, public share link `/share/demo-cloud-modernization`)
-  - *AI Data Lakehouse & Analytics* (`draft`, T&M)
-  - *Core Banking API & Mobile Refresh* (`on_hold`, fixed-price with overdue/blocked WBS tasks)
-  - *Cloud Migration Blueprint (Template)* (`is_template: true`)
-- **5 Simulator presets:** *Baseline Plan*, *Competitive Bid*, *Fixed-Price Risk Shield*, *Scope Creep (+20% Overrun)*, and *Offshore Blended Factory*, plus effort-overrun/cost-shift sliders and a Fixed Price / T&M toggle.
+**Pre-loaded sample data (160 hrs/PM = 20 man-days/PM):**
+- **5 simulation projects + 1 template:**
+  - *Enterprise Data Migration Delivery (3-Year Program)* (`active`, Fixed Price, 36 mo, **4,474 MD / 223.7 PM**, public share link `/share/demo-data-migration-3yr`)
+  - *Enterprise ML Platform & Predictive Suite (12 Months)* (`active`, T&M, 12 mo, **818 MD / 40.9 PM**)
+  - *Generative AI Enterprise Pilot (3 Months)* (`active`, Fixed Price, 3 mo, **200 MD / 10.0 PM**)
+  - *Enterprise Data Governance & AI Compliance Program (18 Months)* (`draft`, Fixed Price, 18 mo, **1,294 MD / 64.7 PM** — Recommended #1)
+  - *Agentic AI Operations & Workflow Automation Rollout (9 Months)* (`on_hold`, Capped T&M, 9 mo, **636 MD / 31.8 PM** — Recommended #2)
+  - *Enterprise AI & Data Delivery Blueprint (Template)* (`is_template: true`)
+- **5 Simulator presets + Man-Days & Day Rate KPIs:** *Baseline Plan*, *Competitive Bid*, *Fixed-Price Risk Shield*, *Scope Creep (+20% Overrun)*, and *Offshore Blended Factory*, plus effort-overrun/cost-shift sliders and a Fixed Price / T&M toggle.
 - **3 AI SOW Parser quick-load presets:** *Digital Banking*, *Cloud Modernization*, and *AI Data Lakehouse*.
 
 ### Option B — Firebase Auth Test Accounts (Real Firebase backend, optional)

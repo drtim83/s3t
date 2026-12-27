@@ -7,15 +7,23 @@ import { getMonthLabel, formatPM } from '../../lib/calculations';
 
 const DISPLAY_MONTH_OPTIONS = [12, 24, 36, 48, 60];
 
+function pickDisplayMonths(durationMonths?: number): number {
+  const target = durationMonths && durationMonths > 0 ? durationMonths : 24;
+  return DISPLAY_MONTH_OPTIONS.find(opt => opt >= target) ?? 60;
+}
+
 export function EffortPage() {
   const { activeProject } = useUIStore();
   const { getResources, setResources, getRateCard, getConfig } = useEngagementStore();
-  const [numMonths, setNumMonths] = useState(24);
 
   const pid = activeProject?.id ?? '';
   const resources = getResources(pid);
   const rateCard = getRateCard(pid);
   const config = getConfig(pid);
+  const defaultMonths = pickDisplayMonths(config.duration_months);
+  const [monthOverride, setMonthOverride] = useState<{ pid: string; months: number } | null>(null);
+  const numMonths = monthOverride?.pid === pid ? monthOverride.months : defaultMonths;
+  const setNumMonths = (months: number) => setMonthOverride({ pid, months });
 
   const updateResource = (idx: number, updates: Partial<EngagementResource>) => {
     const next = [...resources];
