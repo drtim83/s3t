@@ -1520,10 +1520,15 @@ function padEffort(values: (number | null)[], len = 60): (number | null)[] {
 }
 
 function makeTextAttachment(text: string): { data: string; size: number } {
-  const encoded = typeof btoa === 'function' ? btoa(text) : '';
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const encoded = typeof btoa === 'function' ? btoa(binary) : '';
   return {
-    data: `data:text/plain;base64,${encoded}`,
-    size: text.length,
+    data: `data:text/plain;charset=utf-8;base64,${encoded}`,
+    size: bytes.length,
   };
 }
 
