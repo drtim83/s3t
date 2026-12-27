@@ -76,7 +76,7 @@ export function Sidebar() {
         {sidebarOpen && (
           <div className="animate-fade-in min-w-0">
             <p className="text-foreground font-bold text-sm leading-tight truncate">S3T</p>
-            <p className="text-muted-foreground/80 text-[10px] truncate leading-tight">Solution Sizing & Scoping</p>
+            <p className="text-muted-foreground/80 text-[10px] leading-snug">Solutioning, Sizing and Scoping Tool</p>
           </div>
         )}
       </div>

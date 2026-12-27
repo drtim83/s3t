@@ -70,7 +70,7 @@ export function SharedProjectView() {
               <Zap className="w-4 h-4 text-foreground" />
             </div>
             <div>
-              <p className="font-bold text-sm leading-tight tracking-tight">S3T Scope Viewer</p>
+              <p className="font-bold text-sm leading-tight tracking-tight">S3T — Solutioning, Sizing and Scoping Tool</p>
               <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Client Portal</p>
             </div>
           </div>

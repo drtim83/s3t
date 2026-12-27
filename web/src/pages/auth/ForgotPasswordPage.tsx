@@ -29,10 +29,13 @@ export function ForgotPasswordPage() {
     <div className="min-h-screen flex items-center justify-center p-8">
       <div className="w-full max-w-md space-y-8 animate-slide-up">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-sm shrink-0">
             <Zap className="w-6 h-6 text-primary-foreground" />
           </div>
-          <span className="text-foreground font-bold text-lg">S3T</span>
+          <div>
+            <div className="text-foreground font-bold text-lg leading-tight">S3T</div>
+            <div className="text-muted-foreground text-xs leading-tight">Solutioning, Sizing and Scoping Tool</div>
+          </div>
         </div>
 
         {sent ? (
