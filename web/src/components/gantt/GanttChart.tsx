@@ -86,22 +86,55 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
 
   const ROW_H = 36;
   const LABEL_W = 260;
-  const CHART_W = 900;
+  const RIGHT_PAD = 24;
+  const HEADER_H = 60;
+
+  // Ensure every month column has >= 42px width so labels never collide on 36–60 month timelines
+  const monthCount = useMemo(() => {
+    const months =
+      (maxDate.getFullYear() - minDate.getFullYear()) * 12 +
+      (maxDate.getMonth() - minDate.getMonth()) +
+      1;
+    return Math.max(1, months);
+  }, [minDate, maxDate]);
+
+  const CHART_W = Math.max(900, Math.round(monthCount * 42));
+  const TOTAL_W = LABEL_W + CHART_W + RIGHT_PAD;
   const DAY_W = CHART_W / totalDays;
-  const HEADER_H = 52;
   const totalH = HEADER_H + tasks.length * ROW_H + 20;
 
-  // Build month tick marks
+  // Build month tick marks (concise 3-letter month names)
   const monthTicks = useMemo(() => {
-    const ticks: { x: number; label: string }[] = [];
+    const ticks: { x: number; label: string; isYearStart: boolean }[] = [];
     const cur = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
     while (cur <= maxDate) {
       const x = diffDays(minDate, cur) * DAY_W;
-      ticks.push({ x, label: `${MONTH_LABELS[cur.getMonth()]} ${cur.getFullYear()}` });
+      ticks.push({
+        x,
+        label: MONTH_LABELS[cur.getMonth()],
+        isYearStart: cur.getMonth() === 0,
+      });
       cur.setMonth(cur.getMonth() + 1);
     }
     return ticks;
   }, [minDate, maxDate, DAY_W]);
+
+  // Build two-tier year spans clamped to [0, CHART_W]
+  const yearSpans = useMemo(() => {
+    const spans: { year: number; startX: number; endX: number }[] = [];
+    const startYear = minDate.getFullYear();
+    const endYear = maxDate.getFullYear();
+    for (let y = startYear; y <= endYear; y++) {
+      const yStart = new Date(y, 0, 1);
+      const yEnd = new Date(y + 1, 0, 1);
+      const sx = Math.max(0, diffDays(minDate, yStart) * DAY_W);
+      const ex = Math.min(CHART_W, diffDays(minDate, yEnd) * DAY_W);
+      if (ex > sx) {
+        spans.push({ year: y, startX: sx, endX: ex });
+      }
+    }
+    return spans;
+  }, [minDate, maxDate, DAY_W, CHART_W]);
 
   const todayX = diffDays(minDate, new Date()) * DAY_W;
 
@@ -119,7 +152,7 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
       <div className="overflow-x-auto">
         <svg
           ref={svgRef}
-          width={LABEL_W + CHART_W + 20}
+          width={TOTAL_W}
           height={totalH}
           className="select-none"
         >
@@ -131,40 +164,107 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
           </defs>
 
           {/* Background */}
-          <rect width={LABEL_W + CHART_W + 20} height={totalH} fill="#0f0f17" rx="12" />
+          <rect width={TOTAL_W} height={totalH} fill="#0f0f17" rx="12" />
 
-          {/* Month headers */}
-          {monthTicks.map((tick, i) => (
-            <g key={i}>
-              <line
-                x1={LABEL_W + tick.x} y1={0}
-                x2={LABEL_W + tick.x} y2={totalH}
-                stroke="rgba(255,255,255,0.05)" strokeWidth={1}
-              />
-              <text
-                x={LABEL_W + tick.x + 6} y={20}
-                fill="#6b7280" fontSize={9} fontWeight="bold"
-                textAnchor="start" fontFamily="monospace"
-              >
-                {tick.label}
-              </text>
-            </g>
-          ))}
+          {/* Subtle vertical divider between task labels and timeline grid */}
+          <line
+            x1={LABEL_W} y1={0}
+            x2={LABEL_W} y2={totalH}
+            stroke="rgba(255,255,255,0.08)" strokeWidth={1}
+          />
 
-          {/* Today line */}
+          {/* Horizontal divider between Year row and Month row */}
+          <line
+            x1={LABEL_W} y1={24}
+            x2={TOTAL_W} y2={24}
+            stroke="rgba(255,255,255,0.06)" strokeWidth={1}
+          />
+
+          {/* Top tier: Year spans & crisp year boundary dividers */}
+          {yearSpans.map(span => {
+            const spanW = span.endX - span.startX;
+            const centerX = LABEL_W + span.startX + spanW / 2;
+            return (
+              <g key={span.year}>
+                {span.startX > 0 && (
+                  <line
+                    x1={LABEL_W + span.startX} y1={0}
+                    x2={LABEL_W + span.startX} y2={totalH}
+                    stroke="rgba(255,255,255,0.14)" strokeWidth={1}
+                  />
+                )}
+                {spanW >= 32 && (
+                  <text
+                    x={centerX} y={16}
+                    fill="#cbd5e1" fontSize={10} fontWeight="bold"
+                    textAnchor="middle" fontFamily="Inter, sans-serif"
+                    letterSpacing="0.06em"
+                  >
+                    {span.year}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Bottom tier: Month gridlines & 3-letter labels */}
+          {monthTicks.map((tick, i) => {
+            const nextX = i + 1 < monthTicks.length ? monthTicks[i + 1].x : CHART_W;
+            const colW = nextX - tick.x;
+            const showLabel = tick.x >= 0 && tick.x <= CHART_W && CHART_W - tick.x >= 24 && colW >= 24;
+            return (
+              <g key={`${tick.label}-${i}`}>
+                {tick.x >= 0 && tick.x <= CHART_W && !tick.isYearStart && (
+                  <line
+                    x1={LABEL_W + tick.x} y1={24}
+                    x2={LABEL_W + tick.x} y2={totalH}
+                    stroke="rgba(255,255,255,0.05)" strokeWidth={1}
+                  />
+                )}
+                {showLabel && (
+                  <text
+                    x={LABEL_W + tick.x + colW / 2} y={39}
+                    fill="#94a3b8" fontSize={9} fontWeight="600"
+                    textAnchor="middle" fontFamily="monospace"
+                  >
+                    {tick.label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Today line + clean pill badge below month labels */}
           {todayX >= 0 && todayX <= CHART_W && (
             <g>
               <line
-                x1={LABEL_W + todayX} y1={0}
+                x1={LABEL_W + todayX} y1={46}
                 x2={LABEL_W + todayX} y2={totalH}
                 stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="4 3"
               />
-              <text x={LABEL_W + todayX + 4} y={34} fill="#f59e0b" fontSize={8} fontWeight="bold">TODAY</text>
+              <rect
+                x={Math.min(Math.max(LABEL_W + 2, LABEL_W + todayX - 18), TOTAL_W - 40)}
+                y={46}
+                width={36}
+                height={12}
+                rx={3}
+                fill="#451a03"
+                stroke="#f59e0b"
+                strokeWidth={0.75}
+              />
+              <text
+                x={Math.min(Math.max(LABEL_W + 20, LABEL_W + todayX), TOTAL_W - 22)}
+                y={55}
+                fill="#fbbf24" fontSize={7.5} fontWeight="bold" textAnchor="middle"
+                fontFamily="Inter, sans-serif"
+              >
+                TODAY
+              </text>
             </g>
           )}
 
           {/* Header divider */}
-          <line x1={0} y1={HEADER_H} x2={LABEL_W + CHART_W + 20} y2={HEADER_H} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
+          <line x1={0} y1={HEADER_H} x2={TOTAL_W} y2={HEADER_H} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
 
           {/* Row labels + bars */}
           {tasks.map((task, i) => {
@@ -184,7 +284,7 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
               >
                 {/* Row background */}
                 <rect
-                  x={0} y={y} width={LABEL_W + CHART_W + 20} height={ROW_H}
+                  x={0} y={y} width={TOTAL_W} height={ROW_H}
                   fill={isEven ? 'rgba(255,255,255,0.015)' : 'transparent'}
                 />
 
