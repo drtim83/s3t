@@ -15,39 +15,39 @@ interface DemoRecording {
 const demoRecordings: DemoRecording[] = [
   {
     id: 'full-walkthrough',
-    title: 'Full Platform Walkthrough — Demo Projects, Simulator & 36-Month Effort Plan',
-    duration: '2:37',
+    title: 'Complete S3T Walkthrough — 1-Click Demo, 5 Projects, Effort Plan, P&L & Simulator',
+    duration: '2:08',
     description:
-      'End-to-end tour covering all 5 pre-seeded simulation projects, Simulator pricing presets, man-days & blended day-rate KPIs, and the auto-matched 36-month Effort Plan.',
+      'End-to-end tour featuring the new S3T Scoping-Reticle logo, 1-click Demo Sandbox launch, all 5 pre-seeded simulation engagements, 36-month Effort Plan with WBS reconciliation, P&L Summary with Pricing Version Snapshots & BAFO Diff, and live Simulator presets.',
     src: '/demo-recordings/demo-full-walkthrough.mp4',
-    tags: ['Simulator', 'Effort Plan', '5 Projects'],
+    tags: ['1-Click Demo', 'Effort Plan', 'P&L & Simulator'],
   },
   {
-    id: 'project-config-ratecard',
-    title: 'Project Switcher, Project Configuration & Rate Card',
-    duration: '0:51',
+    id: 'rfp-commercial-suite',
+    title: 'Pre-Sales Commercial Suite — RFP Vault, AI RFP/Response Parser, Milestones & RAID',
+    duration: '1:38',
     description:
-      'Browse active demo engagements, inspect timeline and commercial parameters in Project Config, and review job codes, list/cost rates, and margins in Rate Card.',
-    src: '/demo-recordings/demo-project-config-ratecard.mp4',
-    tags: ['Project Config', 'Rate Card'],
+      'Upload and browse client RFPs and RFP Responses in the Document Vault, parse requirements into WBS, RAID, Milestones & Requirement Coverage Checks, model cashflow working capital, justify Risk Reserve via EMV, and import vendor BoQs.',
+    src: '/demo-recordings/demo-rfp-commercial-suite.mp4',
+    tags: ['RFP Vault', 'AI Parser', 'Milestones & RAID'],
   },
   {
-    id: 'login-and-resizable-sidebar',
-    title: '1-Click Demo Login & Resizable Navigation Sidebar',
-    duration: '1:41',
+    id: 'portfolio-governance',
+    title: 'Portfolio Capacity Heatmap, Margin-Floor Approval & Resizable Sidebar',
+    duration: '1:22',
     description:
-      'Enter the Demo Sandbox in one click from the sign-in screen, drag the left sidebar wider or narrower (180–440 px), reset with double-click, and collapse/expand cleanly.',
-    src: '/demo-recordings/demo-login-and-resizable-sidebar.mp4',
-    tags: ['1-Click Demo', 'Resizable Sidebar'],
+      'Monitor cross-project pipeline TCV and toggle 12M/24M/36M monthly FTE capacity heatmaps, review Tier 1–3 Margin-Floor governance policies (35% / 25%) and audit trail, and resize or collapse the left navigation sidebar (180–440 px).',
+    src: '/demo-recordings/demo-portfolio-governance.mp4',
+    tags: ['Portfolio', 'Governance', 'Resizable Sidebar'],
   },
   {
-    id: 'quick-login-overview',
-    title: 'Quick Overview — S3T Branding & Instant Sandbox Launch',
-    duration: '0:29',
+    id: 'config-rates-delivery',
+    title: 'Project Config, Rate Card, WBS Editor & Gantt Timeline',
+    duration: '1:07',
     description:
-      'Fast snapshot of the S3T sign-in experience, full Solutioning, Sizing and Scoping Tool branding, and instant transition into the interactive dashboard.',
-    src: '/demo-recordings/demo-quick-login-overview.mp4',
-    tags: ['Quick Start', 'Dashboard'],
+      'Configure engagement timelines, currencies, and commercial terms in Project Config, inspect job codes and margins in Rate Card, reconcile the 12-element WBS tree against Effort Plan, and review auto-generated Gantt timeline bars.',
+    src: '/demo-recordings/demo-config-rates-delivery.mp4',
+    tags: ['Project Config', 'Rate Card', 'WBS & Gantt'],
   },
 ];
 
@@ -228,6 +228,111 @@ export function HelpPage() {
               />
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Understanding RAID & Risk Reserve */}
+      <div className="card p-6 space-y-5 border border-amber-500/30 bg-amber-500/5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0 mt-0.5">
+              <ShieldAlert className="w-4 h-4 text-amber-400" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-foreground">Understanding RAID &amp; Risk Reserve</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                How pre-sales and delivery teams capture uncertainty, defend pricing contingency, and protect commercial scope in S3T.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/raid')}
+            className="btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1 shrink-0"
+          >
+            Open RAID &amp; Risk Reserve
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* 2x2 RAID breakdown */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="p-3.5 rounded-xl border border-red-500/30 bg-red-500/5 space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 border border-red-500/30">R</span>
+              <h3 className="text-xs font-bold text-foreground">Risks</h3>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Uncertain future events that could increase cost, delay milestones, or disrupt scope. Each non-closed Risk carries a <strong className="text-foreground">Probability (%)</strong> and <strong className="text-foreground">Cost Impact</strong> to compute <strong className="text-foreground">EMV (Expected Monetary Value)</strong>.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl border border-blue-500/30 bg-blue-500/5 space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30">A</span>
+              <h3 className="text-xs font-bold text-foreground">Assumptions</h3>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Conditions assumed true while sizing and pricing (for example, timely client sign-off or environment readiness). Protects commercial boundaries if client realities shift during delivery.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">I</span>
+              <h3 className="text-xs font-bold text-foreground">Issues</h3>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Active problems already happening that require a named owner, mitigation or action plan, and status tracking until resolved.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl border border-purple-500/30 bg-purple-500/5 space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400 border border-purple-500/30">D</span>
+              <h3 className="text-xs font-bold text-foreground">Dependencies</h3>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              External prerequisites outside the delivery team&apos;s direct control (for example, vendor licenses, client landing zone, or regulatory approvals) that can block downstream tasks.
+            </p>
+          </div>
+        </div>
+
+        {/* Risk Reserve explainer + formulas */}
+        <div className="space-y-3 pt-1">
+          <div className="space-y-1">
+            <h3 className="text-xs font-bold text-foreground">What is Risk Reserve — and how do they work together in S3T?</h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              <strong className="text-foreground">Risk Reserve</strong> is a contingency percentage (<strong className="text-foreground">0%–30%</strong>) applied on top of <strong className="text-foreground">Base Cost</strong> (Labor + Procurement) to absorb delivery shocks and protect engagement margin — especially on Fixed-Price bids.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-background/60 p-3.5 font-mono text-[11px] text-foreground/90 space-y-1.5 overflow-x-auto">
+            <div>
+              <span className="text-amber-400 font-semibold">Risk EMV</span> = (Probability % ÷ 100) × Cost Impact <span className="text-muted-foreground">(summed across non-closed Risks)</span>
+            </div>
+            <div>
+              <span className="text-amber-400 font-semibold">Recommended Risk Reserve %</span> = Total Open Risk EMV ÷ Base Cost
+            </div>
+            <div>
+              <span className="text-brand-400 font-semibold">Risk Buffer</span> = Base Cost × Risk Reserve % → <span className="text-brand-400 font-semibold">Total Cost</span> = Base Cost + Risk Buffer → <span className="text-emerald-400 font-semibold">Net Margin</span> = Revenue − Total Cost
+            </div>
+          </div>
+
+          <ul className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+            <li className="flex items-start gap-2">
+              <span className="text-amber-400 font-bold shrink-0">•</span>
+              <span><strong className="text-foreground">Evidence-based contingency:</strong> Replaces arbitrary % guesses with quantified risk exposure — log items manually or extract them automatically via the <strong className="text-foreground">AI RFP &amp; SOW Parser</strong>.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="text-amber-400 font-bold shrink-0">•</span>
+              <span><strong className="text-foreground">One-click commercial sync:</strong> Clicking <strong className="text-foreground">Apply to Risk Reserve</strong> on <code className="text-[11px] px-1 py-0.5 rounded bg-secondary text-foreground">/raid</code> updates <strong className="text-foreground">Project Config</strong> and recalculates <strong className="text-foreground">P&amp;L Summary</strong>, <strong className="text-foreground">Simulator</strong>, <strong className="text-foreground">Portfolio</strong>, and <strong className="text-foreground">Approval</strong> margin-floor gates (<strong className="text-foreground">35% / 25%</strong>).</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="text-amber-400 font-bold shrink-0">•</span>
+              <span><strong className="text-foreground">Contract protection:</strong> Toggling <strong className="text-foreground">Include in SOW</strong> automatically embeds selected Risks, Assumptions, and Dependencies into exported <strong className="text-foreground">SOW DOCX</strong> proposals.</span>
+            </li>
+          </ul>
         </div>
       </div>
 

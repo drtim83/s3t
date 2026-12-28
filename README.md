@@ -55,13 +55,17 @@ To test against a real Firebase project instead of the local sandbox, provision 
 
 ## 🚀 Key Features
 
-- **Project Scoping & WBS Editor:** Hierarchical Work Breakdown Structure (WBS) with task estimation, dependencies, roles, and automated cost rollups.
+- **Project Scoping & WBS Editor:** Hierarchical Work Breakdown Structure (WBS) with task estimation, dependencies, roles, automated cost rollups, and live WBS ↔ Effort reconciliation.
 - **Effort & Resource Planning:** Multi-resource rate card modeling, blended day rates, offshore/onshore ratios, and contingency buffers.
-- **Procurement & Third-Party Costs:** Software licensing, cloud infrastructure, hardware, and subcontractor cost modeling with multi-currency forex conversions.
-- **Interactive Simulations & Analytics:** Margin, blended cost, risk buffers, and real-time Gantt schedule views.
-- **AI SOW Document Parser:** Intelligent parsing of RFP/SOW documents to extract deliverables, constraints, and initial WBS line items.
+- **Procurement & Third-Party Costs:** Software licensing, cloud infrastructure, hardware, and subcontractor cost modeling with `.xlsx`/`.csv` BoQ import and multi-currency forex conversions.
+- **Milestones, Cashflow & RAID EMV:** Model billing milestones against monthly cost burn (working-capital deficit & break-even) and quantify risk EMV (`P × Impact`) to justify risk reserve %.
+- **RFP Document Vault & AI RFP/Response Parser:** Upload client RFPs, RFP Responses, SOWs, BoQs, and Addenda (PDF/DOCX/XLSX/CSV/TXT) with auto text extraction and AI parsing into WBS, RAID, Milestones, and RFP Requirement Coverage Checks.
+- **Executive Portfolio & Capacity Heatmap:** Cross-project pipeline TCV, weighted margin, and 12M/24M/36M monthly FTE capacity heatmaps by role category.
+- **Margin-Floor Governance Approval:** Tier 1–3 approval gates (`35%` / `25%` margin-floor policy), Pricing Version Snapshots & BAFO Diff, and an immutable approval audit trail.
+- **Interactive Simulations, Analytics & Resizable UI:** Margin, blended cost, risk buffers, real-time Gantt schedule views, and a persisted drag-to-resize/collapsible navigation sidebar (`180–440 px`).
+- **Help & Guide Walkthrough Videos:** Built-in MP4 guided tours showcasing the S3T Scoping-Reticle monogram, demo sandbox, pre-sales commercial suite, portfolio governance, and delivery planning.
 - **Client Sharing & Templates:** One-click read-only secure external share links and reusable project blueprint templates.
-- **Export Formats:** High-fidelity DOCX proposals and PDF summary reports.
+- **Export Formats:** High-fidelity 7-sheet Excel (`.xlsx`) workbooks, DOCX proposals (with Payment Schedule & RAID items), and PDF summary reports.
 - **Mobile Companion App:** React Native / Expo cross-platform mobile companion for reviewing estimates, approvals, and executive dashboards on iOS & Android.
 
 ---
