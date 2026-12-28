@@ -10,9 +10,9 @@ const SIZE_CLASSES: Record<LogoSize, string> = {
 };
 
 /**
- * S3T Architectural 3-Tier Prism Mark
- * Three stacked isometric planes represent the 3 S's (Solutioning, Sizing, Scoping)
- * anchored by a central precision axis (T pillar) inside an indigo/violet squircle.
+ * S3T Precision Scope & Sizing Monogram
+ * Original typographic "S3T" mark framed by corner scoping brackets and a
+ * 3-tick sizing scale rule inside the signature indigo/violet squircle.
  */
 export function S3TLogoMark({
   size = 'md',
@@ -59,37 +59,48 @@ export function S3TLogoMark({
       />
       <rect x="1" y="1" width="38" height="19" rx="10" fill={`url(#${glossId})`} />
 
-      {/* Central precision axis (T pillar) */}
+      {/* Corner scoping brackets */}
       <path
-        d="M20 20 V32"
-        stroke="rgba(255,255,255,0.45)"
-        strokeWidth="1.5"
+        d="M6.5 10.5 V6.5 H10.5 M29.5 6.5 H33.5 V10.5 M6.5 29.5 V33.5 H10.5 M29.5 33.5 H33.5 V29.5"
+        stroke="rgba(255,255,255,0.32)"
+        strokeWidth="1.4"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
 
-      {/* Tier 1 — Solutioning (solid top prism face) */}
+      {/* S */}
       <path
-        d="M20 8.5 L30.5 14.25 L20 20 L9.5 14.25 Z"
-        fill="#FFFFFF"
-      />
-
-      {/* Tier 2 — Sizing */}
-      <path
-        d="M9.5 20.25 L20 26 L30.5 20.25"
+        d="M14.5 13.3 C14.1 12.1 12.9 11.5 11.5 11.5 C9.8 11.5 8.7 12.5 8.7 13.9 C8.7 15.4 9.9 16.2 11.6 16.7 L12.3 16.9 C13.9 17.4 14.8 18.2 14.8 19.7 C14.8 21.4 13.5 22.5 11.6 22.5 C10.0 22.5 8.8 21.8 8.4 20.6"
         stroke="#FFFFFF"
-        strokeOpacity="0.88"
-        strokeWidth="2.6"
+        strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
 
-      {/* Tier 3 — Scoping */}
+      {/* 3 */}
       <path
-        d="M9.5 26.25 L20 32 L30.5 26.25"
-        stroke="#C7D2FE"
-        strokeWidth="2.6"
+        d="M17.6 13.0 C18.1 12.0 19.2 11.5 20.4 11.5 C22.0 11.5 23.1 12.4 23.1 13.9 C23.1 15.2 22.2 16.2 20.7 16.6 H19.5 M20.7 16.6 C22.4 17.0 23.4 18.0 23.4 19.6 C23.4 21.3 22.1 22.5 20.2 22.5 C18.9 22.5 17.8 21.9 17.3 20.9"
+        stroke="#E0E7FF"
+        strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+
+      {/* T */}
+      <path
+        d="M25.6 11.7 H31.8 M28.7 11.7 V22.4"
+        stroke="#FFFFFF"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* 3-tick sizing scale rule */}
+      <path
+        d="M10 28 H30 M12 26.6 V29.4 M20 26.1 V29.9 M28 26.6 V29.4"
+        stroke="#C7D2FE"
+        strokeWidth="1.6"
+        strokeLinecap="round"
       />
     </svg>
   );
