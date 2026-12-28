@@ -1,7 +1,7 @@
 import { Outlet, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { FlaskConical, RotateCcw, LogOut } from 'lucide-react';
+import { FlaskConical, RotateCcw, LogOut, Video } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { ToastContainer } from '../ui/Toast';
 import { OnboardingModal } from '../onboarding/OnboardingModal';
@@ -63,6 +63,14 @@ export function AppLayout() {
               </span>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate('/help')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-brand-500/40 bg-brand-500/15 hover:bg-brand-500/25 text-foreground transition-colors"
+              >
+                <Video className="w-3 h-3 text-brand-400" />
+                Watch Demo Videos
+              </button>
               <button
                 type="button"
                 onClick={handleResetDemo}

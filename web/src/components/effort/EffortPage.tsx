@@ -36,6 +36,7 @@ export function EffortPage() {
   ) * hoursPerMonth;
   const effortPlanMD = effortPlanHours / 8;
   const mdVariance = effortPlanMD - wbsLeafMD;
+  const roundedMdVar = Math.round(mdVariance) === 0 ? 0 : Math.round(mdVariance);
   const variancePct = wbsLeafMD > 0 ? Math.abs(mdVariance) / wbsLeafMD : 0;
 
   const syncEffortToWBS = () => {
@@ -161,7 +162,7 @@ export function EffortPage() {
               {' · '}
               Variance:{' '}
               <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {mdVariance > 0 ? '+' : ''}{Math.round(mdVariance).toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
+                {roundedMdVar > 0 ? '+' : ''}{roundedMdVar.toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
               </span>
             </span>
           </div>
@@ -183,10 +184,10 @@ export function EffortPage() {
                 <th className="px-2 py-3 text-center font-bold border-r border-border sticky left-0 z-40 bg-card w-10 min-w-[40px] max-w-[40px]">#</th>
                 <th className="px-3 py-3 text-left font-bold border-r border-border sticky left-[40px] z-40 bg-card w-[180px] min-w-[180px] max-w-[180px]">Resource Name</th>
                 <th className="px-3 py-3 text-left font-bold border-r border-border sticky left-[220px] z-40 bg-card w-[170px] min-w-[170px] max-w-[170px] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]">Job Code</th>
-                <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[60px]">Per Diem</th>
-                <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[60px]">Travel</th>
-                <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[60px]">Stay</th>
-                <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[60px]">COLA</th>
+                <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[84px]">Per Diem</th>
+                <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[84px]">Travel</th>
+                <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[84px]">Stay</th>
+                <th className="px-2 py-3 text-center font-bold border-r border-border min-w-[84px]">COLA</th>
                 {Array.from({ length: numMonths }, (_, i) => (
                   <th key={i} className="px-2 py-3 text-center font-bold border-r border-border min-w-[60px] whitespace-nowrap">
                     {getMonthLabel(config.start_date ?? '', i)}
@@ -208,6 +209,9 @@ export function EffortPage() {
                     </td>
                     <td className="px-3 py-2 sticky left-[40px] z-20 bg-card group-hover:bg-muted border-r border-border w-[180px] min-w-[180px] max-w-[180px]">
                       <input
+                        id={`res-name-${idx}`}
+                        name={`res-name-${idx}`}
+                        aria-label={`Resource ${idx + 1} name`}
                         className="bg-transparent outline-none text-foreground w-full placeholder:text-muted-foreground/60 focus:text-foreground"
                         placeholder="Resource name…"
                         value={res.name}
@@ -216,6 +220,9 @@ export function EffortPage() {
                     </td>
                     <td className="px-3 py-2 sticky left-[220px] z-20 bg-card group-hover:bg-muted border-r border-border w-[170px] min-w-[170px] max-w-[170px] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]">
                       <select
+                        id={`res-code-${idx}`}
+                        name={`res-code-${idx}`}
+                        aria-label={`Resource ${idx + 1} job code`}
                         className="bg-transparent outline-none text-brand-400 font-mono w-full cursor-pointer"
                         value={res.code}
                         onChange={e => updateResource(idx, { code: e.target.value })}
@@ -227,8 +234,11 @@ export function EffortPage() {
                       </select>
                     </td>
                     {(['per_diem', 'travel', 'stay', 'cola'] as const).map(field => (
-                      <td key={field} className="px-1 py-2 border-r border-border bg-card group-hover:bg-muted">
+                      <td key={field} className="px-1.5 py-2 border-r border-border bg-card group-hover:bg-muted min-w-[84px]">
                         <input
+                          id={`res-${idx}-${field}`}
+                          name={`res-${idx}-${field}`}
+                          aria-label={`Resource ${idx + 1} ${field}`}
                           type="number"
                           step="100"
                           className="w-full bg-transparent text-center outline-none text-muted-foreground focus:text-foreground tabular-nums"
@@ -244,6 +254,9 @@ export function EffortPage() {
                       return (
                         <td key={i} className="px-1 py-2 border-r border-border">
                           <input
+                            id={`res-${idx}-m${i}`}
+                            name={`res-${idx}-m${i}`}
+                            aria-label={`Resource ${idx + 1} month ${i + 1}`}
                             type="number"
                             step="0.1"
                             min="0"

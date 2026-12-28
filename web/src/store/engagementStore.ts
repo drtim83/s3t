@@ -6,9 +6,10 @@ import type {
   RateCardItem, EngagementResource, ProjectEngagementConfig,
   ExpenseItem, ForexRate, ProjectAttachment,
   PaymentMilestone, RaidItem, PricingSnapshot, ProjectDocument,
+  MarginGovernancePolicy, ApprovalAuditEntry,
 } from '../lib/calculations';
 import {
-  DEFAULT_RATE_CARD, DEFAULT_FOREX, DEFAULT_ENGAGEMENT_CONFIG,
+  DEFAULT_RATE_CARD, DEFAULT_FOREX, DEFAULT_ENGAGEMENT_CONFIG, DEFAULT_GOVERNANCE_POLICY,
 } from '../lib/calculations';
 
 interface EngagementState {
@@ -22,6 +23,8 @@ interface EngagementState {
   raidItems: Record<string, RaidItem[]>;
   snapshots: Record<string, PricingSnapshot[]>;
   documents: Record<string, ProjectDocument[]>;
+  approvalLogs: Record<string, ApprovalAuditEntry[]>;
+  governancePolicy: MarginGovernancePolicy;
   forex: ForexRate[];
   secondaryCurrency: string;
   isForexLoading: boolean;
@@ -46,6 +49,10 @@ interface EngagementState {
   setSnapshots: (projectId: string, items: PricingSnapshot[]) => void;
   getDocuments: (projectId: string) => ProjectDocument[];
   setDocuments: (projectId: string, items: ProjectDocument[]) => void;
+  getApprovalLogs: (projectId: string) => ApprovalAuditEntry[];
+  setApprovalLogs: (projectId: string, items: ApprovalAuditEntry[]) => void;
+  appendApprovalLog: (projectId: string, entry: ApprovalAuditEntry) => void;
+  setGovernancePolicy: (policy: MarginGovernancePolicy) => void;
   setForex: (forex: ForexRate[]) => void;
   setForexLoading: (v: boolean) => void;
   setSecondaryCurrency: (code: string) => void;
@@ -63,6 +70,8 @@ export const useEngagementStore = create<EngagementState>()(
       raidItems: {},
       snapshots: {},
       documents: {},
+      approvalLogs: {},
+      governancePolicy: { ...DEFAULT_GOVERNANCE_POLICY },
       forex: DEFAULT_FOREX,
       secondaryCurrency: 'USD',
       isForexLoading: false,
@@ -97,6 +106,17 @@ export const useEngagementStore = create<EngagementState>()(
 
       getDocuments: (pid) => get().documents[pid] ?? [],
       setDocuments: (pid, items) => set(s => ({ documents: { ...s.documents, [pid]: items } })),
+
+      getApprovalLogs: (pid) => get().approvalLogs[pid] ?? [],
+      setApprovalLogs: (pid, items) => set(s => ({ approvalLogs: { ...s.approvalLogs, [pid]: items } })),
+      appendApprovalLog: (pid, entry) =>
+        set(s => ({
+          approvalLogs: {
+            ...s.approvalLogs,
+            [pid]: [entry, ...(s.approvalLogs[pid] ?? [])],
+          },
+        })),
+      setGovernancePolicy: (policy) => set({ governancePolicy: policy }),
 
       setForex: (forex) => set({ forex }),
       setForexLoading: (v) => set({ isForexLoading: v }),

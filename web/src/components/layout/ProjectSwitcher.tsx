@@ -158,7 +158,7 @@ export function ProjectSwitcher({ collapsed }: { collapsed: boolean }) {
           </div>
           <div className="flex-1 min-w-0 text-left">
             <p className="text-xs font-semibold text-foreground truncate leading-tight">{activeProject?.name ?? 'Select a project'}</p>
-            <p className="text-[10px] text-muted-foreground/80 truncate capitalize">{activeProject ? activeProject.status : 'No project active'}</p>
+            <p className="text-[10px] text-muted-foreground/80 truncate capitalize">{activeProject ? activeProject.status.replace(/_/g, ' ') : 'No project active'}</p>
           </div>
           <ChevronDown className={cn('w-3.5 h-3.5 text-muted-foreground/80 transition-transform shrink-0', open && 'rotate-180')} />
         </button>
@@ -200,7 +200,7 @@ function ProjectDropdown({ projects, active, onSelect, onClose, onNew, onDelete 
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium text-foreground truncate">{p.name}</p>
-                  <p className="text-[10px] text-muted-foreground/80 capitalize">{p.status}</p>
+                  <p className="text-[10px] text-muted-foreground/80 capitalize">{p.status.replace(/_/g, ' ')}</p>
                 </div>
                 {active?.id === p.id && <Check className="w-3.5 h-3.5 text-brand-400 shrink-0 mr-1" />}
               </button>

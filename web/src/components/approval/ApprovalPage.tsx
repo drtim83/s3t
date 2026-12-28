@@ -1,33 +1,61 @@
-import { useUIStore } from '../../store';
+import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
-import { calcResource, calcTotals, formatCurrency, formatPercent, formatPM } from '../../lib/calculations';
-import { useMemo } from 'react';
-import { FileCheck, Info, LayoutDashboard } from 'lucide-react';
+import {
+  calcResource,
+  calcTotals,
+  evaluateGovernanceTier,
+  formatCurrency,
+  formatPercent,
+  formatPM,
+} from '../../lib/calculations';
+import { FileCheck, Info, LayoutDashboard, ShieldCheck, History, AlertTriangle } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-function ApprovalGate({ title, approver, isApproved, refCode, onToggle, onApproverChange }: {
-  title: string; approver: string; isApproved: boolean; refCode: string;
-  onToggle: () => void; onApproverChange: (v: string) => void;
+function ApprovalGate({ title, subtitle, approver, isApproved, required, refCode, onToggle, onApproverChange }: {
+  title: string;
+  subtitle?: string;
+  approver: string;
+  isApproved: boolean;
+  required: boolean;
+  refCode: string;
+  onToggle: () => void;
+  onApproverChange: (v: string) => void;
 }) {
   return (
     <div className={cn(
       'p-5 rounded-2xl border transition-all duration-300',
       isApproved
         ? 'bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.08)]'
-        : 'bg-white/5 border-white/10'
+        : required
+          ? 'bg-amber-500/5 border-amber-500/30'
+          : 'bg-white/5 border-white/10'
     )}>
       <div className="flex items-start justify-between mb-3">
         <div className="space-y-0.5 flex-1">
-          <p className="text-[10px] font-black text-foreground/40 uppercase tracking-widest">{title}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[10px] font-black text-foreground/60 uppercase tracking-widest">{title}</p>
+            {required ? (
+              <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">
+                Required
+              </span>
+            ) : (
+              <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
+                Optional
+              </span>
+            )}
+          </div>
+          {subtitle && <p className="text-[10px] text-muted-foreground">{subtitle}</p>}
           <input
             type="text"
             placeholder="Assign Approver Name"
-            className="bg-transparent border-none text-sm font-black text-foreground w-full outline-none placeholder:text-foreground/20"
+            className="bg-transparent border-none text-sm font-black text-foreground w-full outline-none placeholder:text-foreground/20 mt-1"
             value={approver}
             onChange={e => onApproverChange(e.target.value)}
           />
         </div>
         <button
+          type="button"
+          aria-label={`Toggle approval for ${title}`}
           onClick={onToggle}
           className={cn(
             'w-12 h-7 rounded-full relative transition-all border-2 shrink-0 ml-3',
@@ -45,11 +73,11 @@ function ApprovalGate({ title, approver, isApproved, refCode, onToggle, onApprov
           <p className="text-[10px] text-emerald-400 font-black flex items-center gap-1.5">
             <FileCheck className="w-3 h-3" /> DIGITALLY SIGNED
           </p>
-          <span className="text-[8px] text-foreground/30 font-mono italic">{refCode}</span>
+          <span className="text-[8px] text-foreground/40 font-mono italic">{refCode}</span>
         </div>
       ) : (
         <div className="pt-3 border-t border-white/10">
-          <p className="text-[10px] text-foreground/20 italic">Awaiting signature…</p>
+          <p className="text-[10px] text-muted-foreground italic">Awaiting signature…</p>
         </div>
       )}
     </div>
@@ -58,27 +86,86 @@ function ApprovalGate({ title, approver, isApproved, refCode, onToggle, onApprov
 
 export function ApprovalPage() {
   const { activeProject } = useUIStore();
-  const { getResources, getRateCard, getConfig, getExpenses, updateConfig } = useEngagementStore();
+  const { user } = useAuthStore();
+  const { success } = useToast();
+  const {
+    getResources,
+    getRateCard,
+    getConfig,
+    getExpenses,
+    updateConfig,
+    getApprovalLogs,
+    appendApprovalLog,
+    governancePolicy,
+    setGovernancePolicy,
+  } = useEngagementStore();
 
   const pid = activeProject?.id ?? '';
   const resources = getResources(pid);
   const rateCard = getRateCard(pid);
   const config = getConfig(pid);
   const expenses = getExpenses(pid);
+  const auditLogs = getApprovalLogs(pid);
 
-  const calcResources = useMemo(() =>
-    resources.filter(r => r.code).map(r => calcResource(r, config, rateCard)),
-    [resources, config, rateCard]
-  );
-  const totals = useMemo(
-    () => calcTotals(calcResources, expenses, config.risk_reserve ?? 0),
-    [calcResources, expenses, config.risk_reserve]
-  );
+  const calcResources = resources.filter(r => r.code).map(r => calcResource(r, config, rateCard));
+  const totals = calcTotals(calcResources, expenses, config.risk_reserve ?? 0);
   const marginPct = totals.revenue > 0 ? totals.margin / totals.revenue : 0;
+
+  const tierInfo = evaluateGovernanceTier(marginPct, governancePolicy);
+  const actorName = user?.full_name || 'Demo User';
+
+  const logGateToggle = (
+    gateLabel: string,
+    field: 'is_approved1' | 'is_approved2' | 'is_approved3',
+    approverName: string
+  ) => {
+    const nextVal = !config[field];
+    updateConfig(pid, { [field]: nextVal });
+    appendApprovalLog(pid, {
+      id: `audit-${crypto.randomUUID().slice(0, 8)}`,
+      project_id: pid,
+      timestamp: new Date().toISOString(),
+      actor: approverName.trim() || actorName,
+      gate: gateLabel,
+      action: nextVal ? 'approved' : 'revoked',
+      margin_pct: marginPct,
+      revenue: totals.revenue,
+      note: nextVal && field === 'is_approved3' ? config.exception_justification : undefined,
+    });
+    success(
+      `${gateLabel} ${nextVal ? 'approved' : 'revoked'}`,
+      `Logged in immutable audit trail at ${formatPercent(marginPct)} margin.`
+    );
+  };
+
+  const handlePolicyChange = (key: 'standardFloorPct' | 'executiveFloorPct', pctValue: number) => {
+    const decimal = Math.max(0, Math.min(0.8, pctValue / 100));
+    const next = { ...governancePolicy, [key]: decimal };
+    setGovernancePolicy(next);
+    if (pid) {
+      appendApprovalLog(pid, {
+        id: `audit-${crypto.randomUUID().slice(0, 8)}`,
+        project_id: pid,
+        timestamp: new Date().toISOString(),
+        actor: actorName,
+        gate: 'Governance Policy',
+        action: 'policy_updated',
+        margin_pct: marginPct,
+        revenue: totals.revenue,
+        note: `Updated floors: Standard ${(next.standardFloorPct * 100).toFixed(0)}%, CFO Exception ${(next.executiveFloorPct * 100).toFixed(0)}%.`,
+      });
+    }
+  };
+
+  const tierStyles: Record<1 | 2 | 3, string> = {
+    1: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+    2: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
+    3: 'border-red-500/30 bg-red-500/10 text-red-400',
+  };
 
   if (!activeProject) return (
     <div className="space-y-6 animate-fade-in">
-      <h1 className="text-2xl font-bold text-foreground">Approval & Governance</h1>
+      <h1 className="text-2xl font-bold text-foreground">Approval &amp; Governance</h1>
       <div className="card p-16 flex items-center justify-center">
         <p className="text-muted-foreground text-sm">Select a project first.</p>
       </div>
@@ -87,9 +174,52 @@ export function ApprovalPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Executive Brief & Governance Approval</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">{activeProject.name}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Executive Brief &amp; Margin-Floor Governance</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{activeProject.name} · Policy-enforced approval gates &amp; audit trail</p>
+        </div>
+        <span className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border ${tierStyles[tierInfo.tier]}`}>
+          {tierInfo.tier === 1 ? <ShieldCheck className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+          {tierInfo.label}
+        </span>
+      </div>
+
+      {/* Margin-Floor Governance Policy Bar */}
+      <div className="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-brand-500/20">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-xs font-black uppercase tracking-widest text-foreground">Margin-Floor Policy</h3>
+            <span className="text-xs text-muted-foreground">
+              Deal Margin: <strong className={tierInfo.tier === 1 ? 'text-emerald-400' : tierInfo.tier === 2 ? 'text-amber-400' : 'text-red-400'}>{formatPercent(marginPct)}</strong>
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">{tierInfo.description}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            Standard Floor %
+            <input
+              type="number"
+              min={0}
+              max={80}
+              className="bg-secondary border border-input rounded-lg px-2 py-1 w-16 text-right text-foreground font-mono text-xs"
+              value={Math.round(governancePolicy.standardFloorPct * 100)}
+              onChange={e => handlePolicyChange('standardFloorPct', parseFloat(e.target.value) || 0)}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            CFO Exception %
+            <input
+              type="number"
+              min={0}
+              max={80}
+              className="bg-secondary border border-input rounded-lg px-2 py-1 w-16 text-right text-foreground font-mono text-xs"
+              value={Math.round(governancePolicy.executiveFloorPct * 100)}
+              onChange={e => handlePolicyChange('executiveFloorPct', parseFloat(e.target.value) || 0)}
+            />
+          </label>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -98,7 +228,7 @@ export function ApprovalPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
               { label: 'Total Contract Value', value: `RM ${formatCurrency(totals.revenue)}`, color: 'text-brand-400', bg: 'bg-brand-500/10' },
-              { label: 'Estimated Margin', value: formatPercent(marginPct), color: marginPct > 0.3 ? 'text-emerald-400' : 'text-amber-400', bg: marginPct > 0.3 ? 'bg-emerald-500/10' : 'bg-amber-500/10' },
+              { label: 'Estimated Margin', value: formatPercent(marginPct), color: marginPct >= governancePolicy.standardFloorPct ? 'text-emerald-400' : marginPct >= governancePolicy.executiveFloorPct ? 'text-amber-400' : 'text-red-400', bg: marginPct >= governancePolicy.standardFloorPct ? 'bg-emerald-500/10' : 'bg-amber-500/10' },
               { label: 'Resource Volume', value: `${formatPM(totals.pm)} PM`, color: 'text-foreground', bg: 'bg-white/5' },
               { label: 'Other Costs Total', value: `RM ${formatCurrency(totals.expenseCost)}`, color: 'text-amber-400', bg: 'bg-amber-500/10' },
             ].map(kpi => (
@@ -116,10 +246,10 @@ export function ApprovalPage() {
             <div className="space-y-3">
               <label className="flex items-center gap-2 text-xs font-black text-foreground/80 uppercase tracking-widest">
                 <div className="p-1.5 bg-brand-500/20 text-brand-400 rounded-lg"><Info className="w-3.5 h-3.5" /></div>
-                Business Case & Painpoints
+                Business Case &amp; Painpoints
               </label>
               <textarea
-                rows={6}
+                rows={5}
                 className="input resize-none text-sm leading-relaxed"
                 placeholder="Detail the customer's current challenges and why this engagement is strategic…"
                 value={config.background ?? ''}
@@ -129,16 +259,70 @@ export function ApprovalPage() {
             <div className="space-y-3">
               <label className="flex items-center gap-2 text-xs font-black text-foreground/80 uppercase tracking-widest">
                 <div className="p-1.5 bg-emerald-500/20 text-emerald-400 rounded-lg"><LayoutDashboard className="w-3.5 h-3.5" /></div>
-                Proposed Solution & Strategic Delivery Model
+                Proposed Solution &amp; Strategic Delivery Model
               </label>
               <textarea
-                rows={6}
+                rows={5}
                 className="input resize-none text-sm leading-relaxed"
                 placeholder="Explain how we solve the problems and the core delivery model…"
                 value={config.solution ?? ''}
                 onChange={e => updateConfig(pid, { solution: e.target.value })}
               />
             </div>
+            {tierInfo.tier === 3 && (
+              <div className="space-y-2 pt-3 border-t border-red-500/20">
+                <label className="flex items-center gap-2 text-xs font-black text-red-400 uppercase tracking-widest">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  CFO Exception Justification (Required below {(governancePolicy.executiveFloorPct * 100).toFixed(0)}%)
+                </label>
+                <textarea
+                  rows={3}
+                  className="input resize-none text-sm border-red-500/30"
+                  placeholder="Document strategic rationale, upsell path, or margin-recovery plan…"
+                  value={config.exception_justification ?? ''}
+                  onChange={e => updateConfig(pid, { exception_justification: e.target.value })}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Immutable Audit Trail */}
+          <div className="card p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-black uppercase tracking-widest text-foreground flex items-center gap-2">
+                <History className="w-4 h-4 text-brand-400" />
+                Immutable Approval Audit Trail
+              </h3>
+              <span className="text-[11px] text-muted-foreground">{auditLogs.length} events</span>
+            </div>
+            {auditLogs.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-4 text-center">No approval events logged yet. Toggle a gate to record a signed entry.</p>
+            ) : (
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {auditLogs.map(entry => (
+                  <div key={entry.id} className="p-3 rounded-xl border border-border bg-secondary/30 flex items-start justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                          entry.action === 'approved' ? 'bg-emerald-500/20 text-emerald-400' :
+                          entry.action === 'revoked' ? 'bg-red-500/20 text-red-400' :
+                          'bg-blue-500/20 text-blue-400'
+                        }`}>
+                          {entry.action.replace('_', ' ')}
+                        </span>
+                        <span className="text-xs font-semibold text-foreground">{entry.gate}</span>
+                        <span className="text-[11px] text-muted-foreground">by {entry.actor}</span>
+                      </div>
+                      {entry.note && <p className="text-[11px] text-muted-foreground italic">{entry.note}</p>}
+                    </div>
+                    <div className="text-right shrink-0 text-[10px] text-muted-foreground font-mono">
+                      <div>{formatPercent(entry.margin_pct)} · RM {formatCurrency(entry.revenue)}</div>
+                      <div>{new Date(entry.timestamp).toLocaleString()}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -149,31 +333,49 @@ export function ApprovalPage() {
             <div className="relative z-10">
               <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
                 <h3 className="text-xs font-black uppercase tracking-widest text-foreground">Approval Gates</h3>
-                <span className="text-[10px] px-2 py-1 bg-brand-500/20 text-brand-400 rounded-full font-bold">V1.0</span>
+                <span className="text-[10px] px-2 py-1 bg-brand-500/20 text-brand-400 rounded-full font-bold">
+                  {tierInfo.requiredGates} Required
+                </span>
               </div>
               <div className="space-y-4">
                 <ApprovalGate
                   title="Delivery Lead"
+                  subtitle="Scope, effort & delivery feasibility"
                   approver={config.approver1 ?? ''}
                   isApproved={config.is_approved1 ?? false}
+                  required={tierInfo.requiredGates >= 1}
                   refCode="REF: AUTH_01X"
-                  onToggle={() => updateConfig(pid, { is_approved1: !config.is_approved1 })}
+                  onToggle={() => logGateToggle('Delivery Lead', 'is_approved1', config.approver1 ?? '')}
                   onApproverChange={v => updateConfig(pid, { approver1: v })}
                 />
                 <ApprovalGate
-                  title="Commercial Ops"
+                  title="Commercial Ops / VP Presales"
+                  subtitle={`Required when margin < ${(governancePolicy.standardFloorPct * 100).toFixed(0)}%`}
                   approver={config.approver2 ?? ''}
                   isApproved={config.is_approved2 ?? false}
+                  required={tierInfo.requiredGates >= 2}
                   refCode="REF: AUTH_02X"
-                  onToggle={() => updateConfig(pid, { is_approved2: !config.is_approved2 })}
+                  onToggle={() => logGateToggle('Commercial Ops / VP Presales', 'is_approved2', config.approver2 ?? '')}
                   onApproverChange={v => updateConfig(pid, { approver2: v })}
                 />
+                {tierInfo.tier === 3 && (
+                  <ApprovalGate
+                    title="CFO / Deal-Desk Exception"
+                    subtitle={`Required when margin < ${(governancePolicy.executiveFloorPct * 100).toFixed(0)}%`}
+                    approver={config.approver3 ?? ''}
+                    isApproved={config.is_approved3 ?? false}
+                    required={true}
+                    refCode="REF: AUTH_03C"
+                    onToggle={() => logGateToggle('CFO / Deal-Desk Exception', 'is_approved3', config.approver3 ?? '')}
+                    onApproverChange={v => updateConfig(pid, { approver3: v })}
+                  />
+                )}
               </div>
             </div>
           </div>
           <div className="card p-4">
             <p className="text-[11px] text-muted-foreground/80 leading-relaxed italic text-center">
-              Re-approval required if budget varies by &gt;5%. Final TCV and margin are calculated from the combined resource effort and procurement items.
+              Re-approval required if budget varies by &gt;5% or margin crosses a governance floor threshold. Every toggle is recorded in the audit log.
             </p>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles, Layers } from 'lucide-react';
 import { S3TLogoMark } from '../ui/S3TLogo';
 import { useNavigate } from 'react-router-dom';
 
@@ -74,6 +74,7 @@ const sections = [
     color: 'border-cyan-500/30 bg-cyan-500/5',
     items: [
       { icon: LayoutDashboard, route: '/dashboard',     label: 'Dashboard',       desc: 'Executive summary: WBS completion %, overdue items, financial KPIs. Clickable to drill down.' },
+      { icon: Layers,          route: '/portfolio',     label: 'Portfolio & Capacity', desc: 'Cross-project pipeline TCV, weighted margin, and monthly FTE capacity heatmap by role category.' },
       { icon: FolderUp,        route: '/documents',     label: 'RFP Documents',   desc: 'Upload client RFPs, RFP Responses, SOWs, BoQs & Addenda (PDF/DOCX/XLSX/CSV/TXT) with auto text extraction.' },
       { icon: Sparkles,        route: '/ai-parser',     label: 'AI RFP & SOW Parser', desc: 'Parse RFPs, RFP Responses, or SOWs directly from the Vault into WBS, RAID, Milestones & RFP Coverage Check.' },
       { icon: ListTree,        route: '/wbs',           label: 'WBS Editor',      desc: 'Build your Work Breakdown Structure tree. Set codes, phases, effort hours, and dates.' },

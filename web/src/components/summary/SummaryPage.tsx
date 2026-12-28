@@ -351,7 +351,8 @@ export function SummaryPage() {
                         { label: 'Global Discount %', a: snapA.global_discount * 100, b: snapB.global_discount * 100, fmt: (v: number) => `${v.toFixed(1)}%` },
                         { label: 'Risk Reserve %', a: snapA.risk_reserve * 100, b: snapB.risk_reserve * 100, fmt: (v: number) => `${v.toFixed(1)}%` },
                       ].map(row => {
-                        const delta = row.b - row.a;
+                        const rawDelta = row.b - row.a;
+                        const delta = Math.abs(rawDelta) < 0.005 ? 0 : rawDelta;
                         return (
                           <tr key={row.label}>
                             <td className="font-medium text-foreground">{row.label}</td>

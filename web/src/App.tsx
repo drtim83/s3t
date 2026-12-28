@@ -1,41 +1,46 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, MutationCache, QueryCache } from '@tanstack/react-query';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/RouteGuards';
 import { useNotifStore } from './store';
 import { LoginPage } from './pages/auth/LoginPage';
-import { SignupPage } from './pages/auth/SignupPage';
-import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
-import { DashboardPage } from './components/dashboard/DashboardPage';
-import { WBSEditorPage } from './components/wbs/WBSEditorPage';
-import { DiscussionsPage } from './components/discussions/DiscussionsPage';
-import { RatesPage } from './components/rates/RatesPage';
-import { EffortPage } from './components/effort/EffortPage';
-import { SummaryPage } from './components/summary/SummaryPage';
-import { ProcurementPage } from './components/procurement/ProcurementPage';
-import { AnalyticsPage } from './components/analytics/AnalyticsPage';
-import { SimulatorPage } from './components/simulator/SimulatorPage';
-import { ApprovalPage } from './components/approval/ApprovalPage';
-import { ForexPage } from './components/forex/ForexPage';
-import { ProjectConfigPage } from './components/project/ProjectConfigPage';
-import { GanttPage } from './components/gantt/GanttPage';
-import { WBSAnalyticsPage } from './components/analytics/WBSAnalyticsPage';
-import { WorkflowPage } from './components/workflow/WorkflowPage';
-import { HelpPage } from './components/help/HelpPage';
-import { AISOWParserPage } from './components/ai/AISOWParserPage';
-import { DocumentsPage } from './components/documents/DocumentsPage';
-import { MilestonesPage } from './components/milestones/MilestonesPage';
-import { RaidPage } from './components/raid/RaidPage';
-import { UserManagementPage } from './components/users/UserManagementPage';
-import { NotFoundPage } from './pages/PlaceholderPages';
 import { useAuth } from './hooks/useAuth';
-import { SharedProjectView } from './pages/SharedProjectView';
+import { Spinner } from './components/ui/Spinner';
+
+// Route-level code-splitting for faster initial page load
+const SignupPage = lazy(() => import('./pages/auth/SignupPage').then(m => ({ default: m.SignupPage })));
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
+const SharedProjectView = lazy(() => import('./pages/SharedProjectView').then(m => ({ default: m.SharedProjectView })));
+const DashboardPage = lazy(() => import('./components/dashboard/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const PortfolioPage = lazy(() => import('./components/portfolio/PortfolioPage').then(m => ({ default: m.PortfolioPage })));
+const WBSEditorPage = lazy(() => import('./components/wbs/WBSEditorPage').then(m => ({ default: m.WBSEditorPage })));
+const DiscussionsPage = lazy(() => import('./components/discussions/DiscussionsPage').then(m => ({ default: m.DiscussionsPage })));
+const RatesPage = lazy(() => import('./components/rates/RatesPage').then(m => ({ default: m.RatesPage })));
+const EffortPage = lazy(() => import('./components/effort/EffortPage').then(m => ({ default: m.EffortPage })));
+const SummaryPage = lazy(() => import('./components/summary/SummaryPage').then(m => ({ default: m.SummaryPage })));
+const ProcurementPage = lazy(() => import('./components/procurement/ProcurementPage').then(m => ({ default: m.ProcurementPage })));
+const MilestonesPage = lazy(() => import('./components/milestones/MilestonesPage').then(m => ({ default: m.MilestonesPage })));
+const RaidPage = lazy(() => import('./components/raid/RaidPage').then(m => ({ default: m.RaidPage })));
+const AnalyticsPage = lazy(() => import('./components/analytics/AnalyticsPage').then(m => ({ default: m.AnalyticsPage })));
+const SimulatorPage = lazy(() => import('./components/simulator/SimulatorPage').then(m => ({ default: m.SimulatorPage })));
+const ApprovalPage = lazy(() => import('./components/approval/ApprovalPage').then(m => ({ default: m.ApprovalPage })));
+const ForexPage = lazy(() => import('./components/forex/ForexPage').then(m => ({ default: m.ForexPage })));
+const ProjectConfigPage = lazy(() => import('./components/project/ProjectConfigPage').then(m => ({ default: m.ProjectConfigPage })));
+const GanttPage = lazy(() => import('./components/gantt/GanttPage').then(m => ({ default: m.GanttPage })));
+const WBSAnalyticsPage = lazy(() => import('./components/analytics/WBSAnalyticsPage').then(m => ({ default: m.WBSAnalyticsPage })));
+const WorkflowPage = lazy(() => import('./components/workflow/WorkflowPage').then(m => ({ default: m.WorkflowPage })));
+const HelpPage = lazy(() => import('./components/help/HelpPage').then(m => ({ default: m.HelpPage })));
+const DocumentsPage = lazy(() => import('./components/documents/DocumentsPage').then(m => ({ default: m.DocumentsPage })));
+const AISOWParserPage = lazy(() => import('./components/ai/AISOWParserPage').then(m => ({ default: m.AISOWParserPage })));
+const UserManagementPage = lazy(() => import('./components/users/UserManagementPage').then(m => ({ default: m.UserManagementPage })));
+const NotFoundPage = lazy(() => import('./pages/PlaceholderPages').then(m => ({ default: m.NotFoundPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime:        1000 * 60 * 5,
-      retry:            1,
+      staleTime: 1000 * 60 * 5,
+      retry: 1,
       refetchOnWindowFocus: false,
     },
   },
@@ -66,55 +71,66 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function PageFallback() {
+  return (
+    <div className="flex items-center justify-center min-h-[40vh]">
+      <Spinner size="md" />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthInitializer>
-          <Routes>
-            {/* Public auth routes */}
-            <Route element={<PublicOnlyRoute />}>
-              <Route path="/auth/login"           element={<LoginPage />} />
-              <Route path="/auth/signup"          element={<SignupPage />} />
-              <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
-            </Route>
-
-            {/* Shared routes */}
-            <Route path="/share/:token" element={<SharedProjectView />} />
-
-            {/* Protected S3T app routes */}
-            <Route element={<ProtectedRoute />}>
-              <Route element={<AppLayout />}>
-                {/* Core S3T tools */}
-                <Route path="/dashboard"    element={<DashboardPage />} />
-                <Route path="/config"       element={<ProjectConfigPage />} />
-                <Route path="/rates"        element={<RatesPage />} />
-                <Route path="/effort"       element={<EffortPage />} />
-                <Route path="/summary"      element={<SummaryPage />} />
-                <Route path="/procurement"  element={<ProcurementPage />} />
-                <Route path="/milestones"   element={<MilestonesPage />} />
-                <Route path="/raid"         element={<RaidPage />} />
-                <Route path="/analytics"    element={<AnalyticsPage />} />
-                <Route path="/simulator"    element={<SimulatorPage />} />
-                <Route path="/approval"     element={<ApprovalPage />} />
-                <Route path="/forex"        element={<ForexPage />} />
-                {/* Utility tools */}
-                <Route path="/documents"    element={<DocumentsPage />} />
-                <Route path="/wbs"          element={<WBSEditorPage />} />
-                <Route path="/gantt"         element={<GanttPage />} />
-                <Route path="/wbs-analytics" element={<WBSAnalyticsPage />} />
-                <Route path="/workflow"       element={<WorkflowPage />} />
-                <Route path="/help"           element={<HelpPage />} />
-                <Route path="/ai-parser"      element={<AISOWParserPage />} />
-                <Route path="/users"          element={<UserManagementPage />} />
-                <Route path="/discussions"  element={<DiscussionsPage />} />
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              {/* Public auth routes */}
+              <Route element={<PublicOnlyRoute />}>
+                <Route path="/auth/login" element={<LoginPage />} />
+                <Route path="/auth/signup" element={<SignupPage />} />
+                <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
               </Route>
-            </Route>
 
-            {/* Redirects */}
-            <Route path="/"  element={<Navigate to="/dashboard" replace />} />
-            <Route path="*"  element={<NotFoundPage />} />
-          </Routes>
+              {/* Shared routes */}
+              <Route path="/share/:token" element={<SharedProjectView />} />
+
+              {/* Protected S3T app routes */}
+              <Route element={<ProtectedRoute />}>
+                <Route element={<AppLayout />}>
+                  {/* Core S3T tools */}
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/portfolio" element={<PortfolioPage />} />
+                  <Route path="/config" element={<ProjectConfigPage />} />
+                  <Route path="/rates" element={<RatesPage />} />
+                  <Route path="/effort" element={<EffortPage />} />
+                  <Route path="/summary" element={<SummaryPage />} />
+                  <Route path="/procurement" element={<ProcurementPage />} />
+                  <Route path="/milestones" element={<MilestonesPage />} />
+                  <Route path="/raid" element={<RaidPage />} />
+                  <Route path="/analytics" element={<AnalyticsPage />} />
+                  <Route path="/simulator" element={<SimulatorPage />} />
+                  <Route path="/approval" element={<ApprovalPage />} />
+                  <Route path="/forex" element={<ForexPage />} />
+                  {/* Utility tools */}
+                  <Route path="/documents" element={<DocumentsPage />} />
+                  <Route path="/wbs" element={<WBSEditorPage />} />
+                  <Route path="/gantt" element={<GanttPage />} />
+                  <Route path="/wbs-analytics" element={<WBSAnalyticsPage />} />
+                  <Route path="/workflow" element={<WorkflowPage />} />
+                  <Route path="/help" element={<HelpPage />} />
+                  <Route path="/ai-parser" element={<AISOWParserPage />} />
+                  <Route path="/users" element={<UserManagementPage />} />
+                  <Route path="/discussions" element={<DiscussionsPage />} />
+                </Route>
+              </Route>
+
+              {/* Redirects */}
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
         </AuthInitializer>
       </BrowserRouter>
     </QueryClientProvider>

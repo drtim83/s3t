@@ -17,7 +17,7 @@ export const DEMO_EMAIL = 'demo@s3t-demo.com';
 
 const SANDBOX_STORAGE_KEY = 's3t-demo-sandbox-v2';
 const DEMO_ENGAGEMENT_SEED_KEY = 's3t-demo-engagement-seed-version';
-const DEMO_ENGAGEMENT_SEED_VERSION = 's3t-demo-engagement-v3';
+const DEMO_ENGAGEMENT_SEED_VERSION = 's3t-demo-engagement-v4';
 const DEMO_SEED_TIME = '2026-06-01T08:00:00.000Z';
 
 export function isDemoCredentials(identifier: string, password: string): boolean {
@@ -1573,7 +1573,7 @@ export function seedDemoEngagementData(force = false): void {
         id: 'demo-dm-res-1',
         project_id: 'demo-proj-1',
         name: 'Principal Data Architect',
-        code: '00S37H',
+        code: '00S37K',
         effort: padEffort([
           1, 1, 1, 0.8, 0.8, 0.8, 0.8, 0.6, 0.6, 0.6, 0.5, 0.5,
           0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
@@ -2239,15 +2239,15 @@ export function seedDemoEngagementData(force = false): void {
         total_pm: 223.7,
         total_man_days: 4474,
         total_hours: 35792,
-        blended_day_rate: 2082,
-        labor_revenue: 9314837,
+        blended_day_rate: 2259,
+        labor_revenue: 10106201,
         expense_revenue: 1177000,
-        total_revenue: 10491837,
-        base_cost: 6084184,
-        risk_buffer: 486735,
-        total_cost: 6570918,
-        margin: 3920919,
-        margin_pct: 0.3737,
+        total_revenue: 11283201,
+        base_cost: 6436327,
+        risk_buffer: 514906,
+        total_cost: 6951233,
+        margin: 4331968,
+        margin_pct: 0.3839,
       },
       {
         id: 'demo-dm-snap-1',
@@ -2264,15 +2264,15 @@ export function seedDemoEngagementData(force = false): void {
         total_pm: 223.7,
         total_man_days: 4474,
         total_hours: 35792,
-        blended_day_rate: 2195,
-        labor_revenue: 9821078,
+        blended_day_rate: 2382,
+        labor_revenue: 10655451,
         expense_revenue: 1177000,
-        total_revenue: 10998078,
-        base_cost: 6084184,
-        risk_buffer: 304209,
-        total_cost: 6388393,
-        margin: 4609685,
-        margin_pct: 0.4191,
+        total_revenue: 11832451,
+        base_cost: 6436327,
+        risk_buffer: 321816,
+        total_cost: 6758143,
+        margin: 5074308,
+        margin_pct: 0.4288,
       },
     ]);
   }
@@ -2477,6 +2477,59 @@ Payment Milestone 3: 30% upon Executive Readout (Month 3)`;
         size: gaRfp.length,
         uploaded_at: '2026-06-03T09:00:00.000Z',
         extracted_text: gaRfp,
+      },
+    ]);
+  }
+
+  if (shouldForce || !eng.approvalLogs['demo-proj-1']?.length) {
+    eng.setApprovalLogs('demo-proj-1', [
+      {
+        id: 'demo-dm-audit-2',
+        project_id: 'demo-proj-1',
+        timestamp: '2026-06-18T10:30:00.000Z',
+        actor: 'Mei Lin Tan (VP Presales)',
+        gate: 'Commercial Ops / VP Presales',
+        action: 'approved',
+        margin_pct: 0.3839,
+        revenue: 11283201,
+        note: 'Commercial terms cleared for BAFO v2.0 submission (Principal Architect tier aligned to 00S37K).',
+      },
+      {
+        id: 'demo-dm-audit-1',
+        project_id: 'demo-proj-1',
+        timestamp: '2026-06-17T15:10:00.000Z',
+        actor: 'Alex Rivera (Delivery Director)',
+        gate: 'Delivery Lead',
+        action: 'approved',
+        margin_pct: 0.3839,
+        revenue: 11283201,
+        note: 'Wave 1–3 staffing and 4,474 MD effort baseline verified.',
+      },
+    ]);
+  }
+  if (shouldForce || !eng.approvalLogs['demo-proj-5']?.length) {
+    eng.setApprovalLogs('demo-proj-5', [
+      {
+        id: 'demo-ag-audit-2',
+        project_id: 'demo-proj-5',
+        timestamp: '2026-06-09T11:20:00.000Z',
+        actor: 'Mei Lin Tan (VP Presales)',
+        gate: 'Commercial Ops / VP Presales',
+        action: 'approved',
+        margin_pct: 0.318,
+        revenue: 1485195,
+        note: 'Tier 2 dual sign-off granted for strategic logistics entry bid (below 35% standard floor).',
+      },
+      {
+        id: 'demo-ag-audit-1',
+        project_id: 'demo-proj-5',
+        timestamp: '2026-06-09T09:45:00.000Z',
+        actor: 'Alex Rivera (Delivery Director)',
+        gate: 'Delivery Lead',
+        action: 'approved',
+        margin_pct: 0.318,
+        revenue: 1485195,
+        note: 'Capped T&M boundaries and token FinOps circuit breakers confirmed.',
       },
     ]);
   }

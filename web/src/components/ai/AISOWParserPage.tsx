@@ -230,9 +230,9 @@ async function parseDocumentWithAI(
       const monthMatch = clean.match(/month\s*(\d+)/i);
       const pct = pctMatch ? parseFloat(pctMatch[1]) : 0;
       const mNum = monthMatch ? Math.max(1, parseInt(monthMatch[1], 10)) : Math.max(1, (milestones.length + 1) * 2);
-      const title = clean.split(/[:–—-]/)[1]?.trim() || clean;
+      const title = clean.split(/[:—–]/)[1]?.trim() || clean;
       milestones.push({
-        name: title.slice(0, 65),
+        name: title.replace(/\s*\(Month\s*\d+\)\s*$/i, '').slice(0, 72),
         phase: `Milestone ${milestones.length + 1}`,
         billing_month: mNum,
         percentage: pct,
@@ -241,8 +241,13 @@ async function parseDocumentWithAI(
       continue;
     }
 
+    // Skip section heading lines ending with ":" before RAID classification
+    if (clean.endsWith(':') && clean.length < 75 && /^(key\s+|proposal\s+)?(assumptions|risks|risk\s+mitigations|exclusions|dependencies|governance|commercial|payment)/i.test(clean)) {
+      continue;
+    }
+
     // 2. RAID items
-    if (raidRiskKw.test(clean) && !phaseKeywords.test(rawLine)) {
+    if (raidRiskKw.test(clean) && !phaseKeywords.test(rawLine) && !clean.endsWith(':')) {
       raidItems.push({
         type: 'Risk',
         title: clean.replace(/^risk[:\s-]*/i, '').slice(0, 90),
@@ -395,6 +400,8 @@ export function AISOWParserPage() {
   const [sourceDocId, setSourceDocId] = useState<string | null>(initialQueryDoc?.id ?? null);
   const [sourceDocName, setSourceDocName] = useState<string>(initialQueryDoc?.name ?? '');
   const [extractingFile, setExtractingFile] = useState(false);
+  const [useCloudAI, setUseCloudAI] = useState(true);
+  const [lastEngine, setLastEngine] = useState<'none' | 'gemini' | 'openai' | 'local'>('none');
 
   const [draftWBS, setDraftWBS] = useState<AIWBSItem[]>([]);
   const [selectedWBS, setSelectedWBS] = useState<Set<number>>(new Set());
@@ -457,11 +464,52 @@ export function AISOWParserPage() {
     if (!sowText.trim()) return;
     setStep('parsing');
     try {
-      const bundle = await parseDocumentWithAI(
-        sowText,
-        mode,
-        referenceRfpDoc?.extracted_text ?? ''
-      );
+      let bundle: ParsedBundle | null = null;
+      let engine: 'gemini' | 'openai' | 'local' = 'local';
+
+      if (useCloudAI) {
+        try {
+          const res = await fetch('/api/parse-document', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: sowText,
+              mode,
+              referenceRfpText: referenceRfpDoc?.extracted_text ?? '',
+            }),
+          });
+          if (res.ok) {
+            const payload = (await res.json()) as {
+              ok?: boolean;
+              mode?: string;
+              engine?: 'gemini' | 'openai';
+              data?: Partial<ParsedBundle>;
+            };
+            if (payload.mode === 'cloud' && payload.engine && payload.data) {
+              bundle = {
+                wbsItems: Array.isArray(payload.data.wbsItems) ? payload.data.wbsItems : [],
+                raidItems: Array.isArray(payload.data.raidItems) ? payload.data.raidItems : [],
+                milestones: Array.isArray(payload.data.milestones) ? payload.data.milestones : [],
+                coverageChecks: Array.isArray(payload.data.coverageChecks) ? payload.data.coverageChecks : [],
+              };
+              engine = payload.engine;
+            }
+          }
+        } catch {
+          // Graceful fallback to local deterministic NLP when running offline or without Cloud AI key
+        }
+      }
+
+      if (!bundle) {
+        bundle = await parseDocumentWithAI(
+          sowText,
+          mode,
+          referenceRfpDoc?.extracted_text ?? ''
+        );
+        engine = 'local';
+      }
+
+      setLastEngine(engine);
       setDraftWBS(bundle.wbsItems);
       setSelectedWBS(new Set(bundle.wbsItems.map((_, i) => i)));
       setDraftRaid(bundle.raidItems);
@@ -737,11 +785,22 @@ export function AISOWParserPage() {
             </div>
           </div>
 
-          <div className="glass p-4 rounded-xl flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-300 leading-relaxed">
-              <span className="font-bold">Note:</span> Extraction runs locally using deterministic rule-based NLP (detecting phases, tasks, explicit man-days/hours, risks, assumptions, dependencies, billing milestones, and RFP requirement coverage) so no data leaves your browser.
-            </p>
+          <div className="glass p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-3 flex-1 min-w-0">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-300 leading-relaxed">
+                <span className="font-bold">AI Engine:</span> Calls <code className="font-mono">/api/parse-document</code> (Gemini / OpenAI via Netlify Function) when configured with <code className="font-mono">GEMINI_API_KEY</code> or <code className="font-mono">OPENAI_API_KEY</code>, and automatically falls back to local deterministic NLP when no key is set.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={useCloudAI}
+                onChange={e => setUseCloudAI(e.target.checked)}
+                className="accent-brand-500"
+              />
+              Use Cloud AI when available
+            </label>
           </div>
         </div>
       )}
@@ -770,6 +829,15 @@ export function AISOWParserPage() {
       {/* ── Step 3: Review ── */}
       {step === 'review' && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+              lastEngine === 'local'
+                ? 'bg-secondary text-muted-foreground border-border'
+                : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+            }`}>
+              Engine: {lastEngine === 'gemini' ? 'Cloud AI (Gemini 2.5 Flash)' : lastEngine === 'openai' ? 'Cloud AI (OpenAI GPT-4o mini)' : 'Local NLP Fallback'}
+            </span>
+          </div>
           {/* RFP Coverage Check */}
           {coverageChecks.length > 0 && (
             <div className="card p-5 space-y-3 border-emerald-500/30 bg-emerald-500/5">

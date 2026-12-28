@@ -236,6 +236,7 @@ export function WBSEditorPage() {
     0
   ) * (engConfig.hours_per_month ?? 146)) / 8;
   const mdVariance = effortPlanMD - wbsLeafMD;
+  const roundedMdVar = Math.round(mdVariance) === 0 ? 0 : Math.round(mdVariance);
   const variancePct = wbsLeafMD > 0 ? Math.abs(mdVariance) / wbsLeafMD : 0;
   const searchLower = search.toLowerCase();
   const filteredFlat = search
@@ -302,7 +303,7 @@ export function WBSEditorPage() {
               {' · '}
               Variance:{' '}
               <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                {mdVariance > 0 ? '+' : ''}{Math.round(mdVariance).toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
+                {roundedMdVar > 0 ? '+' : ''}{roundedMdVar.toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
               </span>
             </span>
           </div>

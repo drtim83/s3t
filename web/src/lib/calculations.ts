@@ -40,8 +40,11 @@ export interface ProjectEngagementConfig {
   solution?: string;
   approver1?: string;
   approver2?: string;
+  approver3?: string;
   is_approved1?: boolean;
   is_approved2?: boolean;
+  is_approved3?: boolean;
+  exception_justification?: string;
 }
 
 export interface ExpenseItem {
@@ -595,7 +598,67 @@ export const DEFAULT_RATE_CARD: RateCardItem[] = [
   { code: '00S46I', title: 'Svc Info Developer IV',      category: 'Development',  list_price: 302.10, cost_price: 155.22 },
   { code: '00S46J', title: 'Svc Info Developer V',       category: 'Development',  list_price: 371.00, cost_price: 213.57 },
   { code: '00S37H', title: 'Info Systems Architect III', category: 'Architecture', list_price: 192.81, cost_price: 99.95 },
+  { code: '00S37K', title: 'Principal Enterprise Architect', category: 'Architecture', list_price: 450.50, cost_price: 214.58 },
 ];
+
+// ─── Margin-Floor Governance & Audit Trail ────────────────────────────────────
+
+export interface MarginGovernancePolicy {
+  standardFloorPct: number;   // e.g. 0.35 = 35%
+  executiveFloorPct: number;  // e.g. 0.25 = 25%
+}
+
+export const DEFAULT_GOVERNANCE_POLICY: MarginGovernancePolicy = {
+  standardFloorPct: 0.35,
+  executiveFloorPct: 0.25,
+};
+
+export interface ApprovalAuditEntry {
+  id: string;
+  project_id: string;
+  timestamp: string;
+  actor: string;
+  gate: string;
+  action: 'approved' | 'revoked' | 'policy_updated' | 'submitted';
+  margin_pct: number;
+  revenue: number;
+  note?: string;
+}
+
+export interface GovernanceTierResult {
+  tier: 1 | 2 | 3;
+  label: string;
+  description: string;
+  requiredGates: number;
+}
+
+export function evaluateGovernanceTier(
+  marginPct: number,
+  policy: MarginGovernancePolicy = DEFAULT_GOVERNANCE_POLICY
+): GovernanceTierResult {
+  if (marginPct >= policy.standardFloorPct) {
+    return {
+      tier: 1,
+      label: 'Tier 1 — Standard',
+      description: `Margin meets or exceeds ${(policy.standardFloorPct * 100).toFixed(0)}% floor. Delivery Lead sign-off is sufficient.`,
+      requiredGates: 1,
+    };
+  }
+  if (marginPct >= policy.executiveFloorPct) {
+    return {
+      tier: 2,
+      label: 'Tier 2 — Dual Sign-Off',
+      description: `Margin is below ${(policy.standardFloorPct * 100).toFixed(0)}% standard floor. Both Delivery Lead and Commercial Ops / VP Presales sign-offs are required.`,
+      requiredGates: 2,
+    };
+  }
+  return {
+    tier: 3,
+    label: 'Tier 3 — CFO Exception',
+    description: `Margin is below ${(policy.executiveFloorPct * 100).toFixed(0)}% executive floor. Delivery Lead, Commercial Ops, and CFO / Deal-Desk Exception sign-off + justification note are required.`,
+    requiredGates: 3,
+  };
+}
 
 export const DEFAULT_FOREX: ForexRate[] = [
   { code: 'MYR', name: 'Malaysian Ringgit', rate: 1.0000 },

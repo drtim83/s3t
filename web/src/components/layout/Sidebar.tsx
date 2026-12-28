@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, Briefcase, Calculator,
   TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText,
   CalendarDays, BarChart2, Workflow, HelpCircle, Sparkles,
-  Wallet, ShieldAlert, FolderUp,
+  Wallet, ShieldAlert, FolderUp, Layers,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -24,8 +24,9 @@ import { OrgSwitcher } from './OrgSwitcher';
 import { S3TLogoMark } from '../ui/S3TLogo';
 
 const coreNav = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/config', icon: Settings2, label: 'Project Config' },
+  { to: '/dashboard',   icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/portfolio',   icon: Layers,          label: 'Portfolio & Capacity' },
+  { to: '/config',      icon: Settings2,       label: 'Project Config' },
   { to: '/rates', icon: Briefcase, label: 'Rate Card' },
   { to: '/effort', icon: Users, label: 'Effort Plan' },
   { to: '/summary', icon: Calculator, label: 'P&L Summary' },
