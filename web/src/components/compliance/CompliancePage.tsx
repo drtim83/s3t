@@ -4,7 +4,7 @@ import {
   ClipboardCheck, Upload, Sparkles, ShieldAlert, FileSpreadsheet, FileText,
   Plus, Trash2, Search, AlertTriangle, CheckCircle2, Loader2, X, StopCircle,
 } from 'lucide-react';
-import { useUIStore, useToast } from '../../store';
+import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import { useEntitlement } from '../../hooks/useEntitlement';
 import { aiRequestHeaders, getByok } from '../../lib/billing';
@@ -58,6 +58,7 @@ function estimateCredits(rows: ComplianceRow[], refChars: number, tier: ModelTie
 
 export function CompliancePage() {
   const { activeProject } = useUIStore();
+  const isDemoMode = useAuthStore(s => s.isDemoMode);
   const {
     getComplianceRows,
     setComplianceRows,
@@ -294,46 +295,49 @@ export function CompliancePage() {
         setProgress({ batch: b + 1, totalBatches, doneRows: b * BATCH_SIZE, totalRows: queue.length });
 
         let batchDrafts: Pick<ComplianceRow, 'id' | 'status' | 'response' | 'reference' | 'risk_note'>[] | null = null;
+        const canCallCloud = !isDemoMode || Boolean(getByok());
 
-        try {
-          const res = await fetch('/api/draft-compliance', {
-            method: 'POST',
-            headers: await aiRequestHeaders(),
-            body: JSON.stringify({
-              rows: slice.map(r => ({
-                id: r.id,
-                row_no: r.row_no,
-                section: r.section,
-                requirement: r.requirement,
-                priority: r.priority,
-              })),
-              referenceContext: activeRefContext,
-              modelTier,
-              language,
-            }),
-          });
-          if (res.ok) {
-            const payload = (await res.json()) as {
-              mode?: string;
-              engine?: string;
-              source?: string;
-              model?: string;
-              creditsUsed?: number;
-              drafts?: Pick<ComplianceRow, 'id' | 'status' | 'response' | 'reference' | 'risk_note'>[];
-            };
-            if (payload.mode === 'cloud' && Array.isArray(payload.drafts)) {
-              batchDrafts = payload.drafts;
-              totalCreditsUsed += payload.creditsUsed ?? 0;
-              engineLabel = `${payload.model ?? payload.engine ?? 'Cloud AI'} (${payload.source === 'byok' ? 'BYOK' : 'Managed'})`;
+        if (canCallCloud) {
+          try {
+            const res = await fetch('/api/draft-compliance', {
+              method: 'POST',
+              headers: await aiRequestHeaders(),
+              body: JSON.stringify({
+                rows: slice.map(r => ({
+                  id: r.id,
+                  row_no: r.row_no,
+                  section: r.section,
+                  requirement: r.requirement,
+                  priority: r.priority,
+                })),
+                referenceContext: activeRefContext,
+                modelTier,
+                language,
+              }),
+            });
+            if (res.ok) {
+              const payload = (await res.json()) as {
+                mode?: string;
+                engine?: string;
+                source?: string;
+                model?: string;
+                creditsUsed?: number;
+                drafts?: Pick<ComplianceRow, 'id' | 'status' | 'response' | 'reference' | 'risk_note'>[];
+              };
+              if (payload.mode === 'cloud' && Array.isArray(payload.drafts)) {
+                batchDrafts = payload.drafts;
+                totalCreditsUsed += payload.creditsUsed ?? 0;
+                engineLabel = `${payload.model ?? payload.engine ?? 'Cloud AI'} (${payload.source === 'byok' ? 'BYOK' : 'Managed'})`;
+              }
+            } else {
+              const fail = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
+              if (fail.code && fail.code !== 'AUTH_REQUIRED' && fail.message) {
+                info('Switched to local drafter', fail.message);
+              }
             }
-          } else {
-            const fail = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
-            if (fail.code && fail.code !== 'AUTH_REQUIRED' && fail.message) {
-              info('Switched to local drafter', fail.message);
-            }
+          } catch {
+            // Graceful fallback to deterministic matcher offline / in Demo Sandbox
           }
-        } catch {
-          // Graceful fallback to deterministic matcher offline / in Demo Sandbox
         }
 
         if (!batchDrafts) {
@@ -885,7 +889,7 @@ export function CompliancePage() {
 
           <div>
             <label className="label">
-              Ground against Vault Reference Docs ({selectedRefDocIds.size}/{maxRefDocs} selected)
+              Ground against Vault Reference Docs ({selectedRefDocIds.size} selected · max {maxRefDocs})
             </label>
             {refDocs.length === 0 ? (
               <p className="text-muted-foreground text-[11px]">No extracted Vault documents yet. Upload proposals on /documents to ground responses with citations.</p>
@@ -938,7 +942,7 @@ export function CompliancePage() {
               className="btn-primary btn-sm"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Start Drafting ({targetDraftRows.length} rows)
+              Start Drafting ({targetDraftRows.length} {targetDraftRows.length === 1 ? 'row' : 'rows'})
             </button>
           </div>
         </div>

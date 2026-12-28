@@ -4,7 +4,8 @@ import {
   Sparkles, CheckCircle2, AlertCircle, ChevronRight, Loader2, Trash2,
   Plus, Wand2, Upload, FolderUp, ShieldAlert, Wallet, ListTree, CheckSquare,
 } from 'lucide-react';
-import { useUIStore, useToast } from '../../store';
+import { useUIStore, useAuthStore, useToast } from '../../store';
+import { getByok } from '../../lib/billing';
 import { useEngagementStore } from '../../store/engagementStore';
 import { useCreateWBSElement } from '../../hooks/useWBS';
 import { extractDocumentText } from '../../lib/documentTextExtractor';
@@ -367,6 +368,7 @@ async function parseDocumentWithAI(
 // ─── Main Component ────────────────────────────────────────────────────────────
 export function AISOWParserPage() {
   const { activeProject } = useUIStore();
+  const isDemoMode = useAuthStore(s => s.isDemoMode);
   const {
     getDocuments,
     setDocuments,
@@ -468,7 +470,7 @@ export function AISOWParserPage() {
       let bundle: ParsedBundle | null = null;
       let engine: 'gemini' | 'openai' | 'local' = 'local';
 
-      if (useCloudAI) {
+      if (useCloudAI && (!isDemoMode || Boolean(getByok()))) {
         try {
           const res = await fetch('/api/parse-document', {
             method: 'POST',
