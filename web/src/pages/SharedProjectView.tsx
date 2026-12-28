@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { fetchSharedProject } from '../lib/firestoreService';
 import type { SharedProject, SharedWBSElement } from '../lib/database.types';
 import { Zap, Clock, TrendingUp, Users } from 'lucide-react';
+import { S3TLogoMark } from '../components/ui/S3TLogo';
 
 export function SharedProjectView() {
   const { token } = useParams<{ token: string }>();
@@ -41,9 +42,7 @@ export function SharedProjectView() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
-        <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center animate-pulse shadow-xl shadow-brand-500/20 mb-6">
-          <Zap className="w-6 h-6 text-foreground" />
-        </div>
+        <S3TLogoMark size="lg" className="animate-pulse mb-6" />
         <h2 className="text-xl font-bold text-foreground">Loading Proposal...</h2>
       </div>
     );
@@ -66,9 +65,7 @@ export function SharedProjectView() {
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-xl border-b border-border">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shadow-lg shadow-brand-500/20">
-              <Zap className="w-4 h-4 text-foreground" />
-            </div>
+            <S3TLogoMark size="sm" />
             <div>
               <p className="font-bold text-sm leading-tight tracking-tight">S3T — Solutioning, Sizing and Scoping Tool</p>
               <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Client Portal</p>

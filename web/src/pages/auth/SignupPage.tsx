@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Zap, Mail, Lock, User, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Mail, Lock, User, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { S3TLogo } from '../../components/ui/S3TLogo';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../store';
 import { Spinner } from '../../components/ui/Spinner';
@@ -45,15 +46,7 @@ export function SignupPage() {
     <div className="min-h-screen flex items-center justify-center p-8 bg-background">
       <div className="w-full max-w-md space-y-8 animate-slide-up">
         {/* Logo */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-sm shrink-0">
-            <Zap className="w-6 h-6 text-primary-foreground" />
-          </div>
-          <div>
-            <div className="text-foreground font-bold text-lg leading-tight">S3T</div>
-            <div className="text-muted-foreground text-xs leading-tight">Solutioning, Sizing and Scoping Tool</div>
-          </div>
-        </div>
+        <S3TLogo size="md" />
 
         <div>
           <h2 className="text-3xl font-bold text-foreground">Create your account</h2>

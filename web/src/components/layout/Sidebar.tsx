@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, ListTree, Users, MessageSquare, LogOut,
-  ChevronLeft, ChevronRight, Zap, Briefcase, Calculator,
+  ChevronLeft, ChevronRight, Briefcase, Calculator,
   TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText,
   CalendarDays, BarChart2, Workflow, HelpCircle, Sparkles,
   Wallet, ShieldAlert, FolderUp,
@@ -21,6 +21,7 @@ import { cn } from '../../lib/utils';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { OrgSwitcher } from './OrgSwitcher';
+import { S3TLogoMark } from '../ui/S3TLogo';
 
 const coreNav = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -135,9 +136,7 @@ export function Sidebar() {
     >
       {/* Logo */}
       <div className={cn('flex items-center gap-3 px-4 py-4 border-b border-border', !sidebarOpen && 'justify-center px-0')}>
-        <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shadow-sm shrink-0">
-          <Zap className="w-4 h-4 text-foreground" />
-        </div>
+        <S3TLogoMark size="sm" />
         {sidebarOpen && (
           <div className="animate-fade-in min-w-0">
             <p className="text-foreground font-bold text-sm leading-tight truncate">S3T</p>

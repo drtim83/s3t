@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Zap, Mail, Lock, Eye, EyeOff, ArrowRight, FlaskConical } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, FlaskConical } from 'lucide-react';
+import { S3TLogo } from '../../components/ui/S3TLogo';
 import { useAuth } from '../../hooks/useAuth';
 import { isFirebaseConfigured } from '../../lib/firebase';
 import { isDemoCredentials } from '../../lib/demoSandbox';
@@ -61,14 +62,8 @@ export function LoginPage() {
             background: 'radial-gradient(ellipse at 30% 50%, var(--primary) 0%, transparent 60%)',
           }}
         />
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-sm shrink-0">
-            <Zap className="w-6 h-6 text-primary-foreground" />
-          </div>
-          <div>
-            <div className="text-foreground font-bold text-lg leading-tight">S3T</div>
-            <div className="text-muted-foreground text-xs leading-tight">Solutioning, Sizing and Scoping Tool</div>
-          </div>
+        <div className="relative z-10">
+          <S3TLogo size="md" />
         </div>
         <div className="relative z-10 space-y-6">
           <h1 className="text-4xl font-bold text-foreground leading-tight">
@@ -92,15 +87,7 @@ export function LoginPage() {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-md space-y-8 animate-slide-up">
           {/* Mobile logo */}
-          <div className="lg:hidden flex items-center gap-3 mb-8">
-            <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-sm shrink-0">
-              <Zap className="w-6 h-6 text-primary-foreground" />
-            </div>
-            <div>
-              <div className="text-foreground font-bold text-lg leading-tight">S3T</div>
-              <div className="text-muted-foreground text-xs leading-tight">Solutioning, Sizing and Scoping Tool</div>
-            </div>
-          </div>
+          <S3TLogo size="md" className="lg:hidden mb-8" />
 
           <div>
             <h2 className="text-3xl font-bold text-foreground">Sign in</h2>

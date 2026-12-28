@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { BookOpen, Zap, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles } from 'lucide-react';
+import { S3TLogoMark } from '../ui/S3TLogo';
 import { useNavigate } from 'react-router-dom';
 
 interface DemoRecording {
@@ -103,9 +104,7 @@ export function HelpPage() {
     <div className="space-y-8 animate-fade-in max-w-5xl">
       {/* Header */}
       <div className="flex items-start gap-4">
-        <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center shadow-sm shrink-0">
-          <Zap className="w-6 h-6 text-foreground" />
-        </div>
+        <S3TLogoMark size="lg" />
         <div>
           <h1 className="text-2xl font-bold text-foreground">S3T — Solutioning, Sizing and Scoping Tool</h1>
           <p className="text-muted-foreground mt-1 text-sm">User Guide · Created by Dr Ming Chan Tok · 1 May 2026</p>
