@@ -8,7 +8,7 @@ import type {
   RaidItem,
   RateCardItem,
 } from './calculations';
-import { getMonthLabel } from './calculations';
+import { getExpenseYearlyCosts, getMonthLabel } from './calculations';
 import type { Project, WBSElement } from './database.types';
 
 export async function exportProjectWorkbookExcel(params: {
@@ -123,16 +123,25 @@ export async function exportProjectWorkbookExcel(params: {
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rateRows), 'Rate Card');
 
-  // 4. Procurement
-  const expRows = expenses.map(e => ({
-    Description: e.description,
-    Category: e.category,
-    'Cost (MYR)': e.cost,
-    'Sell (MYR)': e.sell,
-    'Margin (MYR)': e.sell - e.cost,
-    'Margin %': e.sell > 0 ? Number((((e.sell - e.cost) / e.sell) * 100).toFixed(2)) : 0,
-    Date: e.date || '',
-  }));
+  // 4. Procurement (with per-year cost breakdown, margin & sell price)
+  const numYears = Math.max(1, Math.min(5, Math.ceil(durationMonths / 12)));
+  const expRows = expenses.map(e => {
+    const yCosts = getExpenseYearlyCosts(e, numYears, startDate);
+    const yearCols: Record<string, number> = {};
+    yCosts.forEach((v, i) => {
+      yearCols[`Y${i + 1} Cost (MYR)`] = Math.round(v);
+    });
+    return {
+      Description: e.description,
+      Category: e.category,
+      ...yearCols,
+      'Total Cost (MYR)': e.cost,
+      'Margin %': e.sell > 0 ? Number((((e.sell - e.cost) / e.sell) * 100).toFixed(2)) : 0,
+      'Margin (MYR)': e.sell - e.cost,
+      'Sell (MYR)': e.sell,
+      Date: e.date || '',
+    };
+  });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expRows), 'Procurement');
 
   // 5. WBS

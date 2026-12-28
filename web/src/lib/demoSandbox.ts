@@ -17,7 +17,7 @@ export const DEMO_EMAIL = 'demo@s3t-demo.com';
 
 const SANDBOX_STORAGE_KEY = 's3t-demo-sandbox-v2';
 const DEMO_ENGAGEMENT_SEED_KEY = 's3t-demo-engagement-seed-version';
-const DEMO_ENGAGEMENT_SEED_VERSION = 's3t-demo-engagement-v5';
+const DEMO_ENGAGEMENT_SEED_VERSION = 's3t-demo-engagement-v6';
 const DEMO_SEED_TIME = '2026-06-01T08:00:00.000Z';
 
 export function isDemoCredentials(identifier: string, password: string): boolean {
@@ -1651,6 +1651,8 @@ export function seedDemoEngagementData(force = false): void {
         category: 'Cloud',
         cost: 420000,
         sell: 525000,
+        yearly_costs: [120000, 160000, 140000],
+        margin_pct: 20,
         date: '2026-07-01',
       },
       {
@@ -1660,6 +1662,8 @@ export function seedDemoEngagementData(force = false): void {
         category: 'Software',
         cost: 260000,
         sell: 338000,
+        yearly_costs: [100000, 90000, 70000],
+        margin_pct: 23.1,
         date: '2026-09-01',
       },
       {
@@ -1669,6 +1673,8 @@ export function seedDemoEngagementData(force = false): void {
         category: '3rd Party',
         cost: 145000,
         sell: 190000,
+        yearly_costs: [45000, 55000, 45000],
+        margin_pct: 23.7,
         date: '2027-07-01',
       },
       {
@@ -1678,6 +1684,8 @@ export function seedDemoEngagementData(force = false): void {
         category: 'Other',
         cost: 95000,
         sell: 124000,
+        yearly_costs: [0, 25000, 70000],
+        margin_pct: 23.4,
         date: '2028-10-01',
       },
     ]);
@@ -2010,6 +2018,8 @@ export function seedDemoEngagementData(force = false): void {
         category: 'Software',
         cost: 195000,
         sell: 248000,
+        yearly_costs: [130000, 65000],
+        margin_pct: 21.4,
         date: '2026-09-01',
       },
       {
@@ -2019,6 +2029,8 @@ export function seedDemoEngagementData(force = false): void {
         category: 'Software',
         cost: 110000,
         sell: 142000,
+        yearly_costs: [75000, 35000],
+        margin_pct: 22.5,
         date: '2026-12-01',
       },
       {
@@ -2028,6 +2040,8 @@ export function seedDemoEngagementData(force = false): void {
         category: '3rd Party',
         cost: 65000,
         sell: 85000,
+        yearly_costs: [20000, 45000],
+        margin_pct: 23.5,
         date: '2027-11-01',
       },
     ]);

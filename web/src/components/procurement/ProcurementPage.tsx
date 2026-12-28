@@ -1,9 +1,17 @@
-import { useRef } from 'react';
-import { Plus, Trash2, Upload, Download, FileText, Info, FileSpreadsheet } from 'lucide-react';
+import { useMemo, useRef } from 'react';
+import {
+  Plus, Trash2, Upload, Download, FileText, Info, FileSpreadsheet,
+  DollarSign, TrendingUp, CalendarDays, Layers,
+} from 'lucide-react';
 import { useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import type { ExpenseItem } from '../../lib/calculations';
-import { formatCurrency, formatPercent } from '../../lib/calculations';
+import {
+  calcYearlyProcurementSummary,
+  formatCurrency,
+  formatPercent,
+  getExpenseYearlyCosts,
+} from '../../lib/calculations';
 import { parseBoQSpreadsheet } from '../../lib/documentTextExtractor';
 
 const EXPENSE_CATEGORIES: ExpenseItem['category'][] = ['Software', 'Cloud', '3rd Party', 'Other'];
@@ -11,13 +19,33 @@ const EXPENSE_CATEGORIES: ExpenseItem['category'][] = ['Software', 'Cloud', '3rd
 export function ProcurementPage() {
   const { activeProject } = useUIStore();
   const { success, error: toastError } = useToast();
-  const { getExpenses, setExpenses, getAttachments, setAttachments } = useEngagementStore();
+  const { getExpenses, setExpenses, getAttachments, setAttachments, getConfig } = useEngagementStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const boqRef = useRef<HTMLInputElement>(null);
 
   const pid = activeProject?.id ?? '';
   const expenses = getExpenses(pid);
   const attachments = getAttachments(pid);
+  const config = getConfig(pid);
+
+  const durationMonths = Math.max(1, Math.min(60, Math.round(config.duration_months ?? 12)));
+  const numYears = Math.max(1, Math.min(5, Math.ceil(durationMonths / 12)));
+  const startDate = config.start_date || activeProject?.start_date || '';
+  const startYear = useMemo(() => {
+    if (!startDate) return null;
+    const d = new Date(startDate);
+    return isNaN(d.getTime()) ? null : d.getFullYear();
+  }, [startDate]);
+
+  const yearLabels = useMemo(
+    () => Array.from({ length: numYears }, (_, i) => (startYear ? `Y${i + 1} (${startYear + i})` : `Year ${i + 1}`)),
+    [numYears, startYear]
+  );
+
+  const yearlySummary = useMemo(
+    () => calcYearlyProcurementSummary(expenses, numYears, startDate),
+    [expenses, numYears, startDate]
+  );
 
   const handleBoqImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -28,11 +56,18 @@ export function ProcurementPage() {
         toastError('No BoQ items found', 'Include Description, Category, Cost, and Sell columns.');
         return;
       }
-      const next: ExpenseItem[] = parsed.map(item => ({
-        ...item,
-        id: crypto.randomUUID(),
-        project_id: pid,
-      }));
+      const next: ExpenseItem[] = parsed.map(item => {
+        const yearly = Array<number>(numYears).fill(0);
+        yearly[0] = Math.round(item.cost);
+        const marginPct = item.sell > 0 ? Number((((item.sell - item.cost) / item.sell) * 100).toFixed(1)) : 20;
+        return {
+          ...item,
+          id: crypto.randomUUID(),
+          project_id: pid,
+          yearly_costs: yearly,
+          margin_pct: marginPct,
+        };
+      });
       setExpenses(pid, [...expenses, ...next]);
       success(`Imported ${next.length} BoQ items`, `Loaded from ${file.name}.`);
     } catch (err) {
@@ -45,16 +80,46 @@ export function ProcurementPage() {
   const addExpense = () => {
     setExpenses(pid, [...expenses, {
       id: crypto.randomUUID(),
+      project_id: pid,
       description: 'New Item',
       category: 'Software',
       cost: 0,
       sell: 0,
-      date: new Date().toISOString().split('T')[0],
+      yearly_costs: Array<number>(numYears).fill(0),
+      margin_pct: 20,
+      date: startDate || new Date().toISOString().split('T')[0],
     }]);
   };
 
   const updateExpense = (id: string, updates: Partial<ExpenseItem>) => {
-    setExpenses(pid, expenses.map(e => e.id === id ? { ...e, ...updates } : e));
+    setExpenses(pid, expenses.map(e => (e.id === id ? { ...e, ...updates } : e)));
+  };
+
+  const updateYearlyCost = (exp: ExpenseItem, yearIdx: number, rawVal: number) => {
+    const safeVal = Number.isFinite(rawVal) ? Math.max(0, rawVal) : 0;
+    const nextYears = getExpenseYearlyCosts(exp, numYears, startDate);
+    nextYears[yearIdx] = safeVal;
+    const nextCost = nextYears.reduce((s, v) => s + v, 0);
+    const currentMarginRatio =
+      exp.sell > 0
+        ? Math.min(0.95, Math.max(-2, (exp.sell - exp.cost) / exp.sell))
+        : ((exp.margin_pct ?? 20) / 100);
+    const nextSell = currentMarginRatio < 0.99 && nextCost > 0
+      ? Math.round(nextCost / (1 - currentMarginRatio))
+      : (nextCost === 0 ? 0 : exp.sell);
+    updateExpense(exp.id!, { yearly_costs: nextYears, cost: nextCost, sell: nextSell });
+  };
+
+  const updateMarginPct = (exp: ExpenseItem, rawPct: number) => {
+    const clamped = Number.isFinite(rawPct) ? Math.min(95, Math.max(-200, rawPct)) : 0;
+    const nextSell = exp.cost > 0 ? Math.round(exp.cost / (1 - clamped / 100)) : 0;
+    updateExpense(exp.id!, { margin_pct: clamped, sell: nextSell });
+  };
+
+  const updateSellPrice = (exp: ExpenseItem, rawSell: number) => {
+    const nextSell = Number.isFinite(rawSell) ? Math.max(0, rawSell) : 0;
+    const nextMarginPct = nextSell > 0 ? Number((((nextSell - exp.cost) / nextSell) * 100).toFixed(1)) : 0;
+    updateExpense(exp.id!, { sell: nextSell, margin_pct: nextMarginPct });
   };
 
   const removeExpense = (id: string) => {
@@ -65,7 +130,7 @@ export function ProcurementPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
-      alert('File too large. Maximum 4MB for storage safety.');
+      toastError('File too large', 'Maximum 4 MB for storage safety.');
       return;
     }
     const reader = new FileReader();
@@ -90,6 +155,8 @@ export function ProcurementPage() {
 
   const totalCost = expenses.reduce((s, e) => s + e.cost, 0);
   const totalSell = expenses.reduce((s, e) => s + e.sell, 0);
+  const totalMargin = totalSell - totalCost;
+  const totalMarginPct = totalSell > 0 ? totalMargin / totalSell : 0;
 
   if (!activeProject) {
     return (
@@ -104,122 +171,293 @@ export function ProcurementPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Procurement, Expenses & Audit Trail</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">{activeProject.name} · Non-resource costs & documents</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Procurement, Expenses &amp; Audit Trail</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {activeProject.name} · Yearly expense schedule, cost, margin &amp; sell price ({numYears} {numYears === 1 ? 'Year' : 'Years'})
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            ref={boqRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            className="hidden"
+            aria-label="Import BoQ spreadsheet"
+            onChange={e => void handleBoqImport(e)}
+          />
+          <button type="button" onClick={() => boqRef.current?.click()} className="btn-secondary btn-sm">
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+            Import BoQ
+          </button>
+          <button type="button" onClick={addExpense} className="btn-primary btn-sm">
+            <Plus className="w-3.5 h-3.5" />
+            Add Item
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Expenses Table */}
-        <div className="xl:col-span-8 space-y-3 min-w-0">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-foreground/80 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-brand-400" /> Non-Resource Expenses
-            </h3>
-            <div className="flex items-center gap-2">
-              <input
-                ref={boqRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={e => void handleBoqImport(e)}
-              />
-              <button type="button" onClick={() => boqRef.current?.click()} className="btn-secondary btn-sm">
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-                Import BoQ
-              </button>
-              <button onClick={addExpense} className="btn-primary btn-sm">Add Item</button>
-            </div>
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="card p-4">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <p className="text-[10px] font-bold uppercase tracking-widest">Total Cost (MYR)</p>
+            <Layers className="w-3.5 h-3.5 text-amber-400" />
           </div>
+          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">RM {formatCurrency(totalCost)}</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+            Avg RM {formatCurrency(numYears > 0 ? totalCost / numYears : 0)} / yr
+          </p>
+        </div>
+        <div className="card p-4">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <p className="text-[10px] font-bold uppercase tracking-widest">Total Sell Price (MYR)</p>
+            <DollarSign className="w-3.5 h-3.5 text-brand-400" />
+          </div>
+          <p className="text-2xl font-black text-brand-300 mt-1 tabular-nums">RM {formatCurrency(totalSell)}</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+            Avg RM {formatCurrency(numYears > 0 ? totalSell / numYears : 0)} / yr
+          </p>
+        </div>
+        <div className="card p-4">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <p className="text-[10px] font-bold uppercase tracking-widest">Total Margin (MYR)</p>
+            <TrendingUp className={`w-3.5 h-3.5 ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`} />
+          </div>
+          <p className={`text-2xl font-black mt-1 tabular-nums ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+            RM {formatCurrency(totalMargin)}
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+            Blended Margin: <span className="font-semibold text-foreground">{formatPercent(totalMarginPct)}</span>
+          </p>
+        </div>
+        <div className="card p-4">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <p className="text-[10px] font-bold uppercase tracking-widest">Schedule Horizon</p>
+            <CalendarDays className="w-3.5 h-3.5 text-cyan-400" />
+          </div>
+          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">
+            {numYears} {numYears === 1 ? 'Year' : 'Years'}
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            {expenses.length} item{expenses.length === 1 ? '' : 's'} · {attachments.length} attachment{attachments.length === 1 ? '' : 's'}
+          </p>
+        </div>
+      </div>
 
-          <div className="card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="table [&_th]:px-3 [&_th]:py-2.5 [&_td]:px-3 [&_td]:py-2.5">
-                <thead>
-                  <tr>
-                    <th className="min-w-[140px]">Description</th>
-                    <th>Category</th>
-                    <th className="text-right">Cost (MYR)</th>
-                    <th className="text-right">Sell (MYR)</th>
-                    <th className="w-9"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {expenses.map(exp => (
+      {/* Full-width Yearly Expenses Table */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-foreground/80 flex items-center gap-2">
+            <Layers className="w-4 h-4 text-brand-400" /> Non-Resource Expenses — Yearly Breakdown
+          </h3>
+          <span className="text-[11px] text-muted-foreground">
+            Edit Y1–Y{numYears} costs, Margin %, or Sell Price — totals recalculate live
+          </span>
+        </div>
+
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="table w-full [&_th]:px-3 [&_th]:py-2.5 [&_td]:px-3 [&_td]:py-2">
+              <thead>
+                <tr>
+                  <th className="min-w-[210px]">Description</th>
+                  <th className="w-28">Category</th>
+                  {yearLabels.map(lbl => (
+                    <th key={lbl} className="text-right whitespace-nowrap text-cyan-400/90">{lbl}</th>
+                  ))}
+                  <th className="text-right whitespace-nowrap">Total Cost</th>
+                  <th className="text-right whitespace-nowrap">Margin %</th>
+                  <th className="text-right whitespace-nowrap text-emerald-400">Margin (MYR)</th>
+                  <th className="text-right whitespace-nowrap text-brand-300">Sell Price</th>
+                  <th className="w-9"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {expenses.map(exp => {
+                  const yCosts = getExpenseYearlyCosts(exp, numYears, startDate);
+                  const rowMargin = exp.sell - exp.cost;
+                  const rowMarginPct = exp.sell > 0 ? (rowMargin / exp.sell) * 100 : (exp.margin_pct ?? 0);
+                  const marginColor = rowMarginPct >= 20 ? 'text-emerald-400' : rowMarginPct >= 0 ? 'text-amber-400' : 'text-red-400';
+
+                  return (
                     <tr key={exp.id}>
-                      <td className="min-w-[140px]">
+                      <td className="min-w-[210px]">
                         <input
-                          className="bg-transparent outline-none text-foreground w-full placeholder-gray-600 text-sm"
+                          aria-label="Expense description"
+                          className="bg-transparent outline-none text-foreground w-full placeholder-gray-600 text-xs sm:text-sm"
                           value={exp.description}
                           onChange={e => updateExpense(exp.id!, { description: e.target.value })}
                         />
                       </td>
                       <td>
                         <select
-                          className="bg-secondary border border-input rounded px-2 py-0.5 text-xs text-foreground/80 outline-none"
+                          aria-label={`Category for ${exp.description}`}
+                          className="bg-secondary border border-input rounded px-2 py-1 text-xs text-foreground/80 outline-none"
                           value={exp.category}
                           onChange={e => updateExpense(exp.id!, { category: e.target.value as ExpenseItem['category'] })}
                         >
                           {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                         </select>
                       </td>
+                      {yCosts.map((yc, yIdx) => (
+                        <td key={yIdx} className="text-right">
+                          <input
+                            type="number"
+                            aria-label={`${exp.description} ${yearLabels[yIdx]} cost`}
+                            className="bg-secondary/40 border border-transparent hover:border-input focus:border-cyan-500 rounded px-1.5 py-1 text-right outline-none text-foreground/90 tabular-nums w-24 text-xs"
+                            value={yc}
+                            onChange={e => updateYearlyCost(exp, yIdx, parseFloat(e.target.value) || 0)}
+                          />
+                        </td>
+                      ))}
+                      <td className="text-right font-semibold tabular-nums text-foreground whitespace-nowrap text-xs sm:text-sm">
+                        {formatCurrency(exp.cost)}
+                      </td>
                       <td className="text-right">
-                        <input
-                          type="number"
-                          className="bg-transparent text-right outline-none text-foreground/80 tabular-nums w-20 sm:w-24 text-sm"
-                          value={exp.cost}
-                          onChange={e => updateExpense(exp.id!, { cost: parseFloat(e.target.value) || 0 })}
-                        />
+                        <div className="inline-flex items-center justify-end gap-0.5">
+                          <input
+                            type="number"
+                            step="0.5"
+                            aria-label={`Margin percent for ${exp.description}`}
+                            className={`bg-secondary/40 border border-transparent hover:border-input focus:border-emerald-500 rounded px-1.5 py-1 text-right outline-none tabular-nums w-16 text-xs font-semibold ${marginColor}`}
+                            value={Number(rowMarginPct.toFixed(1))}
+                            onChange={e => updateMarginPct(exp, parseFloat(e.target.value) || 0)}
+                          />
+                          <span className="text-[11px] text-muted-foreground">%</span>
+                        </div>
+                      </td>
+                      <td className={`text-right tabular-nums font-semibold whitespace-nowrap text-xs sm:text-sm ${marginColor}`}>
+                        {formatCurrency(rowMargin)}
                       </td>
                       <td className="text-right">
                         <input
                           type="number"
-                          className="bg-transparent text-right outline-none text-brand-400 font-semibold tabular-nums w-20 sm:w-24 text-sm"
+                          aria-label={`Sell price for ${exp.description}`}
+                          className="bg-secondary/40 border border-transparent hover:border-input focus:border-brand-500 rounded px-1.5 py-1 text-right outline-none text-brand-300 font-bold tabular-nums w-24 text-xs sm:text-sm"
                           value={exp.sell}
-                          onChange={e => updateExpense(exp.id!, { sell: parseFloat(e.target.value) || 0 })}
+                          onChange={e => updateSellPrice(exp, parseFloat(e.target.value) || 0)}
                         />
                       </td>
                       <td className="text-center w-9">
-                        <button onClick={() => removeExpense(exp.id!)} className="text-gray-600 hover:text-red-400 transition-colors">
+                        <button
+                          type="button"
+                          onClick={() => removeExpense(exp.id!)}
+                          className="text-gray-600 hover:text-red-400 transition-colors"
+                          title="Delete item"
+                        >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </td>
                     </tr>
-                  ))}
-                  {expenses.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center text-gray-600 italic text-sm">
-                        No expense items added yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-                {expenses.length > 0 && (
-                  <tfoot>
-                    <tr className="bg-secondary font-bold border-t border-input">
-                      <td colSpan={2} className="text-xs text-muted-foreground/80 uppercase tracking-widest">Totals</td>
-                      <td className="text-right tabular-nums text-foreground/80 whitespace-nowrap">{formatCurrency(totalCost)}</td>
-                      <td className="text-right tabular-nums text-brand-300 font-black whitespace-nowrap">{formatCurrency(totalSell)}</td>
-                      <td></td>
-                    </tr>
-                    <tr className="bg-emerald-900/20">
-                      <td colSpan={4} className="py-2 text-right text-xs text-emerald-400 font-bold">
-                        Margin: {formatPercent(totalSell > 0 ? (totalSell - totalCost) / totalSell : 0)}
-                      </td>
-                      <td></td>
-                    </tr>
-                  </tfoot>
+                  );
+                })}
+                {expenses.length === 0 && (
+                  <tr>
+                    <td colSpan={numYears + 7} className="py-10 text-center text-gray-600 italic text-sm">
+                      No expense items added yet. Click &ldquo;Add Item&rdquo; or &ldquo;Import BoQ&rdquo; to start.
+                    </td>
+                  </tr>
                 )}
+              </tbody>
+              {expenses.length > 0 && (
+                <tfoot>
+                  <tr className="bg-secondary font-bold border-t border-input">
+                    <td colSpan={2} className="text-xs text-muted-foreground uppercase tracking-widest">Totals (MYR)</td>
+                    {yearlySummary.map(ys => (
+                      <td key={ys.yearIndex} className="text-right tabular-nums text-cyan-300 whitespace-nowrap text-xs">
+                        {formatCurrency(ys.cost)}
+                      </td>
+                    ))}
+                    <td className="text-right tabular-nums text-foreground whitespace-nowrap text-xs sm:text-sm">
+                      {formatCurrency(totalCost)}
+                    </td>
+                    <td className={`text-right tabular-nums whitespace-nowrap text-xs ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+                      {formatPercent(totalMarginPct)}
+                    </td>
+                    <td className={`text-right tabular-nums whitespace-nowrap text-xs sm:text-sm ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+                      {formatCurrency(totalMargin)}
+                    </td>
+                    <td className="text-right tabular-nums text-brand-300 font-black whitespace-nowrap text-xs sm:text-sm">
+                      {formatCurrency(totalSell)}
+                    </td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Lower Grid: Yearly Roll-Up + Audit Trail */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        {/* Yearly Expense Roll-Up */}
+        <div className="xl:col-span-7 space-y-2.5 min-w-0">
+          <h3 className="text-sm font-bold text-foreground/80 flex items-center gap-2">
+            <CalendarDays className="w-4 h-4 text-cyan-400" /> Yearly Expense Roll-Up (Cost · Margin · Sell Price)
+          </h3>
+          <div className="card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="table w-full [&_th]:px-3 [&_th]:py-2.5 [&_td]:px-3 [&_td]:py-2.5">
+                <thead>
+                  <tr>
+                    <th>Year</th>
+                    <th className="text-right">Cost (MYR)</th>
+                    <th className="text-right text-emerald-400">Margin (MYR)</th>
+                    <th className="text-right">Margin %</th>
+                    <th className="text-right text-brand-300">Sell Price (MYR)</th>
+                    <th className="w-28">Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {yearlySummary.map(ys => {
+                    const share = totalCost > 0 ? Math.min(100, Math.round((ys.cost / totalCost) * 100)) : 0;
+                    const mc = ys.marginPct >= 0.2 ? 'text-emerald-400' : ys.marginPct >= 0 ? 'text-amber-400' : 'text-red-400';
+                    return (
+                      <tr key={ys.yearIndex}>
+                        <td className="font-semibold text-foreground whitespace-nowrap">{ys.label}</td>
+                        <td className="text-right tabular-nums text-foreground/90 whitespace-nowrap">{formatCurrency(ys.cost)}</td>
+                        <td className={`text-right tabular-nums font-semibold whitespace-nowrap ${mc}`}>{formatCurrency(ys.margin)}</td>
+                        <td className={`text-right tabular-nums font-semibold whitespace-nowrap ${mc}`}>{formatPercent(ys.marginPct)}</td>
+                        <td className="text-right tabular-nums text-brand-300 font-bold whitespace-nowrap">{formatCurrency(ys.sell)}</td>
+                        <td>
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+                              <div className="h-full bg-cyan-500 rounded-full" style={{ width: `${share}%` }} />
+                            </div>
+                            <span className="text-[10px] text-muted-foreground tabular-nums w-7 text-right">{share}%</span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-secondary font-bold border-t border-input">
+                    <td className="text-xs text-muted-foreground uppercase tracking-widest">Total</td>
+                    <td className="text-right tabular-nums text-foreground whitespace-nowrap">{formatCurrency(totalCost)}</td>
+                    <td className={`text-right tabular-nums whitespace-nowrap ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+                      {formatCurrency(totalMargin)}
+                    </td>
+                    <td className={`text-right tabular-nums whitespace-nowrap ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+                      {formatPercent(totalMarginPct)}
+                    </td>
+                    <td className="text-right tabular-nums text-brand-300 font-black whitespace-nowrap">{formatCurrency(totalSell)}</td>
+                    <td className="text-right text-[10px] text-muted-foreground tabular-nums">100%</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>
         </div>
 
-        {/* Attachments */}
-        <div className="xl:col-span-4 space-y-3 min-w-0">
+        {/* Attachments / Audit Trail */}
+        <div className="xl:col-span-5 space-y-2.5 min-w-0">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-foreground/80 flex items-center gap-2">
-              <Info className="w-4 h-4 text-cyan-400" /> Audit Trail & Estimations
+              <Info className="w-4 h-4 text-cyan-400" /> Audit Trail &amp; Estimations
             </h3>
             <label className="btn-primary btn-sm cursor-pointer">
               <Upload className="w-3.5 h-3.5" /> Upload Doc
@@ -229,7 +467,7 @@ export function ProcurementPage() {
 
           <div className="card p-4 space-y-3 min-h-[200px]">
             {attachments.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 gap-3 border-2 border-dashed border-border rounded-xl">
+              <div className="flex flex-col items-center justify-center py-10 gap-3 border-2 border-dashed border-border rounded-xl">
                 <FileText className="w-8 h-8 text-gray-600" />
                 <p className="text-sm text-muted-foreground/80 text-center">No documents attached.<br/>Upload cloud estimates or quotations.</p>
               </div>
@@ -251,7 +489,7 @@ export function ProcurementPage() {
                     <a href={att.data} download={att.name} className="p-1.5 text-muted-foreground/80 hover:text-foreground transition-colors rounded">
                       <Download className="w-3.5 h-3.5" />
                     </a>
-                    <button onClick={() => deleteAttachment(att.id!)} className="p-1.5 text-muted-foreground/80 hover:text-red-400 transition-colors rounded">
+                    <button type="button" onClick={() => deleteAttachment(att.id!)} className="p-1.5 text-muted-foreground/80 hover:text-red-400 transition-colors rounded">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>

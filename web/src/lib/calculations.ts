@@ -55,6 +55,92 @@ export interface ExpenseItem {
   cost: number;
   sell: number;
   date?: string;
+  yearly_costs?: number[]; // per-year cost breakdown [Y1, Y2, Y3, ...], summing to cost
+  margin_pct?: number;     // optional target gross margin % (0..95)
+}
+
+export interface YearlyProcurementBucket {
+  yearIndex: number;
+  label: string;
+  cost: number;
+  sell: number;
+  margin: number;
+  marginPct: number;
+}
+
+/**
+ * Normalizes an ExpenseItem's yearly cost breakdown to exactly `numYears` buckets.
+ * Falls back to mapping `exp.cost` into the calendar year derived from `exp.date`
+ * vs `projectStartDate` (defaulting to Year 1) for full backward compatibility.
+ */
+export function getExpenseYearlyCosts(
+  exp: ExpenseItem,
+  numYears: number,
+  projectStartDate?: string
+): number[] {
+  const safeYears = Math.max(1, Math.round(numYears));
+  const buckets = Array<number>(safeYears).fill(0);
+
+  if (Array.isArray(exp.yearly_costs) && exp.yearly_costs.length > 0) {
+    exp.yearly_costs.forEach((raw, idx) => {
+      const val = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+      if (idx < safeYears) buckets[idx] += val;
+      else buckets[safeYears - 1] += val;
+    });
+    return buckets;
+  }
+
+  let yearIdx = 0;
+  if (projectStartDate && exp.date) {
+    const start = new Date(projectStartDate);
+    const d = new Date(exp.date);
+    if (!isNaN(start.getTime()) && !isNaN(d.getTime())) {
+      const monthDiff = (d.getFullYear() - start.getFullYear()) * 12 + (d.getMonth() - start.getMonth());
+      yearIdx = Math.max(0, Math.min(safeYears - 1, Math.floor(monthDiff / 12)));
+    }
+  }
+  buckets[yearIdx] = Math.max(0, exp.cost || 0);
+  return buckets;
+}
+
+export function calcYearlyProcurementSummary(
+  expenses: ExpenseItem[],
+  numYears: number,
+  projectStartDate?: string
+): YearlyProcurementBucket[] {
+  const safeYears = Math.max(1, Math.round(numYears));
+  const startDateObj = projectStartDate ? new Date(projectStartDate) : null;
+  const startYear = startDateObj && !isNaN(startDateObj.getTime()) ? startDateObj.getFullYear() : null;
+
+  const totals = Array.from({ length: safeYears }, (_, i) => ({
+    yearIndex: i,
+    label: startYear ? `Y${i + 1} (${startYear + i})` : `Year ${i + 1}`,
+    cost: 0,
+    sell: 0,
+  }));
+
+  for (const exp of expenses) {
+    const yCosts = getExpenseYearlyCosts(exp, safeYears, projectStartDate);
+    const costSum = yCosts.reduce((s, v) => s + v, 0);
+    const sellVal = Math.max(0, exp.sell || 0);
+
+    for (let i = 0; i < safeYears; i++) {
+      totals[i].cost += yCosts[i];
+      if (costSum > 0) {
+        totals[i].sell += sellVal * (yCosts[i] / costSum);
+      } else if (i === 0) {
+        totals[i].sell += sellVal;
+      }
+    }
+  }
+
+  return totals.map(t => {
+    const cost = Math.round(t.cost);
+    const sell = Math.round(t.sell);
+    const margin = sell - cost;
+    const marginPct = sell > 0 ? margin / sell : 0;
+    return { yearIndex: t.yearIndex, label: t.label, cost, sell, margin, marginPct };
+  });
 }
 
 export interface ForexRate {
