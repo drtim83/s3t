@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { useUIStore } from '../../store';
+import { Plus, Trash2, RefreshCw, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
+import { useWBSElements } from '../../hooks/useWBS';
 import type { EngagementResource } from '../../lib/calculations';
-import { getMonthLabel, formatPM } from '../../lib/calculations';
+import { getMonthLabel, formatPM, getLeafWBSHours } from '../../lib/calculations';
 
 const DISPLAY_MONTH_OPTIONS = [12, 24, 36, 48, 60];
 
@@ -14,16 +15,51 @@ function pickDisplayMonths(durationMonths?: number): number {
 
 export function EffortPage() {
   const { activeProject } = useUIStore();
+  const { success } = useToast();
   const { getResources, setResources, getRateCard, getConfig } = useEngagementStore();
 
   const pid = activeProject?.id ?? '';
+  const { data: wbsData } = useWBSElements(activeProject?.id ?? null);
   const resources = getResources(pid);
   const rateCard = getRateCard(pid);
   const config = getConfig(pid);
+  const hoursPerMonth = config.hours_per_month ?? 146;
+  const wbsLeafHours = getLeafWBSHours(wbsData?.flat ?? []);
+  const wbsLeafMD = wbsLeafHours / 8;
   const defaultMonths = pickDisplayMonths(config.duration_months);
   const [monthOverride, setMonthOverride] = useState<{ pid: string; months: number } | null>(null);
   const numMonths = monthOverride?.pid === pid ? monthOverride.months : defaultMonths;
   const setNumMonths = (months: number) => setMonthOverride({ pid, months });
+
+  const effortPlanHours = resources.reduce((s, r) =>
+    s + (r.effort as (number | null)[]).reduce((ss: number, v) => ss + (v ?? 0), 0), 0
+  ) * hoursPerMonth;
+  const effortPlanMD = effortPlanHours / 8;
+  const mdVariance = effortPlanMD - wbsLeafMD;
+  const variancePct = wbsLeafMD > 0 ? Math.abs(mdVariance) / wbsLeafMD : 0;
+
+  const syncEffortToWBS = () => {
+    if (!pid || wbsLeafHours <= 0) return;
+    const targetPM = wbsLeafHours / hoursPerMonth;
+    if (resources.length === 0) {
+      const months = Math.max(1, Math.min(60, Math.round(config.duration_months ?? 12)));
+      const perMonth = Number((targetPM / months).toFixed(2));
+      setResources(pid, [{
+        id: crypto.randomUUID(),
+        project_id: pid,
+        name: 'Blended Delivery Team',
+        code: rateCard[0]?.code ?? '00S36I',
+        effort: Array.from({ length: 60 }, (_, i) => i < months ? perMonth : null),
+      }]);
+    } else if (effortPlanHours > 0) {
+      const scale = wbsLeafHours / effortPlanHours;
+      setResources(pid, resources.map(r => ({
+        ...r,
+        effort: r.effort.map(v => v !== null && v > 0 ? Number((v * scale).toFixed(2)) : v),
+      })));
+    }
+    success('Effort Plan synced to WBS', `Scaled resource allocations to match ${Math.round(wbsLeafMD).toLocaleString()} MD.`);
+  };
 
   const updateResource = (idx: number, updates: Partial<EngagementResource>) => {
     const next = [...resources];
@@ -103,6 +139,40 @@ export function EffortPage() {
           </button>
         </div>
       </div>
+
+      {/* WBS ↔ Effort Reconciliation Banner */}
+      {wbsLeafMD > 0 && (
+        <div className={`card px-4 py-3 flex flex-wrap items-center justify-between gap-3 border ${
+          variancePct <= 0.02
+            ? 'border-emerald-500/30 bg-emerald-500/5'
+            : 'border-amber-500/30 bg-amber-500/5'
+        }`}>
+          <div className="flex items-center gap-2.5 text-xs">
+            {variancePct <= 0.02 ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            )}
+            <span className="text-foreground">
+              <strong>WBS ↔ Effort Reconciliation:</strong>{' '}
+              WBS Leaf: <span className="font-mono font-semibold">{Math.round(wbsLeafMD).toLocaleString()} MD</span>
+              {' · '}
+              Effort Plan: <span className="font-mono font-semibold">{Math.round(effortPlanMD).toLocaleString()} MD</span>
+              {' · '}
+              Variance:{' '}
+              <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {mdVariance > 0 ? '+' : ''}{Math.round(mdVariance).toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
+              </span>
+            </span>
+          </div>
+          {variancePct > 0.02 && (
+            <button type="button" onClick={syncEffortToWBS} className="btn-secondary btn-sm text-xs">
+              <RefreshCw className="w-3.5 h-3.5" />
+              Sync Effort to Match WBS
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto max-h-[70vh]">

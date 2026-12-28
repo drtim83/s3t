@@ -1,5 +1,12 @@
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from 'docx';
-import type { ProjectEngagementConfig, CalcResourceResult, ProjectTotals, EngagementResource } from './calculations';
+import type {
+  ProjectEngagementConfig,
+  CalcResourceResult,
+  ProjectTotals,
+  EngagementResource,
+  RaidItem,
+  PaymentMilestone,
+} from './calculations';
 import type { Project, WBSElement } from './database.types';
 
 type SOWProject = Pick<Project, 'name' | 'description' | 'start_date' | 'end_date'>;
@@ -17,86 +24,110 @@ export async function generateSOW(
   calcResources: CalcResourceResult[],
   totals: ProjectTotals,
   config: ProjectEngagementConfig,
-  fxRate = 1
+  fxRate = 1,
+  raidItems: RaidItem[] = [],
+  milestones: PaymentMilestone[] = []
 ) {
   const safeRate = Number.isFinite(fxRate) && fxRate > 0 ? fxRate : 1;
+  const currency = config.sell_currency || 'MYR';
+  const sowRaid = raidItems.filter(r => r.include_in_sow !== false);
+
+  const children: (Paragraph | Table)[] = [
+    new Paragraph({
+      text: 'STATEMENT OF WORK',
+      heading: HeadingLevel.TITLE,
+      alignment: AlignmentType.CENTER,
+    }),
+    new Paragraph({
+      text: `Project: ${project.name}`,
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 400, after: 200 },
+    }),
+    new Paragraph({
+      children: [
+        new TextRun({ text: 'Description: ', bold: true }),
+        new TextRun(project.description || 'No description provided.'),
+      ],
+    }),
+    new Paragraph({
+      children: [
+        new TextRun({ text: 'Customer: ', bold: true }),
+        new TextRun(config.customer_name || 'TBD'),
+      ],
+    }),
+    new Paragraph({
+      children: [
+        new TextRun({ text: 'Timeline: ', bold: true }),
+        new TextRun(`${project.start_date || 'TBD'} to ${project.end_date || 'TBD'}`),
+      ],
+    }),
+
+    new Paragraph({
+      text: 'Scope of Work',
+      heading: HeadingLevel.HEADING_2,
+      spacing: { before: 400, after: 200 },
+    }),
+    createWBSTable(wbsElements),
+
+    new Paragraph({
+      text: 'Resource Plan',
+      heading: HeadingLevel.HEADING_2,
+      spacing: { before: 400, after: 200 },
+    }),
+    createResourcesTable(calcResources),
+
+    new Paragraph({
+      text: 'Commercial Summary',
+      heading: HeadingLevel.HEADING_2,
+      spacing: { before: 400, after: 200 },
+    }),
+    new Paragraph({
+      children: [
+        new TextRun({ text: 'Total Effort: ', bold: true }),
+        new TextRun(`${totals.hours.toLocaleString()} hours (${Math.round(totals.hours / 8).toLocaleString()} Man-Days / ${totals.pm.toFixed(1)} Person-Months)`),
+      ],
+    }),
+    new Paragraph({
+      children: [
+        new TextRun({ text: 'Total Price: ', bold: true }),
+        new TextRun(`${currency} ${(totals.revenue * safeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
+      ],
+    }),
+  ];
+
+  if (milestones.length > 0) {
+    children.push(
+      new Paragraph({
+        text: 'Payment Schedule',
+        heading: HeadingLevel.HEADING_2,
+        spacing: { before: 400, after: 200 },
+      }),
+      createMilestonesTable(milestones, totals.revenue * safeRate, currency)
+    );
+  }
+
+  if (sowRaid.length > 0) {
+    children.push(
+      new Paragraph({
+        text: 'Key Assumptions, Dependencies & Risks',
+        heading: HeadingLevel.HEADING_2,
+        spacing: { before: 400, after: 200 },
+      }),
+      createRaidTable(sowRaid)
+    );
+  }
+
   const doc = new Document({
-    sections: [
-      {
-        properties: {},
-        children: [
-          new Paragraph({
-            text: "STATEMENT OF WORK",
-            heading: HeadingLevel.TITLE,
-            alignment: AlignmentType.CENTER,
-          }),
-          new Paragraph({
-            text: `Project: ${project.name}`,
-            heading: HeadingLevel.HEADING_1,
-            spacing: { before: 400, after: 200 },
-          }),
-          new Paragraph({
-            children: [
-              new TextRun({ text: "Description: ", bold: true }),
-              new TextRun(project.description || "No description provided."),
-            ],
-          }),
-          new Paragraph({
-            children: [
-              new TextRun({ text: "Customer: ", bold: true }),
-              new TextRun(config.customer_name || "TBD"),
-            ],
-          }),
-          new Paragraph({
-            children: [
-              new TextRun({ text: "Timeline: ", bold: true }),
-              new TextRun(`${project.start_date || 'TBD'} to ${project.end_date || 'TBD'}`),
-            ],
-          }),
-
-          new Paragraph({
-            text: "Scope of Work",
-            heading: HeadingLevel.HEADING_2,
-            spacing: { before: 400, after: 200 },
-          }),
-          createWBSTable(wbsElements),
-
-          new Paragraph({
-            text: "Resource Plan",
-            heading: HeadingLevel.HEADING_2,
-            spacing: { before: 400, after: 200 },
-          }),
-          createResourcesTable(calcResources),
-
-          new Paragraph({
-            text: "Commercial Summary",
-            heading: HeadingLevel.HEADING_2,
-            spacing: { before: 400, after: 200 },
-          }),
-          new Paragraph({
-            children: [
-              new TextRun({ text: "Total Effort: ", bold: true }),
-              new TextRun(`${totals.hours} hours (${totals.pm.toFixed(1)} Person-Months)`),
-            ],
-          }),
-          new Paragraph({
-            children: [
-              new TextRun({ text: "Total Price: ", bold: true }),
-              new TextRun(`${config.sell_currency || 'MYR'} ${(totals.revenue * safeRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
-            ],
-          }),
-        ],
-      },
-    ],
+    sections: [{ properties: {}, children }],
   });
 
   const blob = await Packer.toBlob(doc);
   const url = window.URL.createObjectURL(blob);
-  const a = document.createElement("a");
+  const a = document.createElement('a');
   document.body.appendChild(a);
-  a.style.display = "none";
+  a.style.display = 'none';
   a.href = url;
-  a.download = `SOW_${project.name.replace(/\s+/g, "_")}.docx`;
+  a.download = `SOW_${project.name.replace(/\s+/g, '_')}.docx`;
   a.click();
   window.URL.revokeObjectURL(url);
   document.body.removeChild(a);
@@ -105,7 +136,7 @@ export async function generateSOW(
 function createWBSTable(wbsElements: SOWItem[]) {
   const rows = [
     new TableRow({
-      children: [headerCell("WBS Code"), headerCell("Phase / Task"), headerCell("Effort (Hrs)")],
+      children: [headerCell('WBS Code'), headerCell('Phase / Task'), headerCell('Effort (Hrs)')],
     }),
   ];
 
@@ -129,14 +160,14 @@ function createWBSTable(wbsElements: SOWItem[]) {
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
-    rows: rows,
+    rows,
   });
 }
 
 function createResourcesTable(calcResources: CalcResourceResult[]) {
   const rows = [
     new TableRow({
-      children: [headerCell("Role"), headerCell("Category"), headerCell("Hours")],
+      children: [headerCell('Role'), headerCell('Category'), headerCell('Man-Days'), headerCell('Hours')],
     }),
   ];
 
@@ -146,7 +177,8 @@ function createResourcesTable(calcResources: CalcResourceResult[]) {
         children: [
           new TableCell({ children: [new Paragraph(r.title || r.name)] }),
           new TableCell({ children: [new Paragraph(r.category)] }),
-          new TableCell({ children: [new Paragraph(r.totalHours.toString())] }),
+          new TableCell({ children: [new Paragraph(Math.round(r.totalHours / 8).toLocaleString())] }),
+          new TableCell({ children: [new Paragraph(Math.round(r.totalHours).toLocaleString())] }),
         ],
       })
     );
@@ -154,6 +186,65 @@ function createResourcesTable(calcResources: CalcResourceResult[]) {
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
-    rows: rows,
+    rows,
+  });
+}
+
+function createMilestonesTable(milestones: PaymentMilestone[], totalSell: number, currency: string) {
+  const rows = [
+    new TableRow({
+      children: [
+        headerCell('Milestone'),
+        headerCell('Billing Month'),
+        headerCell('%'),
+        headerCell(`Amount (${currency})`),
+        headerCell('Deliverable'),
+      ],
+    }),
+  ];
+
+  milestones.forEach(m => {
+    const amount = (m.percentage / 100) * totalSell;
+    rows.push(
+      new TableRow({
+        children: [
+          new TableCell({ children: [new Paragraph(m.name)] }),
+          new TableCell({ children: [new Paragraph(`Month ${m.billing_month}`)] }),
+          new TableCell({ children: [new Paragraph(`${m.percentage}%`)] }),
+          new TableCell({ children: [new Paragraph(amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))] }),
+          new TableCell({ children: [new Paragraph(m.deliverable || m.phase || '—')] }),
+        ],
+      })
+    );
+  });
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows,
+  });
+}
+
+function createRaidTable(items: RaidItem[]) {
+  const rows = [
+    new TableRow({
+      children: [headerCell('Type'), headerCell('Item'), headerCell('Mitigation / Notes')],
+    }),
+  ];
+
+  items.forEach(item => {
+    rows.push(
+      new TableRow({
+        children: [
+          new TableCell({ children: [new Paragraph(item.type)] }),
+          new TableCell({ children: [new Paragraph(item.title)] }),
+          new TableCell({ children: [new Paragraph(item.mitigation || item.description || '—')] }),
+        ],
+      })
+    );
+  });
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows,
   });
 }

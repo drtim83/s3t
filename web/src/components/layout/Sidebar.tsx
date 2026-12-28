@@ -5,6 +5,7 @@ import {
   ChevronLeft, ChevronRight, Zap, Briefcase, Calculator,
   TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText,
   CalendarDays, BarChart2, Workflow, HelpCircle, Sparkles,
+  Wallet, ShieldAlert, FolderUp,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -22,12 +23,14 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import { OrgSwitcher } from './OrgSwitcher';
 
 const coreNav = [
-  { to: '/dashboard',   icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/config',      icon: Settings2,       label: 'Project Config' },
-  { to: '/rates',       icon: Briefcase,       label: 'Rate Card' },
-  { to: '/effort',      icon: Users,           label: 'Effort Plan' },
-  { to: '/summary',     icon: Calculator,      label: 'P&L Summary' },
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/config', icon: Settings2, label: 'Project Config' },
+  { to: '/rates', icon: Briefcase, label: 'Rate Card' },
+  { to: '/effort', icon: Users, label: 'Effort Plan' },
+  { to: '/summary', icon: Calculator, label: 'P&L Summary' },
   { to: '/procurement', icon: FileText,        label: 'Procurement' },
+  { to: '/milestones',  icon: Wallet,          label: 'Milestones & Cashflow' },
+  { to: '/raid',        icon: ShieldAlert,     label: 'RAID & Risk Reserve' },
   { to: '/analytics',   icon: TrendingUp,      label: 'Analytics' },
   { to: '/simulator',   icon: LineChart,       label: 'Simulator' },
   { to: '/approval',    icon: FileCheck,       label: 'Approval' },
@@ -36,13 +39,14 @@ const coreNav = [
 
 const utilNav = [
   { to: '/users',         icon: Users,         label: 'User Management' },
+  { to: '/documents',     icon: FolderUp,      label: 'RFP Documents' },
   { to: '/wbs',           icon: ListTree,      label: 'WBS Editor' },
   { to: '/gantt',         icon: CalendarDays,  label: 'Gantt Chart' },
   { to: '/wbs-analytics', icon: BarChart2,     label: 'WBS Analytics' },
   { to: '/workflow',      icon: Workflow,      label: 'Workflow' },
-  { to: '/ai-parser',     icon: Sparkles,      label: 'AI SOW Parser' },
-  { to: '/discussions',   icon: MessageSquare, label: 'Discussions' },
-  { to: '/help',          icon: HelpCircle,    label: 'Help & Guide' },
+  { to: '/ai-parser',     icon: Sparkles,      label: 'AI RFP & SOW Parser' },
+  { to: '/discussions', icon: MessageSquare, label: 'Discussions' },
+  { to: '/help', icon: HelpCircle, label: 'Help & Guide' },
 ];
 
 export function Sidebar() {
@@ -190,7 +194,7 @@ export function Sidebar() {
       {sidebarOpen && (
         <div className="px-3 pb-3">
           <p className="text-[9px] text-gray-600 text-center leading-relaxed">
-            S3T v1.0 · Dr Ming Chan Tok<br/>© 1 May 2026
+            S3T v1.0 · Dr Ming Chan Tok<br />© 1 May 2026
           </p>
         </div>
       )}

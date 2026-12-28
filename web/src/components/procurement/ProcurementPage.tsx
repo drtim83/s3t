@@ -1,20 +1,46 @@
 import { useRef } from 'react';
-import { Plus, Trash2, Upload, Download, FileText, Info } from 'lucide-react';
-import { useUIStore } from '../../store';
+import { Plus, Trash2, Upload, Download, FileText, Info, FileSpreadsheet } from 'lucide-react';
+import { useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import type { ExpenseItem } from '../../lib/calculations';
 import { formatCurrency, formatPercent } from '../../lib/calculations';
+import { parseBoQSpreadsheet } from '../../lib/documentTextExtractor';
 
 const EXPENSE_CATEGORIES: ExpenseItem['category'][] = ['Software', 'Cloud', '3rd Party', 'Other'];
 
 export function ProcurementPage() {
   const { activeProject } = useUIStore();
+  const { success, error: toastError } = useToast();
   const { getExpenses, setExpenses, getAttachments, setAttachments } = useEngagementStore();
   const fileRef = useRef<HTMLInputElement>(null);
+  const boqRef = useRef<HTMLInputElement>(null);
 
   const pid = activeProject?.id ?? '';
   const expenses = getExpenses(pid);
   const attachments = getAttachments(pid);
+
+  const handleBoqImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !pid) return;
+    try {
+      const parsed = await parseBoQSpreadsheet(file);
+      if (parsed.length === 0) {
+        toastError('No BoQ items found', 'Include Description, Category, Cost, and Sell columns.');
+        return;
+      }
+      const next: ExpenseItem[] = parsed.map(item => ({
+        ...item,
+        id: crypto.randomUUID(),
+        project_id: pid,
+      }));
+      setExpenses(pid, [...expenses, ...next]);
+      success(`Imported ${next.length} BoQ items`, `Loaded from ${file.name}.`);
+    } catch (err) {
+      toastError('BoQ import failed', err instanceof Error ? err.message : 'Invalid spreadsheet');
+    } finally {
+      if (boqRef.current) boqRef.current.value = '';
+    }
+  };
 
   const addExpense = () => {
     setExpenses(pid, [...expenses, {
@@ -90,7 +116,20 @@ export function ProcurementPage() {
             <h3 className="text-sm font-bold text-foreground/80 flex items-center gap-2">
               <Plus className="w-4 h-4 text-brand-400" /> Non-Resource Expenses
             </h3>
-            <button onClick={addExpense} className="btn-primary btn-sm">Add Item</button>
+            <div className="flex items-center gap-2">
+              <input
+                ref={boqRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={e => void handleBoqImport(e)}
+              />
+              <button type="button" onClick={() => boqRef.current?.click()} className="btn-secondary btn-sm">
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+                Import BoQ
+              </button>
+              <button onClick={addExpense} className="btn-primary btn-sm">Add Item</button>
+            </div>
           </div>
 
           <div className="card overflow-hidden">

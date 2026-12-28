@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Zap, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock } from 'lucide-react';
+import { BookOpen, Zap, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 interface DemoRecording {
@@ -59,7 +59,9 @@ const sections = [
       { icon: Briefcase,      route: '/rates',        label: 'Rate Card',       desc: 'Manage job codes, list prices, cost prices. All revenue calculations flow from here.' },
       { icon: Users,          route: '/effort',       label: 'Effort Plan',     desc: 'Assign resources to months (person-months matrix). Add per diem, travel, stay, and COLA costs.' },
       { icon: Calculator,     route: '/summary',      label: 'P&L Summary',     desc: 'Auto-calculated Revenue, Cost, and Margin using: Sell = List × (1 − Discount) × (1 + Allowance).' },
-      { icon: FileText,       route: '/procurement',  label: 'Procurement',     desc: 'Track software, cloud, and 3rd-party expenses. Attach supporting documents.' },
+      { icon: FileText,       route: '/procurement',  label: 'Procurement',     desc: 'Track software, cloud, and 3rd-party expenses. Import BoQ (.xlsx/.csv) and attach documents.' },
+      { icon: Wallet,         route: '/milestones',   label: 'Milestones & Cashflow', desc: 'Model billing milestones vs. monthly cost burn to see peak working-capital deficit & break-even.' },
+      { icon: ShieldAlert,    route: '/raid',         label: 'RAID & Risk Reserve', desc: 'Quantify risk EMV (P × Impact) to justify risk reserve % and auto-insert assumptions into SOW DOCX.' },
       { icon: TrendingUp,     route: '/analytics',    label: 'Analytics',       desc: 'Yield bar charts, YoY trends, margin efficiency ranking, and revenue share by category.' },
       { icon: LineChart,      route: '/simulator',    label: 'Simulator',       desc: 'Move sliders for discount/allowance/risk and see live P&L delta vs actuals.' },
       { icon: FileCheck,      route: '/approval',     label: 'Approval',        desc: 'Dual sign-off governance gates. Document business case, solution approach, and risks.' },
@@ -71,6 +73,8 @@ const sections = [
     color: 'border-cyan-500/30 bg-cyan-500/5',
     items: [
       { icon: LayoutDashboard, route: '/dashboard',     label: 'Dashboard',       desc: 'Executive summary: WBS completion %, overdue items, financial KPIs. Clickable to drill down.' },
+      { icon: FolderUp,        route: '/documents',     label: 'RFP Documents',   desc: 'Upload client RFPs, RFP Responses, SOWs, BoQs & Addenda (PDF/DOCX/XLSX/CSV/TXT) with auto text extraction.' },
+      { icon: Sparkles,        route: '/ai-parser',     label: 'AI RFP & SOW Parser', desc: 'Parse RFPs, RFP Responses, or SOWs directly from the Vault into WBS, RAID, Milestones & RFP Coverage Check.' },
       { icon: ListTree,        route: '/wbs',           label: 'WBS Editor',      desc: 'Build your Work Breakdown Structure tree. Set codes, phases, effort hours, and dates.' },
       { icon: CalendarDays,    route: '/gantt',         label: 'Gantt Chart',     desc: 'Auto-generated timeline from WBS start/end dates. Hover bars for task details.' },
       { icon: BarChart2,       route: '/wbs-analytics', label: 'WBS Analytics',   desc: 'Effort by phase, effort by WBS level, status pie, and budget burn health bars.' },

@@ -17,7 +17,7 @@ export const DEMO_EMAIL = 'demo@s3t-demo.com';
 
 const SANDBOX_STORAGE_KEY = 's3t-demo-sandbox-v2';
 const DEMO_ENGAGEMENT_SEED_KEY = 's3t-demo-engagement-seed-version';
-const DEMO_ENGAGEMENT_SEED_VERSION = 's3t-demo-engagement-v2';
+const DEMO_ENGAGEMENT_SEED_VERSION = 's3t-demo-engagement-v3';
 const DEMO_SEED_TIME = '2026-06-01T08:00:00.000Z';
 
 export function isDemoCredentials(identifier: string, password: string): boolean {
@@ -2143,6 +2143,340 @@ export function seedDemoEngagementData(force = false): void {
         size: sample.size,
         data: sample.data,
         uploaded_at: '2026-06-09T10:15:00.000Z',
+      },
+    ]);
+  }
+
+  // ── Milestones, RAID Log, Pricing Snapshots & RFP Document Vault (v3) ──
+  if (shouldForce || !eng.milestones['demo-proj-1']?.length) {
+    eng.setMilestones('demo-proj-1', [
+      { id: 'demo-dm-ms-1', project_id: 'demo-proj-1', name: 'Program Mobilization & Charter', phase: 'Year 1', billing_month: 1, percentage: 15, status: 'paid', deliverable: 'Signed Charter & Governance Plan' },
+      { id: 'demo-dm-ms-2', project_id: 'demo-proj-1', name: 'Landing Zone & Architecture Sign-Off', phase: 'Year 1', billing_month: 6, percentage: 15, status: 'invoiced', deliverable: 'Approved Cloud Landing Zone' },
+      { id: 'demo-dm-ms-3', project_id: 'demo-proj-1', name: 'Wave 1 Non-Core Go-Live', phase: 'Year 1', billing_month: 12, percentage: 15, status: 'planned', deliverable: 'Wave 1 Parallel Validation' },
+      { id: 'demo-dm-ms-4', project_id: 'demo-proj-1', name: 'Wave 2 Core Banking Cutover', phase: 'Year 2', billing_month: 20, percentage: 20, status: 'planned', deliverable: 'Zero-Downtime Reconciliation' },
+      { id: 'demo-dm-ms-5', project_id: 'demo-proj-1', name: 'Wave 3 ERP & Regulatory Sign-Off', phase: 'Year 2–3', billing_month: 28, percentage: 20, status: 'planned', deliverable: 'Audit & Lineage Evidence Pack' },
+      { id: 'demo-dm-ms-6', project_id: 'demo-proj-1', name: 'Final Decommission & Hypercare', phase: 'Year 3', billing_month: 36, percentage: 15, status: 'planned', deliverable: 'BAU Handover Certificate' },
+    ]);
+  }
+  if (shouldForce || !eng.milestones['demo-proj-2']?.length) {
+    eng.setMilestones('demo-proj-2', [
+      { id: 'demo-ml-ms-1', project_id: 'demo-proj-2', name: 'Discovery & Feature Store Kickoff', phase: 'Phase 1', billing_month: 1, percentage: 20, status: 'paid', deliverable: 'KPI & Data Readiness Report' },
+      { id: 'demo-ml-ms-2', project_id: 'demo-proj-2', name: 'Feature Pipelines & Model Baseline', phase: 'Phase 2', billing_month: 4, percentage: 25, status: 'planned', deliverable: 'Feature Store & Backtest Report' },
+      { id: 'demo-ml-ms-3', project_id: 'demo-proj-2', name: 'MLOps CI/CD & Shadow Rollout', phase: 'Phase 3', billing_month: 8, percentage: 30, status: 'planned', deliverable: 'Champion-Challenger Eval' },
+      { id: 'demo-ml-ms-4', project_id: 'demo-proj-2', name: 'Production Cutover & Drift Ops', phase: 'Phase 4', billing_month: 12, percentage: 25, status: 'planned', deliverable: 'Retraining Runbooks & Handover' },
+    ]);
+  }
+  if (shouldForce || !eng.milestones['demo-proj-3']?.length) {
+    eng.setMilestones('demo-proj-3', [
+      { id: 'demo-ga-ms-1', project_id: 'demo-proj-3', name: 'Pilot Kickoff & Corpus Setup', phase: 'Month 1', billing_month: 1, percentage: 40, status: 'paid', deliverable: 'RAG Prototype & Guardrails' },
+      { id: 'demo-ga-ms-2', project_id: 'demo-proj-3', name: 'Eval Harness & User UAT', phase: 'Month 2', billing_month: 2, percentage: 30, status: 'planned', deliverable: 'Red-Team & UAT Sign-Off' },
+      { id: 'demo-ga-ms-3', project_id: 'demo-proj-3', name: 'Executive Readout & Business Case', phase: 'Month 3', billing_month: 3, percentage: 30, status: 'planned', deliverable: 'ROI & Production Roadmap' },
+    ]);
+  }
+  if (shouldForce || !eng.milestones['demo-proj-4']?.length) {
+    eng.setMilestones('demo-proj-4', [
+      { id: 'demo-dg-ms-1', project_id: 'demo-proj-4', name: 'Governance Charter & RACI', phase: 'Phase 1', billing_month: 1, percentage: 20, status: 'planned', deliverable: 'Signed Governance Operating Model' },
+      { id: 'demo-dg-ms-2', project_id: 'demo-proj-4', name: 'Catalog & Lineage Rollout', phase: 'Phase 2', billing_month: 8, percentage: 30, status: 'planned', deliverable: 'Automated PII Lineage' },
+      { id: 'demo-dg-ms-3', project_id: 'demo-proj-4', name: 'MDM Golden Record Live', phase: 'Phase 2', billing_month: 14, percentage: 30, status: 'planned', deliverable: 'DQ Rules & MDM Sign-Off' },
+      { id: 'demo-dg-ms-4', project_id: 'demo-proj-4', name: 'Mock Audit Closure', phase: 'Phase 3', billing_month: 18, percentage: 20, status: 'planned', deliverable: 'PDPA / BNM RMiT Readiness' },
+    ]);
+  }
+  if (shouldForce || !eng.milestones['demo-proj-5']?.length) {
+    eng.setMilestones('demo-proj-5', [
+      { id: 'demo-ag-ms-1', project_id: 'demo-proj-5', name: 'Agent Design & MCP Build', phase: 'Phase 1', billing_month: 1, percentage: 25, status: 'invoiced', deliverable: 'Permission Matrix & Connectors' },
+      { id: 'demo-ag-ms-2', project_id: 'demo-proj-5', name: 'Multi-Agent HITL & Safety Suite', phase: 'Phase 2', billing_month: 5, percentage: 40, status: 'planned', deliverable: 'Red-Team & Escalation Queues' },
+      { id: 'demo-ag-ms-3', project_id: 'demo-proj-5', name: 'Shadow Ops & Token FinOps', phase: 'Phase 3', billing_month: 9, percentage: 35, status: 'planned', deliverable: 'Production Runbooks & Handover' },
+    ]);
+  }
+
+  if (shouldForce || !eng.raidItems['demo-proj-1']?.length) {
+    eng.setRaidItems('demo-proj-1', [
+      { id: 'demo-dm-r1', project_id: 'demo-proj-1', type: 'Risk', title: 'Legacy mainframe schema drift delays Wave 2 factory', description: 'Undocumented COBOL copybooks and batch jobs could add mapping rework.', owner: 'Lead Migration Architect', probability: 45, cost_impact: 420000, mitigation: 'Run automated profiling in Wave 1 and freeze schema 6 weeks before cutover.', status: 'Open', include_in_sow: true, source_doc: 'AFG_3Yr_Data_Migration_RFP_v1.2.txt' },
+      { id: 'demo-dm-r2', project_id: 'demo-proj-1', type: 'Risk', title: 'Extended dual-run window increases cloud staging spend', description: 'Regulatory sign-off delays could extend parallel infrastructure by 2–3 months.', owner: 'Program Director', probability: 35, cost_impact: 360000, mitigation: 'Set automated staging shutdown schedules and cap dual-run SLA.', status: 'Open', include_in_sow: true },
+      { id: 'demo-dm-r3', project_id: 'demo-proj-1', type: 'Risk', title: 'Data cleansing defects in 7-year historical archive', description: 'Missing keys and encoding issues may stall reconciliation.', owner: 'DQ & Recon Lead', probability: 50, cost_impact: 300000, mitigation: 'Stand up exception triage sprints with source business SMEs.', status: 'Open', include_in_sow: true },
+      { id: 'demo-dm-r4', project_id: 'demo-proj-1', type: 'Assumption', title: 'Client SMEs review schema mappings within 5 business days', description: 'Timely sign-off is required to keep wave factory throughput on schedule.', owner: 'Client Data Owner', probability: 0, cost_impact: 0, mitigation: 'Escalate overdue approvals via weekly steering review.', status: 'Open', include_in_sow: true },
+      { id: 'demo-dm-r5', project_id: 'demo-proj-1', type: 'Dependency', title: 'InfoSec firewall & KMS approvals prior to Month 2', description: 'Network peering must be cleared before CDC pipelines can deploy.', owner: 'Client InfoSec', probability: 0, cost_impact: 0, mitigation: 'Submit change tickets 3 weeks ahead of sprint start.', status: 'Open', include_in_sow: true },
+    ]);
+  }
+  if (shouldForce || !eng.raidItems['demo-proj-2']?.length) {
+    eng.setRaidItems('demo-proj-2', [
+      { id: 'demo-ml-r1', project_id: 'demo-proj-2', type: 'Risk', title: 'Label leakage or seasonal drift degrades churn accuracy', description: 'Incomplete historical campaign logs could inflate offline AUC.', owner: 'Senior Data Scientist', probability: 35, cost_impact: 140000, mitigation: 'Time-based backtesting & champion-challenger shadow evaluation.', status: 'Open', include_in_sow: true },
+      { id: 'demo-ml-r2', project_id: 'demo-proj-2', type: 'Assumption', title: 'GPU quota approved in target cloud region before Month 2', description: 'Training pipelines assume reserved A10/L4 capacity.', owner: 'Client Cloud Ops', probability: 0, cost_impact: 0, mitigation: 'Fallback to spot training clusters with checkpointing.', status: 'Open', include_in_sow: true },
+    ]);
+  }
+  if (shouldForce || !eng.raidItems['demo-proj-3']?.length) {
+    eng.setRaidItems('demo-proj-3', [
+      { id: 'demo-ga-r1', project_id: 'demo-proj-3', type: 'Risk', title: 'Hallucinations on conflicting legacy policy PDFs', description: 'Outdated circulars in corpus may lower citation faithfulness.', owner: 'GenAI Architect', probability: 40, cost_impact: 60000, mitigation: 'Enforce curated golden corpus, metadata dates, and eval harness gates.', status: 'Open', include_in_sow: true },
+      { id: 'demo-ga-r2', project_id: 'demo-proj-3', type: 'Assumption', title: 'Pilot limited to 50 internal users & non-PII policy corpus', description: 'Production customer-facing rollout is scoped as Phase 2.', owner: 'Straits Risk Lead', probability: 0, cost_impact: 0, mitigation: 'Document explicitly as SOW boundary.', status: 'Open', include_in_sow: true },
+    ]);
+  }
+  if (shouldForce || !eng.raidItems['demo-proj-4']?.length) {
+    eng.setRaidItems('demo-proj-4', [
+      { id: 'demo-dg-r1', project_id: 'demo-proj-4', type: 'Risk', title: 'Low business unit adoption of stewardship workflows', description: 'Data owners without KPI incentives may delay DQ remediation.', owner: 'Governance Principal', probability: 45, cost_impact: 180000, mitigation: 'Tie stewardship scorecards to executive steering governance.', status: 'Open', include_in_sow: true },
+    ]);
+  }
+  if (shouldForce || !eng.raidItems['demo-proj-5']?.length) {
+    eng.setRaidItems('demo-proj-5', [
+      { id: 'demo-ag-r1', project_id: 'demo-proj-5', type: 'Risk', title: 'Unbounded agent loop inflates LLM token spend', description: 'Multi-step retries under complex ERP errors may exceed FinOps budget.', owner: 'Agentic Architect', probability: 40, cost_impact: 110000, mitigation: 'Hard max-step limits, semantic caching, and per-task token circuit breakers.', status: 'Open', include_in_sow: true },
+      { id: 'demo-ag-r2', project_id: 'demo-proj-5', type: 'Issue', title: 'Waiting for ERP/WMS sandbox MCP credentials', description: 'Blocks connector integration tests in WBS 1.2.', owner: 'Client IT Security', probability: 0, cost_impact: 0, mitigation: 'Run mock contract tests while escalating sandbox access.', status: 'Open', include_in_sow: false },
+    ]);
+  }
+
+  if (shouldForce || !eng.snapshots['demo-proj-1']?.length) {
+    eng.setSnapshots('demo-proj-1', [
+      {
+        id: 'demo-dm-snap-2',
+        project_id: 'demo-proj-1',
+        version: 'v2.0 BAFO',
+        label: 'v2.0 BAFO — Fixed Price (FP)',
+        notes: 'Added 8% strategic discount & locked 8% risk reserve for steering sign-off.',
+        created_at: '2026-06-18T10:00:00.000Z',
+        contract_type: 'Fixed Price (FP)',
+        duration_months: 36,
+        global_discount: 0.08,
+        global_allowance: 0.0866,
+        risk_reserve: 0.08,
+        total_pm: 223.7,
+        total_man_days: 4474,
+        total_hours: 35792,
+        blended_day_rate: 2082,
+        labor_revenue: 9314837,
+        expense_revenue: 1177000,
+        total_revenue: 10491837,
+        base_cost: 6084184,
+        risk_buffer: 486735,
+        total_cost: 6570918,
+        margin: 3920919,
+        margin_pct: 0.3737,
+      },
+      {
+        id: 'demo-dm-snap-1',
+        project_id: 'demo-proj-1',
+        version: 'v1.0 Initial',
+        label: 'v1.0 Initial — Fixed Price (FP)',
+        notes: 'Initial list-price budget submission (3% disc, 5% risk reserve).',
+        created_at: '2026-06-08T14:30:00.000Z',
+        contract_type: 'Fixed Price (FP)',
+        duration_months: 36,
+        global_discount: 0.03,
+        global_allowance: 0.0866,
+        risk_reserve: 0.05,
+        total_pm: 223.7,
+        total_man_days: 4474,
+        total_hours: 35792,
+        blended_day_rate: 2195,
+        labor_revenue: 9821078,
+        expense_revenue: 1177000,
+        total_revenue: 10998078,
+        base_cost: 6084184,
+        risk_buffer: 304209,
+        total_cost: 6388393,
+        margin: 4609685,
+        margin_pct: 0.4191,
+      },
+    ]);
+  }
+  if (shouldForce || !eng.snapshots['demo-proj-5']?.length) {
+    eng.setSnapshots('demo-proj-5', [
+      {
+        id: 'demo-ag-snap-1',
+        project_id: 'demo-proj-5',
+        version: 'v1.0 Competitive',
+        label: 'v1.0 Competitive — Capped T&M',
+        notes: 'Tight-margin entry bid (12% disc, 5% allow, 8% risk reserve).',
+        created_at: '2026-06-09T09:00:00.000Z',
+        contract_type: 'Capped T&M',
+        duration_months: 9,
+        global_discount: 0.12,
+        global_allowance: 0.05,
+        risk_reserve: 0.08,
+        total_pm: 31.8,
+        total_man_days: 636,
+        total_hours: 5088,
+        blended_day_rate: 1936,
+        labor_revenue: 1231195,
+        expense_revenue: 254000,
+        total_revenue: 1485195,
+        base_cost: 937840,
+        risk_buffer: 75027,
+        total_cost: 1012867,
+        margin: 472328,
+        margin_pct: 0.318,
+      },
+    ]);
+  }
+
+  if (shouldForce || !eng.documents['demo-proj-1']?.length) {
+    const rfpText = `RFP Ref: AFG-RFP-2026-DM01 — Enterprise Data Migration & Lakehouse Modernization
+
+Section 1: Background & Objectives
+Migrate 140+ legacy database tables and ERP datasets into a governed cloud lakehouse over 36 months with zero unscheduled downtime.
+
+Section 2: Technical Requirements
+2.1 Design hub-and-spoke cloud landing zone with KMS encryption and FinOps tagging controls.
+2.2 Implement automated CDC pipelines and schema drift detection for core transactional workloads.
+2.3 Deliver automated data quality profiling, row-count reconciliation, and column-level lineage.
+2.4 Ensure full compliance with PDPA and BNM RMiT regulatory security guidelines.
+2.5 Support dual-run parallel validation rehearsals and legacy system decommissioning.
+
+Section 3: Governance, Risks & Assumptions
+Risk: Delayed mainframe access permissions may impact Wave 2 migration factory schedule.
+Dependency: Client InfoSec team must approve network peering and firewall requests within 10 business days.
+Assumption: Source business SMEs will be available for data mapping sign-offs each wave.
+Penalty / SLA: Cutover downtime exceeding agreed maintenance window may trigger SLA penalty clauses.
+
+Section 4: Proposed Billing Milestones
+Payment Milestone 1: 15% on Mobilization & Charter (Month 1)
+Payment Milestone 2: 20% on Landing Zone Sign-Off (Month 6)
+Payment Milestone 3: 30% on Wave 2 Core Cutover (Month 20)
+Payment Milestone 4: 20% on Regulatory Reconciliation Sign-Off (Month 28)
+Payment Milestone 5: 15% on Final Decommissioning & Handover (Month 36)`;
+
+    const respText = `RFP Response: Enterprise Data Migration Delivery Proposal (v2.0 BAFO)
+
+Phase 1: Discovery, Landing Zone & Wave 1 (1,524 man-days)
+Deliver hub-and-spoke cloud landing zone with KMS encryption, IAM guardrails, and FinOps tagging controls.
+Build automated CDC pipelines with schema drift handlers and Wave 1 non-core migration validation.
+
+Phase 2: Core Banking & ERP Migration Factory (1,912 man-days)
+Execute Wave 2 core ledger and Wave 3 ERP historical backfill with zero-downtime CDC cutover.
+Implement automated data quality profiling, row-count reconciliation, and column-level lineage certification aligned with PDPA and BNM RMiT.
+
+Phase 3: Regulatory Cutover, Decommission & Hypercare (1,038 man-days)
+Run dual-run parallel validation rehearsals, DR failover drills, and regulatory audit sign-offs.
+Complete legacy system decommissioning, runbooks, and 24/7 hypercare transition.
+
+Key Proposal Assumptions & Risk Mitigations:
+Assumption: Client grants dedicated access to mainframe and staging environments prior to Month 2.
+Assumption: Business SMEs sign off schema mapping packs within 5 business days per wave.
+Risk: Data quality defects in legacy historical archives could require remediation sprints.
+Dependency: Third-party InfoSec and BNM RMiT compliance auditors scheduled before Wave 3 cutover.
+
+Commercial Billing Schedule:
+Milestone 1: 15% upon Program Mobilization (Month 1)
+Milestone 2: 15% upon Landing Zone & Architecture Sign-Off (Month 6)
+Milestone 3: 15% upon Wave 1 Go-Live (Month 12)
+Milestone 4: 20% upon Wave 2 Core Cutover (Month 20)
+Milestone 5: 20% upon Wave 3 & Regulatory Sign-Off (Month 28)
+Milestone 6: 15% upon Final Decommission & Hypercare (Month 36)`;
+
+    eng.setDocuments('demo-proj-1', [
+      {
+        id: 'demo-doc-dm-resp',
+        project_id: 'demo-proj-1',
+        name: 'AFG_3Yr_Data_Migration_RFP_Response_v2.0.txt',
+        category: 'RFP Response',
+        version: 'v2.0 BAFO',
+        owner: 'Demo User (Lead Architect)',
+        status: 'Submitted',
+        mime_type: 'text/plain',
+        size: respText.length,
+        uploaded_at: '2026-06-18T08:30:00.000Z',
+        notes: 'Final technical & commercial RFP response aligned with 4,474 MD baseline.',
+        extracted_text: respText,
+      },
+      {
+        id: 'demo-doc-dm-rfp',
+        project_id: 'demo-proj-1',
+        name: 'AFG_3Yr_Data_Migration_RFP_v1.2.txt',
+        category: 'RFP',
+        version: 'v1.2',
+        owner: 'Asean Financial Procurement',
+        status: 'Approved',
+        mime_type: 'text/plain',
+        size: rfpText.length,
+        uploaded_at: '2026-06-05T09:00:00.000Z',
+        notes: 'Client-issued RFP including technical requirements, SLA clauses & billing schedule.',
+        extracted_text: rfpText,
+        parsed_at: '2026-06-06T10:15:00.000Z',
+      },
+    ]);
+  }
+  if (shouldForce || !eng.documents['demo-proj-2']?.length) {
+    const mlRfp = `RFP Ref: NTD-RFP-2026-ML — Enterprise ML Platform & Predictive Suite (12 Months)
+
+Phase 1: Discovery & Feature Store (200 man-days)
+Deliver automated online/offline feature store with 120+ telco subscriber features.
+
+Phase 2: Model Training & Validation (240 man-days)
+Implement churn, ARPU, and propensity models with explainability and bias diagnostics.
+
+Phase 3: MLOps CI/CD & Rollout (378 man-days)
+Deploy containerized inference endpoints, shadow A/B testing, and automated drift retraining.
+
+Risk: Incomplete historical campaign logs may reduce offline validation precision.
+Assumption: Cloud GPU quotas approved prior to Month 2 kickoff.
+Payment Milestone 1: 20% upon Kickoff (Month 1)
+Payment Milestone 2: 25% upon Feature Store Sign-Off (Month 4)
+Payment Milestone 3: 30% upon Shadow Rollout (Month 8)
+Payment Milestone 4: 25% upon Production Cutover (Month 12)`;
+    eng.setDocuments('demo-proj-2', [
+      {
+        id: 'demo-doc-ml-rfp',
+        project_id: 'demo-proj-2',
+        name: 'Nusantara_Telco_ML_Platform_RFP.txt',
+        category: 'RFP',
+        version: 'v1.0',
+        owner: 'Alex Rivera (Sales Lead)',
+        status: 'In Review',
+        mime_type: 'text/plain',
+        size: mlRfp.length,
+        uploaded_at: '2026-06-04T11:00:00.000Z',
+        notes: '12-month T&M predictive analytics & MLOps RFP.',
+        extracted_text: mlRfp,
+      },
+    ]);
+  }
+  if (shouldForce || !eng.documents['demo-proj-3']?.length) {
+    const gaRfp = `RFP Ref: SCB-RFP-2026-GENAI — Generative AI Enterprise Knowledge Pilot (3 Months)
+
+Section 1: Pilot Scope
+Build a 3-month enterprise RAG assistant over internal credit policies with RBAC citations and PDPA compliance.
+
+Section 2: Safety & Evaluation
+Implement automated hallucination evaluation harness, prompt-injection red-teaming, and SSO pilot portal for 50 users.
+Risk: Conflicting outdated circulars could degrade answer faithfulness.
+Assumption: Non-PII policy corpus only during pilot phase.`;
+    const gaResp = `RFP Response: Straits Bank GenAI Pilot Proposal (3 Months, 200 man-days)
+
+Phase 1: Use-Case Scoping & RAG Prototype (70 man-days)
+Design RBAC citation architecture and build hybrid vector/keyword RAG assistant over internal credit policies.
+
+Phase 2: Guardrails, Eval Harness & UAT (70 man-days)
+Implement automated hallucination evaluation harness, prompt-injection red-teaming, and SSO pilot portal for 50 users aligned with PDPA.
+
+Phase 3: Executive Pilot & Business Case (60 man-days)
+Run controlled pilot telemetry, token cost economics, and production scale roadmap.
+
+Payment Milestone 1: 40% upon Kickoff (Month 1)
+Payment Milestone 2: 30% upon UAT Sign-Off (Month 2)
+Payment Milestone 3: 30% upon Executive Readout (Month 3)`;
+    eng.setDocuments('demo-proj-3', [
+      {
+        id: 'demo-doc-ga-resp',
+        project_id: 'demo-proj-3',
+        name: 'Straits_Bank_GenAI_Pilot_RFP_Response.txt',
+        category: 'RFP Response',
+        version: 'v1.0',
+        owner: 'Demo User',
+        status: 'Submitted',
+        mime_type: 'text/plain',
+        size: gaResp.length,
+        uploaded_at: '2026-06-12T10:00:00.000Z',
+        extracted_text: gaResp,
+      },
+      {
+        id: 'demo-doc-ga-rfp',
+        project_id: 'demo-proj-3',
+        name: 'Straits_Bank_GenAI_Pilot_RFP.txt',
+        category: 'RFP',
+        version: 'v1.0',
+        owner: 'Straits Innovation Team',
+        status: 'Approved',
+        mime_type: 'text/plain',
+        size: gaRfp.length,
+        uploaded_at: '2026-06-03T09:00:00.000Z',
+        extracted_text: gaRfp,
       },
     ]);
   }

@@ -1,12 +1,13 @@
-import { useMemo } from 'react';
-import { TrendingUp, Users, Briefcase, Calculator, Download, type LucideIcon } from 'lucide-react';
-import { useUIStore } from '../../store';
+import { useMemo, useState } from 'react';
+import { TrendingUp, Users, Briefcase, Calculator, Download, FileSpreadsheet, History, Trash2, type LucideIcon } from 'lucide-react';
+import { useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import { useWBSElements } from '../../hooks/useWBS';
 import {
-  calcResource, calcTotals, formatCurrency, formatPM, formatPercent
+  calcResource, calcTotals, formatCurrency, formatPM, formatPercent, type PricingSnapshot,
 } from '../../lib/calculations';
 import { exportPLSummaryPDF } from '../../lib/exportPDF';
+import { exportProjectWorkbookExcel } from '../../lib/exportExcel';
 
 function StatCard({ label, value, secondary, icon: Icon, color }: {
   label: string; value: string; secondary: string; icon: LucideIcon; color: string;
@@ -33,7 +34,12 @@ function StatCard({ label, value, secondary, icon: Icon, color }: {
 
 export function SummaryPage() {
   const { activeProject } = useUIStore();
-  const { getResources, getRateCard, getConfig, getExpenses, secondaryCurrency, forex } = useEngagementStore();
+  const { success } = useToast();
+  const {
+    getResources, getRateCard, getConfig, getExpenses,
+    getRaidItems, getMilestones, getSnapshots, setSnapshots,
+    secondaryCurrency, forex,
+  } = useEngagementStore();
 
   const pid = activeProject?.id ?? '';
   const { data: wbsData } = useWBSElements(activeProject?.id ?? null);
@@ -41,6 +47,14 @@ export function SummaryPage() {
   const rateCard = getRateCard(pid);
   const config = getConfig(pid);
   const expenses = getExpenses(pid);
+  const raidItems = getRaidItems(pid);
+  const milestones = getMilestones(pid);
+  const snapshots = getSnapshots(pid);
+
+  const [snapVersion, setSnapVersion] = useState('');
+  const [snapNotes, setSnapNotes] = useState('');
+  const [compareA, setCompareA] = useState<string>('');
+  const [compareB, setCompareB] = useState<string>('live');
 
   const fxEntry = forex.find(f => f.code === secondaryCurrency);
   const fxRate = fxEntry?.rate ?? 1;
@@ -56,6 +70,57 @@ export function SummaryPage() {
     [calcResources, expenses, config.risk_reserve]
   );
   const marginPct = totals.revenue > 0 ? totals.margin / totals.revenue : 0;
+  const totalManDays = totals.hours / 8;
+  const laborRevenue = totals.revenue - totals.expenseRevenue;
+  const blendedDayRate = totalManDays > 0 ? laborRevenue / totalManDays : 0;
+
+  const liveSnapshot: PricingSnapshot = {
+    id: 'live',
+    project_id: pid,
+    version: 'Live',
+    label: 'Current Live Sizing',
+    notes: '',
+    created_at: new Date().toISOString(),
+    contract_type: config.contract_type ?? 'Fixed Price (FP)',
+    duration_months: config.duration_months ?? 12,
+    global_discount: config.global_discount ?? 0,
+    global_allowance: config.global_allowance ?? 0,
+    risk_reserve: config.risk_reserve ?? 0,
+    total_pm: totals.pm,
+    total_man_days: totalManDays,
+    total_hours: totals.hours,
+    blended_day_rate: blendedDayRate,
+    labor_revenue: laborRevenue,
+    expense_revenue: totals.expenseRevenue,
+    total_revenue: totals.revenue,
+    base_cost: totals.baseCost,
+    risk_buffer: totals.riskBuffer,
+    total_cost: totals.cost,
+    margin: totals.margin,
+    margin_pct: marginPct,
+  };
+
+  const handleSaveSnapshot = () => {
+    if (!activeProject) return;
+    const ver = snapVersion.trim() || `v${snapshots.length + 1}.0`;
+    const nextSnap: PricingSnapshot = {
+      ...liveSnapshot,
+      id: `snap-${crypto.randomUUID().slice(0, 8)}`,
+      version: ver,
+      label: `${ver} — ${config.contract_type ?? 'Commercial'}`,
+      notes: snapNotes.trim(),
+      created_at: new Date().toISOString(),
+    };
+    const nextList = [nextSnap, ...snapshots];
+    setSnapshots(pid, nextList);
+    if (!compareA) setCompareA(nextSnap.id);
+    setSnapVersion('');
+    setSnapNotes('');
+    success('Pricing snapshot saved', `Captured ${ver} (RM ${formatCurrency(totals.revenue)}, ${formatPercent(marginPct)} margin).`);
+  };
+
+  const snapA = snapshots.find(s => s.id === compareA) ?? snapshots[0] ?? null;
+  const snapB = compareB === 'live' ? liveSnapshot : (snapshots.find(s => s.id === compareB) ?? liveSnapshot);
 
   if (!activeProject) {
     return (
@@ -70,12 +135,30 @@ export function SummaryPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Profit & Loss Summary</h1>
+          <h1 className="text-2xl font-bold text-foreground">Profit &amp; Loss Summary</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{activeProject.name} · Auto-calculated from Rate Card × Effort</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => void exportProjectWorkbookExcel({
+              project: activeProject,
+              config,
+              rateCard,
+              resources,
+              calcResources,
+              expenses,
+              totals,
+              wbs: wbsData?.flat ?? [],
+              milestones,
+              raidItems,
+            })}
+            className="btn-secondary"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            Export Excel (.xlsx)
+          </button>
           <button
             onClick={() => exportPLSummaryPDF(activeProject.name, calcResources, expenses, totals, config)}
             className="btn-secondary"
@@ -84,7 +167,7 @@ export function SummaryPage() {
             Export PDF
           </button>
           <button
-            onClick={() => import('../../lib/exportDocx').then(m => m.generateSOW(activeProject, wbsData?.flat ?? [], calcResources, totals, config, sellFxRate))}
+            onClick={() => void import('../../lib/exportDocx').then(m => m.generateSOW(activeProject, wbsData?.flat ?? [], calcResources, totals, config, sellFxRate, raidItems, milestones))}
             className="btn-primary bg-blue-600 hover:bg-blue-700 text-white"
           >
             <Download className="w-4 h-4" />
@@ -96,7 +179,7 @@ export function SummaryPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Total Revenue" value={`RM ${formatCurrency(totals.revenue)}`} secondary={`${secondaryCurrency} ${formatCurrency(totals.revenue, secondaryCurrency, fxRate)}`} icon={TrendingUp} color="blue" />
-        <StatCard label="Total Effort" value={`${formatPM(totals.pm)} PM`} secondary={`${totals.hours.toLocaleString()} Hours`} icon={Users} color="green" />
+        <StatCard label="Total Effort" value={`${formatPM(totals.pm)} PM`} secondary={`${Math.round(totalManDays).toLocaleString()} MD · ${totals.hours.toLocaleString()} hrs`} icon={Users} color="green" />
         <StatCard label="Other Costs" value={`RM ${formatCurrency(totals.expenseCost)}`} secondary="Procurement & Expenses" icon={Briefcase} color="orange" />
         <StatCard label="Net Margin" value={formatPercent(marginPct)} secondary={`RM ${formatCurrency(totals.margin)}`} icon={Calculator} color="emerald" />
       </div>
@@ -104,7 +187,7 @@ export function SummaryPage() {
       {/* Resource Table */}
       <div className="card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Resource & Additional Yield</h3>
+          <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Resource &amp; Additional Yield</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="table">
@@ -164,6 +247,129 @@ export function SummaryPage() {
             </tfoot>
           </table>
         </div>
+      </div>
+
+      {/* Pricing Version Snapshots & BAFO Diff */}
+      <div className="card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-brand-400" />
+            <div>
+              <h3 className="text-sm font-bold text-foreground">Pricing Version Snapshots &amp; BAFO Diff</h3>
+              <p className="text-xs text-muted-foreground">Save immutable commercial rounds (v1.0 → BAFO → Signed) and compare deltas side-by-side.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="input text-xs py-1.5 w-32"
+              placeholder="e.g. v2.1 BAFO"
+              value={snapVersion}
+              onChange={e => setSnapVersion(e.target.value)}
+            />
+            <input
+              className="input text-xs py-1.5 w-48"
+              placeholder="Notes (optional)…"
+              value={snapNotes}
+              onChange={e => setSnapNotes(e.target.value)}
+            />
+            <button type="button" onClick={handleSaveSnapshot} className="btn-primary btn-sm">
+              Save Snapshot
+            </button>
+          </div>
+        </div>
+
+        {snapshots.length === 0 ? (
+          <p className="text-xs text-muted-foreground py-4 text-center">No snapshots saved yet. Click Save Snapshot to lock the current pricing round.</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {snapshots.map(s => (
+                <div key={s.id} className="p-3 rounded-xl border border-border bg-secondary/30 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-brand-400 font-mono">{s.version}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSnapshots(pid, snapshots.filter(x => x.id !== s.id))}
+                      className="text-muted-foreground hover:text-red-400"
+                      title="Delete snapshot"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <p className="text-sm font-black text-foreground tabular-nums">
+                    RM {formatCurrency(s.total_revenue)} · <span className={s.margin_pct >= 0.35 ? 'text-emerald-400' : 'text-amber-400'}>{formatPercent(s.margin_pct)}</span>
+                  </p>
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {Math.round(s.total_man_days).toLocaleString()} MD · Disc {(s.global_discount * 100).toFixed(1)}% · Risk {(s.risk_reserve * 100).toFixed(1)}%
+                  </p>
+                  {s.notes && <p className="text-[11px] text-muted-foreground/90 italic">{s.notes}</p>}
+                  <p className="text-[10px] text-muted-foreground/70">{new Date(s.created_at).toLocaleDateString()}</p>
+                </div>
+              ))}
+            </div>
+
+            {snapA && (
+              <div className="border-t border-border pt-4 space-y-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-bold text-muted-foreground uppercase tracking-widest">Compare:</span>
+                  <select
+                    aria-label="Baseline snapshot"
+                    className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs"
+                    value={snapA.id}
+                    onChange={e => setCompareA(e.target.value)}
+                  >
+                    {snapshots.map(s => <option key={s.id} value={s.id}>{s.version}</option>)}
+                  </select>
+                  <span className="text-muted-foreground">vs</span>
+                  <select
+                    aria-label="Target snapshot"
+                    className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs"
+                    value={compareB}
+                    onChange={e => setCompareB(e.target.value)}
+                  >
+                    <option value="live">Current Live Sizing</option>
+                    {snapshots.map(s => <option key={s.id} value={s.id}>{s.version}</option>)}
+                  </select>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Metric</th>
+                        <th className="text-right">{snapA.version}</th>
+                        <th className="text-right">{snapB.version}</th>
+                        <th className="text-right">Delta</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        { label: 'Total Revenue (MYR)', a: snapA.total_revenue, b: snapB.total_revenue, fmt: (v: number) => `RM ${formatCurrency(v)}` },
+                        { label: 'Total Cost incl. Risk (MYR)', a: snapA.total_cost, b: snapB.total_cost, fmt: (v: number) => `RM ${formatCurrency(v)}` },
+                        { label: 'Net Margin %', a: snapA.margin_pct * 100, b: snapB.margin_pct * 100, fmt: (v: number) => `${v.toFixed(1)}%` },
+                        { label: 'Total Man-Days', a: snapA.total_man_days, b: snapB.total_man_days, fmt: (v: number) => `${Math.round(v).toLocaleString()} MD` },
+                        { label: 'Blended Labor Day Rate', a: snapA.blended_day_rate, b: snapB.blended_day_rate, fmt: (v: number) => `RM ${formatCurrency(v)}` },
+                        { label: 'Global Discount %', a: snapA.global_discount * 100, b: snapB.global_discount * 100, fmt: (v: number) => `${v.toFixed(1)}%` },
+                        { label: 'Risk Reserve %', a: snapA.risk_reserve * 100, b: snapB.risk_reserve * 100, fmt: (v: number) => `${v.toFixed(1)}%` },
+                      ].map(row => {
+                        const delta = row.b - row.a;
+                        return (
+                          <tr key={row.label}>
+                            <td className="font-medium text-foreground">{row.label}</td>
+                            <td className="text-right tabular-nums text-muted-foreground">{row.fmt(row.a)}</td>
+                            <td className="text-right tabular-nums text-foreground font-semibold">{row.fmt(row.b)}</td>
+                            <td className={`text-right tabular-nums font-bold ${delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-red-400' : 'text-muted-foreground'}`}>
+                              {delta === 0 ? '—' : `${delta > 0 ? '+' : ''}${row.fmt(delta)}`}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

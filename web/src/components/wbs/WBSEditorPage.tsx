@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Search, ChevronRight, ChevronDown, Pencil, Trash2, MessageSquare, ListTree, Download } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, Search, ChevronRight, ChevronDown, Pencil, Trash2, MessageSquare, ListTree, Download, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useUIStore, useToast } from '../../store';
+import { useEngagementStore } from '../../store/engagementStore';
 import { useWBSElements, useCreateWBSElement, useUpdateWBSElement, useDeleteWBSElement } from '../../hooks/useWBS';
+import { getLeafWBSHours } from '../../lib/calculations';
 import { exportWBSPDF } from '../../lib/exportPDF';
 import { StatusBadge, StatusSelect } from '../ui/StatusBadge';
 import { Modal } from '../ui/Modal';
@@ -201,6 +203,7 @@ function WBSForm({ initial, parentId, projectId, onClose }: WBSFormProps) {
 // ─── Main WBS Page ────────────────────────────────────────────────────────────
 export function WBSEditorPage() {
   const { activeProject } = useUIStore();
+  const { getResources, getConfig } = useEngagementStore();
   const { data, isLoading } = useWBSElements(activeProject?.id ?? null);
   const deleteEl = useDeleteWBSElement();
   const { success, error: toastError } = useToast();
@@ -224,6 +227,16 @@ export function WBSEditorPage() {
 
   const tree = data?.tree ?? [];
   const flat = data?.flat ?? [];
+  const pid = activeProject?.id ?? '';
+  const wbsLeafMD = getLeafWBSHours(flat) / 8;
+  const engConfig = getConfig(pid);
+  const engResources = getResources(pid);
+  const effortPlanMD = (engResources.reduce(
+    (s, r) => s + (r.effort ?? []).reduce<number>((ss, v) => ss + (v ?? 0), 0),
+    0
+  ) * (engConfig.hours_per_month ?? 146)) / 8;
+  const mdVariance = effortPlanMD - wbsLeafMD;
+  const variancePct = wbsLeafMD > 0 ? Math.abs(mdVariance) / wbsLeafMD : 0;
   const searchLower = search.toLowerCase();
   const filteredFlat = search
     ? flat.filter(e =>
@@ -267,6 +280,37 @@ export function WBSEditorPage() {
           </button>
         </div>
       </div>
+
+      {/* WBS ↔ Effort Reconciliation Strip */}
+      {wbsLeafMD > 0 && (
+        <div className={`card px-4 py-3 flex flex-wrap items-center justify-between gap-3 border ${
+          variancePct <= 0.02
+            ? 'border-emerald-500/30 bg-emerald-500/5'
+            : 'border-amber-500/30 bg-amber-500/5'
+        }`}>
+          <div className="flex items-center gap-2.5 text-xs">
+            {variancePct <= 0.02 ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            )}
+            <span className="text-foreground">
+              <strong>WBS ↔ Effort Reconciliation:</strong>{' '}
+              WBS Leaf: <span className="font-mono font-semibold">{Math.round(wbsLeafMD).toLocaleString()} MD</span>
+              {' · '}
+              Effort Plan: <span className="font-mono font-semibold">{Math.round(effortPlanMD).toLocaleString()} MD</span>
+              {' · '}
+              Variance:{' '}
+              <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {mdVariance > 0 ? '+' : ''}{Math.round(mdVariance).toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
+              </span>
+            </span>
+          </div>
+          <Link to="/effort" className="btn-secondary btn-sm text-xs">
+            Open Effort Plan →
+          </Link>
+        </div>
+      )}
 
       {/* Search */}
       <div className="relative max-w-sm">

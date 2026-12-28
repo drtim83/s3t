@@ -265,6 +265,301 @@ export function calcTotals(
   };
 }
 
+// ─── Payment Milestones & Cashflow ────────────────────────────────────────────
+
+export interface PaymentMilestone {
+  id: string;
+  project_id?: string;
+  name: string;
+  phase: string;
+  billing_month: number; // 1-indexed month from start_date
+  percentage: number;    // 0..100
+  status: 'planned' | 'invoiced' | 'paid';
+  deliverable?: string;
+}
+
+export interface CashflowPoint {
+  monthIndex: number;
+  label: string;
+  cashIn: number;
+  cashOut: number;
+  net: number;
+  cumulative: number;
+}
+
+export interface CashflowSummary {
+  points: CashflowPoint[];
+  totalIn: number;
+  totalOut: number;
+  netCash: number;
+  peakDeficit: number;
+  peakDeficitMonthLabel: string;
+  breakEvenMonthLabel: string;
+  totalMilestonePct: number;
+}
+
+export function calcCashflowSchedule(
+  milestones: PaymentMilestone[],
+  resources: EngagementResource[],
+  expenses: ExpenseItem[],
+  config: ProjectEngagementConfig,
+  rateCard: RateCardItem[]
+): CashflowSummary {
+  const durationMonths = Math.max(1, Math.min(60, Math.round(config.duration_months ?? 12)));
+  const hoursPerMonth = config.hours_per_month ?? 146;
+  const riskReserve = Number.isFinite(config.risk_reserve) ? Math.max(0, config.risk_reserve ?? 0) : 0;
+  const startDate = config.start_date || new Date().toISOString().split('T')[0];
+  const parsedStart = new Date(startDate);
+  const hasValidStart = !Number.isNaN(parsedStart.getTime());
+
+  const maxMilestoneMonth = milestones.reduce(
+    (max, m) => Math.max(max, Math.max(1, Math.round(m.billing_month || 1))),
+    0
+  );
+  const horizon = Math.max(durationMonths, Math.min(60, maxMilestoneMonth));
+
+  const calcResources = resources.filter(r => r.code).map(r => calcResource(r, config, rateCard));
+  const totals = calcTotals(calcResources, expenses, riskReserve);
+
+  const cashOutByMonth = new Array<number>(horizon).fill(0);
+  const cashInByMonth = new Array<number>(horizon).fill(0);
+
+  // Distribute monthly labor costs from effort array + spread extras evenly over duration
+  resources.filter(r => r.code).forEach(r => {
+    const rate = rateCard.find(item => item.code === r.code);
+    if (!rate) return;
+    const eff = r.effort ?? [];
+    for (let m = 0; m < horizon; m++) {
+      const pm = eff[m] ?? 0;
+      if (pm) {
+        cashOutByMonth[m] += pm * hoursPerMonth * rate.cost_price;
+      }
+    }
+    const extraCost = (r.per_diem ?? 0) + (r.travel ?? 0) + (r.stay ?? 0) + (r.cola ?? 0);
+    if (extraCost > 0) {
+      const activeMonths = eff.slice(0, durationMonths).filter(v => (v ?? 0) > 0).length;
+      if (activeMonths > 0) {
+        const slice = extraCost / activeMonths;
+        for (let m = 0; m < durationMonths; m++) {
+          if ((eff[m] ?? 0) > 0) cashOutByMonth[m] += slice;
+        }
+      } else {
+        const slice = extraCost / durationMonths;
+        for (let m = 0; m < durationMonths; m++) cashOutByMonth[m] += slice;
+      }
+    }
+  });
+
+  // Assign expense costs to their dated month (or spread evenly across project duration)
+  expenses.forEach(exp => {
+    if (!exp.cost) return;
+    let placed = false;
+    if (exp.date && hasValidStart) {
+      const d = new Date(exp.date);
+      if (!Number.isNaN(d.getTime())) {
+        const idx = (d.getFullYear() - parsedStart.getFullYear()) * 12 + (d.getMonth() - parsedStart.getMonth());
+        if (idx >= 0 && idx < horizon) {
+          cashOutByMonth[idx] += exp.cost;
+          placed = true;
+        }
+      }
+    }
+    if (!placed) {
+      const slice = exp.cost / durationMonths;
+      for (let m = 0; m < durationMonths; m++) {
+        cashOutByMonth[m] += slice;
+      }
+    }
+  });
+
+  // Apply risk reserve proportionally across cash-out months
+  if (riskReserve > 0) {
+    for (let m = 0; m < horizon; m++) {
+      cashOutByMonth[m] *= 1 + riskReserve;
+    }
+  }
+
+  // Assign milestone billings (cash-in)
+  let totalMilestonePct = 0;
+  milestones.forEach(m => {
+    const pct = Number.isFinite(m.percentage) ? Math.max(0, m.percentage) : 0;
+    totalMilestonePct += pct;
+    const idx = Math.max(0, Math.min(horizon - 1, Math.round((m.billing_month || 1) - 1)));
+    cashInByMonth[idx] += (pct / 100) * totals.revenue;
+  });
+
+  let cumulative = 0;
+  let totalIn = 0;
+  let totalOut = 0;
+  let peakDeficit = 0;
+  let peakDeficitMonthLabel = '—';
+  let breakEvenMonthLabel = '—';
+  let dippedNegative = false;
+
+  const points: CashflowPoint[] = Array.from({ length: horizon }, (_, m) => {
+    const label = hasValidStart ? getMonthLabel(startDate, m) : `M${m + 1}`;
+    const cashIn = Math.round(cashInByMonth[m]);
+    const cashOut = Math.round(cashOutByMonth[m]);
+    const net = cashIn - cashOut;
+    cumulative += net;
+    totalIn += cashIn;
+    totalOut += cashOut;
+
+    if (cumulative < peakDeficit) {
+      peakDeficit = cumulative;
+      peakDeficitMonthLabel = label;
+    }
+    if (cumulative < 0) {
+      dippedNegative = true;
+      breakEvenMonthLabel = '—';
+    } else if (dippedNegative && breakEvenMonthLabel === '—') {
+      breakEvenMonthLabel = label;
+    }
+
+    return { monthIndex: m, label, cashIn, cashOut, net, cumulative };
+  });
+
+  if (!dippedNegative && points.length > 0 && totalIn > 0) {
+    breakEvenMonthLabel = points[0].label;
+  }
+
+  return {
+    points,
+    totalIn,
+    totalOut,
+    netCash: totalIn - totalOut,
+    peakDeficit,
+    peakDeficitMonthLabel,
+    breakEvenMonthLabel,
+    totalMilestonePct,
+  };
+}
+
+// ─── Quantified RAID Log ──────────────────────────────────────────────────────
+
+export type RaidType = 'Risk' | 'Assumption' | 'Issue' | 'Dependency';
+export type RaidStatus = 'Open' | 'Mitigated' | 'Accepted' | 'Closed';
+
+export interface RaidItem {
+  id: string;
+  project_id?: string;
+  type: RaidType;
+  title: string;
+  description: string;
+  owner: string;
+  probability: number; // 0..100 (used for Risk EMV)
+  cost_impact: number; // MYR (used for Risk EMV)
+  mitigation: string;
+  status: RaidStatus;
+  include_in_sow: boolean;
+  source_doc?: string;
+}
+
+export interface RaidSummary {
+  totalEmv: number;
+  openRiskCount: number;
+  assumptionCount: number;
+  issueCount: number;
+  dependencyCount: number;
+  recommendedReservePct: number;
+}
+
+export function calcRaidSummary(items: RaidItem[], baseCost: number): RaidSummary {
+  let totalEmv = 0;
+  let openRiskCount = 0;
+  let assumptionCount = 0;
+  let issueCount = 0;
+  let dependencyCount = 0;
+
+  items.forEach(item => {
+    if (item.type === 'Risk' && item.status !== 'Closed') {
+      openRiskCount++;
+      const prob = Math.max(0, Math.min(100, item.probability || 0));
+      const impact = Math.max(0, item.cost_impact || 0);
+      totalEmv += (prob / 100) * impact;
+    } else if (item.type === 'Assumption') {
+      assumptionCount++;
+    } else if (item.type === 'Issue' && item.status !== 'Closed') {
+      issueCount++;
+    } else if (item.type === 'Dependency' && item.status !== 'Closed') {
+      dependencyCount++;
+    }
+  });
+
+  const recommendedReservePct = baseCost > 0 ? totalEmv / baseCost : 0;
+  return {
+    totalEmv,
+    openRiskCount,
+    assumptionCount,
+    issueCount,
+    dependencyCount,
+    recommendedReservePct,
+  };
+}
+
+// ─── Pricing Version Snapshots ────────────────────────────────────────────────
+
+export interface PricingSnapshot {
+  id: string;
+  project_id: string;
+  version: string;
+  label: string;
+  notes: string;
+  created_at: string;
+  contract_type: string;
+  duration_months: number;
+  global_discount: number;
+  global_allowance: number;
+  risk_reserve: number;
+  total_pm: number;
+  total_man_days: number;
+  total_hours: number;
+  blended_day_rate: number;
+  labor_revenue: number;
+  expense_revenue: number;
+  total_revenue: number;
+  base_cost: number;
+  risk_buffer: number;
+  total_cost: number;
+  margin: number;
+  margin_pct: number;
+}
+
+// ─── RFP & Proposal Document Vault ────────────────────────────────────────────
+
+export type DocumentCategory = 'RFP' | 'RFP Response' | 'SOW' | 'BoQ / Pricing' | 'Addendum / Q&A';
+export type DocumentReviewStatus = 'Draft' | 'In Review' | 'Submitted' | 'Approved';
+
+export interface ProjectDocument {
+  id: string;
+  project_id: string;
+  name: string;
+  category: DocumentCategory;
+  version: string;
+  owner: string;
+  status: DocumentReviewStatus;
+  mime_type: string;
+  size: number;
+  uploaded_at: string;
+  notes?: string;
+  extracted_text: string;
+  data_url?: string;
+  parsed_at?: string;
+}
+
+// ─── WBS Helper ───────────────────────────────────────────────────────────────
+
+export function getLeafWBSHours(
+  elements: { id: string; parent_id: string | null; effort_hours: number | null }[]
+): number {
+  const parentIds = new Set(
+    elements.map(e => e.parent_id).filter((id): id is string => Boolean(id))
+  );
+  return elements
+    .filter(e => !parentIds.has(e.id))
+    .reduce((sum, e) => sum + (e.effort_hours ?? 0), 0);
+}
+
 // ─── Defaults ─────────────────────────────────────────────────────────────────
 
 export const DEFAULT_ENGAGEMENT_CONFIG: ProjectEngagementConfig = {

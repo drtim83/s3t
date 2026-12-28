@@ -23,6 +23,9 @@ import { WBSAnalyticsPage } from './components/analytics/WBSAnalyticsPage';
 import { WorkflowPage } from './components/workflow/WorkflowPage';
 import { HelpPage } from './components/help/HelpPage';
 import { AISOWParserPage } from './components/ai/AISOWParserPage';
+import { DocumentsPage } from './components/documents/DocumentsPage';
+import { MilestonesPage } from './components/milestones/MilestonesPage';
+import { RaidPage } from './components/raid/RaidPage';
 import { UserManagementPage } from './components/users/UserManagementPage';
 import { NotFoundPage } from './pages/PlaceholderPages';
 import { useAuth } from './hooks/useAuth';
@@ -89,11 +92,14 @@ export default function App() {
                 <Route path="/effort"       element={<EffortPage />} />
                 <Route path="/summary"      element={<SummaryPage />} />
                 <Route path="/procurement"  element={<ProcurementPage />} />
+                <Route path="/milestones"   element={<MilestonesPage />} />
+                <Route path="/raid"         element={<RaidPage />} />
                 <Route path="/analytics"    element={<AnalyticsPage />} />
                 <Route path="/simulator"    element={<SimulatorPage />} />
                 <Route path="/approval"     element={<ApprovalPage />} />
                 <Route path="/forex"        element={<ForexPage />} />
                 {/* Utility tools */}
+                <Route path="/documents"    element={<DocumentsPage />} />
                 <Route path="/wbs"          element={<WBSEditorPage />} />
                 <Route path="/gantt"         element={<GanttPage />} />
                 <Route path="/wbs-analytics" element={<WBSAnalyticsPage />} />
