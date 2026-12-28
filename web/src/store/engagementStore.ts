@@ -6,7 +6,7 @@ import type {
   RateCardItem, EngagementResource, ProjectEngagementConfig,
   ExpenseItem, ForexRate, ProjectAttachment,
   PaymentMilestone, RaidItem, PricingSnapshot, ProjectDocument,
-  MarginGovernancePolicy, ApprovalAuditEntry,
+  MarginGovernancePolicy, ApprovalAuditEntry, ComplianceRow,
 } from '../lib/calculations';
 import {
   DEFAULT_RATE_CARD, DEFAULT_FOREX, DEFAULT_ENGAGEMENT_CONFIG, DEFAULT_GOVERNANCE_POLICY,
@@ -23,6 +23,7 @@ interface EngagementState {
   raidItems: Record<string, RaidItem[]>;
   snapshots: Record<string, PricingSnapshot[]>;
   documents: Record<string, ProjectDocument[]>;
+  complianceRows: Record<string, ComplianceRow[]>;
   approvalLogs: Record<string, ApprovalAuditEntry[]>;
   governancePolicy: MarginGovernancePolicy;
   forex: ForexRate[];
@@ -49,6 +50,8 @@ interface EngagementState {
   setSnapshots: (projectId: string, items: PricingSnapshot[]) => void;
   getDocuments: (projectId: string) => ProjectDocument[];
   setDocuments: (projectId: string, items: ProjectDocument[]) => void;
+  getComplianceRows: (projectId: string) => ComplianceRow[];
+  setComplianceRows: (projectId: string, items: ComplianceRow[]) => void;
   getApprovalLogs: (projectId: string) => ApprovalAuditEntry[];
   setApprovalLogs: (projectId: string, items: ApprovalAuditEntry[]) => void;
   appendApprovalLog: (projectId: string, entry: ApprovalAuditEntry) => void;
@@ -70,6 +73,7 @@ export const useEngagementStore = create<EngagementState>()(
       raidItems: {},
       snapshots: {},
       documents: {},
+      complianceRows: {},
       approvalLogs: {},
       governancePolicy: { ...DEFAULT_GOVERNANCE_POLICY },
       forex: DEFAULT_FOREX,
@@ -106,6 +110,9 @@ export const useEngagementStore = create<EngagementState>()(
 
       getDocuments: (pid) => get().documents[pid] ?? [],
       setDocuments: (pid, items) => set(s => ({ documents: { ...s.documents, [pid]: items } })),
+
+      getComplianceRows: (pid) => get().complianceRows[pid] ?? [],
+      setComplianceRows: (pid, items) => set(s => ({ complianceRows: { ...s.complianceRows, [pid]: items } })),
 
       getApprovalLogs: (pid) => get().approvalLogs[pid] ?? [],
       setApprovalLogs: (pid, items) => set(s => ({ approvalLogs: { ...s.approvalLogs, [pid]: items } })),

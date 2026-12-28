@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FolderUp, Upload, FileText, Sparkles, Eye, Download, Trash2,
-  Search, CheckCircle2, Loader2, ArrowRight, FileSpreadsheet,
+  Search, CheckCircle2, Loader2, ArrowRight, FileSpreadsheet, ClipboardCheck,
 } from 'lucide-react';
 import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
@@ -201,15 +201,25 @@ export function DocumentsPage() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/ai-parser')}
-          className="btn-secondary"
-        >
-          <Sparkles className="w-4 h-4 text-brand-400" />
-          Open AI Parser
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/compliance')}
+            className="btn-secondary"
+          >
+            <ClipboardCheck className="w-4 h-4 text-indigo-400" />
+            Compliance Matrix
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/ai-parser')}
+            className="btn-secondary"
+          >
+            <Sparkles className="w-4 h-4 text-brand-400" />
+            Open AI Parser
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* KPI Strip */}
@@ -436,6 +446,18 @@ export function DocumentsPage() {
                   <Sparkles className="w-3.5 h-3.5" />
                   Parse in AI Parser →
                 </button>
+
+                {/\.(docx|xlsx|xls|csv)$/i.test(doc.name) && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/compliance')}
+                    className="btn-secondary btn-sm text-xs"
+                    title="Open Compliance Matrix to import this schedule"
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5 text-indigo-400" />
+                    Compliance
+                  </button>
+                )}
 
                 {doc.category === 'BoQ / Pricing' && (
                   <button

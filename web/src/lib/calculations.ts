@@ -550,6 +550,98 @@ export interface ProjectDocument {
   parsed_at?: string;
 }
 
+// ─── Malaysian RFP Compliance Matrix ──────────────────────────────────────────
+
+export type CompliancePriority = 'M' | 'O' | 'I';
+export type ComplianceStatus =
+  | 'Comply'
+  | 'Partially Comply'
+  | 'Non-Comply'
+  | 'Noted'
+  | 'Pending';
+
+export interface ComplianceRow {
+  id: string;
+  project_id: string;
+  row_no: string;
+  section: string;
+  requirement: string;
+  quantity?: string;
+  priority: CompliancePriority;
+  status: ComplianceStatus;
+  response: string;
+  reference: string;
+  owner?: string;
+  is_section_header?: boolean;
+  source_doc?: string;
+  risk_note?: string;
+  pushed_to_raid?: boolean;
+}
+
+export interface ComplianceSummary {
+  totalClauses: number;
+  mandatoryTotal: number;
+  optionalTotal: number;
+  infoTotal: number;
+  mandatoryComplied: number;
+  mandatoryRiskCount: number;
+  complyCount: number;
+  partialCount: number;
+  nonComplyCount: number;
+  notedCount: number;
+  pendingCount: number;
+  mandatoryCoveragePct: number;
+}
+
+export function calcComplianceSummary(rows: ComplianceRow[]): ComplianceSummary {
+  const clauses = rows.filter(r => !r.is_section_header);
+  let mandatoryTotal = 0;
+  let optionalTotal = 0;
+  let infoTotal = 0;
+  let mandatoryComplied = 0;
+  let mandatoryRiskCount = 0;
+  let complyCount = 0;
+  let partialCount = 0;
+  let nonComplyCount = 0;
+  let notedCount = 0;
+  let pendingCount = 0;
+
+  for (const r of clauses) {
+    if (r.priority === 'M') {
+      mandatoryTotal++;
+      if (r.status === 'Comply' || r.status === 'Noted') mandatoryComplied++;
+      if (r.status === 'Non-Comply' || r.status === 'Pending') mandatoryRiskCount++;
+    } else if (r.priority === 'O') {
+      optionalTotal++;
+    } else {
+      infoTotal++;
+    }
+
+    if (r.status === 'Comply') complyCount++;
+    else if (r.status === 'Partially Comply') partialCount++;
+    else if (r.status === 'Non-Comply') nonComplyCount++;
+    else if (r.status === 'Noted') notedCount++;
+    else pendingCount++;
+  }
+
+  const mandatoryCoveragePct = mandatoryTotal > 0 ? mandatoryComplied / mandatoryTotal : 1;
+
+  return {
+    totalClauses: clauses.length,
+    mandatoryTotal,
+    optionalTotal,
+    infoTotal,
+    mandatoryComplied,
+    mandatoryRiskCount,
+    complyCount,
+    partialCount,
+    nonComplyCount,
+    notedCount,
+    pendingCount,
+    mandatoryCoveragePct,
+  };
+}
+
 // ─── WBS Helper ───────────────────────────────────────────────────────────────
 
 export function getLeafWBSHours(
