@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { TrendingUp, Users, Briefcase, Calculator, Download, FileSpreadsheet, History, Trash2, type LucideIcon } from 'lucide-react';
 import { useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
+import { FeatureGate } from '../billing/FeatureGate';
 import { useWBSElements } from '../../hooks/useWBS';
 import {
   calcResource, calcTotals, formatCurrency, formatPM, formatPercent, type PricingSnapshot,
@@ -249,7 +250,8 @@ export function SummaryPage() {
         </div>
       </div>
 
-      {/* Pricing Version Snapshots & BAFO Diff */}
+      {/* Pricing Version Snapshots & BAFO Diff (Pro) */}
+      <FeatureGate feature="enterprise" compact>
       <div className="card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -372,6 +374,7 @@ export function SummaryPage() {
           </div>
         )}
       </div>
+      </FeatureGate>
     </div>
   );
 }

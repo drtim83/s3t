@@ -5,6 +5,7 @@ import { S3TLogo } from '../../components/ui/S3TLogo';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../store';
 import { Spinner } from '../../components/ui/Spinner';
+import { BILLING_ENABLED } from '../../lib/billing';
 
 export function SignupPage() {
   const { signUp } = useAuth();
@@ -32,7 +33,8 @@ export function SignupPage() {
     setLoading(true);
     try {
       await signUp(form.email, form.password, form.name);
-      navigate('/dashboard');
+      // New accounts pick a plan first (no free tier; the Demo Sandbox is the preview).
+      navigate(BILLING_ENABLED ? '/billing' : '/dashboard');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Signup failed';
       toastError('Sign up failed', msg);

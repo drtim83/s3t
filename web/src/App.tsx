@@ -2,7 +2,8 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, MutationCache, QueryCache } from '@tanstack/react-query';
 import { AppLayout } from './components/layout/AppLayout';
-import { ProtectedRoute, PublicOnlyRoute } from './components/auth/RouteGuards';
+import { ProtectedRoute, PublicOnlyRoute, RequireSubscription } from './components/auth/RouteGuards';
+import { FeatureGate } from './components/billing/FeatureGate';
 import { useNotifStore } from './store';
 import { LoginPage } from './pages/auth/LoginPage';
 import { useAuth } from './hooks/useAuth';
@@ -30,6 +31,7 @@ const ProjectConfigPage = lazy(() => import('./components/project/ProjectConfigP
 const GanttPage = lazy(() => import('./components/gantt/GanttPage').then(m => ({ default: m.GanttPage })));
 const WBSAnalyticsPage = lazy(() => import('./components/analytics/WBSAnalyticsPage').then(m => ({ default: m.WBSAnalyticsPage })));
 const WorkflowPage = lazy(() => import('./components/workflow/WorkflowPage').then(m => ({ default: m.WorkflowPage })));
+const BillingPage = lazy(() => import('./components/billing/BillingPage').then(m => ({ default: m.BillingPage })));
 const HelpPage = lazy(() => import('./components/help/HelpPage').then(m => ({ default: m.HelpPage })));
 const DocumentsPage = lazy(() => import('./components/documents/DocumentsPage').then(m => ({ default: m.DocumentsPage })));
 const AISOWParserPage = lazy(() => import('./components/ai/AISOWParserPage').then(m => ({ default: m.AISOWParserPage })));
@@ -99,9 +101,13 @@ export default function App() {
               {/* Protected S3T app routes */}
               <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
+                  {/* Always reachable, even before a plan is active */}
+                  <Route path="/billing" element={<BillingPage />} />
+                  <Route path="/help" element={<HelpPage />} />
+                  <Route element={<RequireSubscription />}>
                   {/* Core S3T tools */}
                   <Route path="/dashboard" element={<DashboardPage />} />
-                  <Route path="/portfolio" element={<PortfolioPage />} />
+                  <Route path="/portfolio" element={<FeatureGate feature="enterprise"><PortfolioPage /></FeatureGate>} />
                   <Route path="/config" element={<ProjectConfigPage />} />
                   <Route path="/rates" element={<RatesPage />} />
                   <Route path="/effort" element={<EffortPage />} />
@@ -111,7 +117,7 @@ export default function App() {
                   <Route path="/raid" element={<RaidPage />} />
                   <Route path="/analytics" element={<AnalyticsPage />} />
                   <Route path="/simulator" element={<SimulatorPage />} />
-                  <Route path="/approval" element={<ApprovalPage />} />
+                  <Route path="/approval" element={<FeatureGate feature="enterprise"><ApprovalPage /></FeatureGate>} />
                   <Route path="/forex" element={<ForexPage />} />
                   {/* Utility tools */}
                   <Route path="/documents" element={<DocumentsPage />} />
@@ -119,10 +125,10 @@ export default function App() {
                   <Route path="/gantt" element={<GanttPage />} />
                   <Route path="/wbs-analytics" element={<WBSAnalyticsPage />} />
                   <Route path="/workflow" element={<WorkflowPage />} />
-                  <Route path="/help" element={<HelpPage />} />
                   <Route path="/ai-parser" element={<AISOWParserPage />} />
                   <Route path="/users" element={<UserManagementPage />} />
                   <Route path="/discussions" element={<DiscussionsPage />} />
+                  </Route>
                 </Route>
               </Route>
 

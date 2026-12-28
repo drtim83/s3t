@@ -8,6 +8,7 @@ import { useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import { useCreateWBSElement } from '../../hooks/useWBS';
 import { extractDocumentText } from '../../lib/documentTextExtractor';
+import { aiRequestHeaders } from '../../lib/billing';
 import type {
   PaymentMilestone,
   ProjectDocument,
@@ -471,13 +472,20 @@ export function AISOWParserPage() {
         try {
           const res = await fetch('/api/parse-document', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await aiRequestHeaders(),
             body: JSON.stringify({
               text: sowText,
               mode,
               referenceRfpText: referenceRfpDoc?.extracted_text ?? '',
             }),
           });
+          if (!res.ok) {
+            const failure = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
+            // Demo and signed-out sessions silently use the local parser; paid-plan problems are explained.
+            if (failure.code && failure.code !== 'AUTH_REQUIRED' && failure.message) {
+              toastError('Cloud AI unavailable', `${failure.message} Using the local parser instead.`);
+            }
+          }
           if (res.ok) {
             const payload = (await res.json()) as {
               ok?: boolean;

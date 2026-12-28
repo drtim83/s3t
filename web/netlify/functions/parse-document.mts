@@ -1,21 +1,33 @@
+import {
+  chargeCredits,
+  getEntitlement,
+  getStripe,
+  type Entitlement,
+} from '../lib/billing.mts';
+import { getEnv, isBillingEnforced, json, verifyFirebaseUser } from '../lib/auth.mts';
+import { creditsForUsage, estimateInputCredits, isPaidPlan } from '../lib/plans.mts';
+
 interface RequestBody {
   text?: string;
   mode?: 'sow' | 'rfp' | 'rfp_response';
   referenceRfpText?: string;
 }
 
-function getEnv(key: string): string | undefined {
-  const netlifyGlobal = globalThis as { Netlify?: { env?: { get?: (k: string) => string | undefined } } };
-  const fromNetlify = netlifyGlobal.Netlify?.env?.get?.(key);
-  if (fromNetlify) return fromNetlify;
-  if (typeof process !== 'undefined' && process.env?.[key]) return process.env[key];
-  return undefined;
+type Provider = 'gemini' | 'openai';
+
+interface ModelResult {
+  parsed: unknown;
+  inputTokens: number;
+  outputTokens: number;
 }
+
+const MAX_DOC_CHARS = 60000;
+const MODEL_ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
 
 function buildPrompt(text: string, mode: string, referenceRfpText: string): string {
   const refSection =
     mode === 'rfp_response' && referenceRfpText.trim()
-      ? `\n\nREFERENCE CLIENT RFP (for coverageChecks):\n${referenceRfpText.slice(0, 6000)}`
+      ? `\n\nREFERENCE CLIENT RFP (for coverageChecks):\n${referenceRfpText.slice(0, 12000)}`
       : '';
 
   return `You are an enterprise IT presales architect. Parse the following ${mode} document and return STRICT JSON matching this schema:
@@ -32,94 +44,192 @@ Rules:
 - Return valid JSON only (no markdown fences).
 
 DOCUMENT (${mode}):
-${text.slice(0, 14000)}${refSection}`;
+${text.slice(0, MAX_DOC_CHARS)}${refSection}`;
+}
+
+async function callGemini(apiKey: string, model: string, prompt: string): Promise<ModelResult | { httpStatus: number }> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+      }),
+    }
+  );
+  if (!res.ok) return { httpStatus: res.status };
+  const data = (await res.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+  };
+  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  return {
+    parsed: JSON.parse(raw),
+    inputTokens: data.usageMetadata?.promptTokenCount ?? 0,
+    outputTokens: (data.usageMetadata?.candidatesTokenCount ?? 0) + (data.usageMetadata?.thoughtsTokenCount ?? 0),
+  };
+}
+
+async function callOpenAI(apiKey: string, model: string, prompt: string): Promise<ModelResult | { httpStatus: number }> {
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: 'Return strict JSON only.' },
+        { role: 'user', content: prompt },
+      ],
+    }),
+  });
+  if (!res.ok) return { httpStatus: res.status };
+  const data = (await res.json()) as {
+    choices?: { message?: { content?: string } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
+  const raw = data.choices?.[0]?.message?.content ?? '';
+  return {
+    parsed: JSON.parse(raw),
+    inputTokens: data.usage?.prompt_tokens ?? 0,
+    outputTokens: data.usage?.completion_tokens ?? 0,
+  };
 }
 
 export default async (req: Request) => {
-  if (req.method !== 'POST') {
-    return Response.json({ ok: false, error: 'Method not allowed' }, { status: 405 });
-  }
+  if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
 
   let body: RequestBody;
   try {
     body = (await req.json()) as RequestBody;
   } catch {
-    return Response.json({ ok: false, error: 'Invalid JSON body' }, { status: 400 });
+    return json({ ok: false, error: 'Invalid JSON body' }, 400);
   }
 
   const text = (body.text ?? '').trim();
   const mode = body.mode ?? 'sow';
   const referenceRfpText = body.referenceRfpText ?? '';
+  if (text.length < 20) return json({ ok: false, error: 'Document text is too short' }, 400);
 
-  if (text.length < 20) {
-    return Response.json({ ok: false, error: 'Document text is too short' }, { status: 400 });
+  // BYOK headers are read once and never logged or persisted.
+  const byokKey = req.headers.get('x-user-ai-key')?.trim() ?? '';
+  const byokProvider = (req.headers.get('x-user-ai-provider') ?? 'gemini').toLowerCase() as Provider;
+  const byokModel = req.headers.get('x-user-ai-model')?.trim() ?? '';
+  const useByok = byokKey.length > 0;
+
+  if (useByok) {
+    if (byokProvider !== 'gemini' && byokProvider !== 'openai') {
+      return json({ ok: false, code: 'BAD_PROVIDER', message: 'Provider must be gemini or openai.' }, 400);
+    }
+    if (byokModel && !MODEL_ID_PATTERN.test(byokModel)) {
+      return json({ ok: false, code: 'BAD_MODEL', message: 'Invalid model id.' }, 400);
+    }
   }
 
-  const geminiKey = getEnv('GEMINI_API_KEY');
-  const openaiKey = getEnv('OPENAI_API_KEY');
+  const enforced = isBillingEnforced();
+  const user = await verifyFirebaseUser(req);
+  let ent: Entitlement | null = null;
 
-  if (!geminiKey && !openaiKey) {
-    return Response.json({ ok: true, mode: 'fallback', reason: 'no_api_key' });
+  if (user && getStripe()) {
+    try {
+      ent = await getEntitlement(user.uid);
+    } catch {
+      return json({ ok: false, code: 'BILLING_LOOKUP_FAILED', message: 'Could not verify your subscription. Try again.' }, 502);
+    }
+  }
+
+  // ── Access rules ───────────────────────────────────────────────────────────
+  // BYOK: needs Basic or Pro once billing is enforced (open before launch).
+  // Managed AI (S3T's own key): always needs an active Pro plan with credits.
+  if (useByok) {
+    if (enforced) {
+      if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use AI features.' }, 401);
+      if (!ent || !isPaidPlan(ent.plan)) {
+        return json({ ok: false, code: 'PLAN_REQUIRED', message: 'An active Basic or Pro plan is required.' }, 402);
+      }
+    }
+  } else {
+    if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use managed AI.' }, 401);
+    if (!ent || ent.plan !== 'pro') {
+      return json(
+        { ok: false, code: 'PLAN_REQUIRED', message: 'Managed AI credits are included with the Pro plan. Add your own API key on Basic.' },
+        402
+      );
+    }
+  }
+
+  // ── Resolve provider, key and model ────────────────────────────────────────
+  let provider: Provider;
+  let apiKey: string | undefined;
+  let model: string;
+
+  if (useByok) {
+    provider = byokProvider;
+    apiKey = byokKey;
+    model = byokModel || (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-helium');
+  } else {
+    const geminiKey = getEnv('GEMINI_API_KEY');
+    const openaiKey = getEnv('OPENAI_API_KEY');
+    if (geminiKey) {
+      provider = 'gemini';
+      apiKey = geminiKey;
+      model = getEnv('S3T_MANAGED_MODEL') ?? 'gemini-helium';
+    } else if (openaiKey) {
+      provider = 'openai';
+      apiKey = openaiKey;
+      model = getEnv('S3T_MANAGED_OPENAI_MODEL') ?? 'gpt-4o-mini';
+    } else {
+      return json({ ok: true, mode: 'fallback', reason: 'no_api_key' });
+    }
+
+    const needed = Math.max(1, estimateInputCredits(model, Math.min(text.length, MAX_DOC_CHARS) + referenceRfpText.length));
+    if (!ent || ent.creditsRemaining < needed) {
+      return json(
+        {
+          ok: false,
+          code: 'QUOTA_EXCEEDED',
+          message: 'Not enough AI credits left this cycle. Buy a top-up, wait for the reset, or use your own API key.',
+          creditsRemaining: ent?.creditsRemaining ?? 0,
+          resetAt: ent?.periodEnd ?? null,
+        },
+        402
+      );
+    }
   }
 
   const prompt = buildPrompt(text, mode, referenceRfpText);
 
   try {
-    if (geminiKey) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-          }),
-        }
-      );
-      if (!res.ok) {
-        return Response.json({ ok: true, mode: 'fallback', reason: `gemini_http_${res.status}` });
+    const result = provider === 'gemini' ? await callGemini(apiKey!, model, prompt) : await callOpenAI(apiKey!, model, prompt);
+
+    if ('httpStatus' in result) {
+      const reason = `${provider}_http_${result.httpStatus}`;
+      if (useByok && (result.httpStatus === 400 || result.httpStatus === 401 || result.httpStatus === 403)) {
+        return json({ ok: false, code: 'BYOK_REJECTED', message: 'Your AI provider rejected the key or model. Check them in Billing & AI settings.', reason }, 400);
       }
-      const data = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      };
-      const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-      const parsed = JSON.parse(rawJson);
-      return Response.json({ ok: true, mode: 'cloud', engine: 'gemini', data: parsed });
+      return json({ ok: true, mode: 'fallback', reason });
     }
 
-    if (openaiKey) {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${openaiKey}`,
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          temperature: 0.2,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: 'Return strict JSON only.' },
-            { role: 'user', content: prompt },
-          ],
-        }),
-      });
-      if (!res.ok) {
-        return Response.json({ ok: true, mode: 'fallback', reason: `openai_http_${res.status}` });
-      }
-      const data = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const rawJson = data.choices?.[0]?.message?.content ?? '';
-      const parsed = JSON.parse(rawJson);
-      return Response.json({ ok: true, mode: 'cloud', engine: 'openai', data: parsed });
+    let creditsUsed = 0;
+    if (!useByok && user && ent) {
+      creditsUsed = creditsForUsage(model, result.inputTokens, result.outputTokens);
+      await chargeCredits(user.uid, ent, creditsUsed);
     }
+
+    return json({
+      ok: true,
+      mode: 'cloud',
+      engine: provider,
+      source: useByok ? 'byok' : 'managed',
+      creditsUsed,
+      data: result.parsed,
+    });
   } catch {
-    return Response.json({ ok: true, mode: 'fallback', reason: 'cloud_error' });
+    return json({ ok: true, mode: 'fallback', reason: 'cloud_error' });
   }
-
-  return Response.json({ ok: true, mode: 'fallback', reason: 'unhandled' });
 };
 
 export const config = {

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Copy, Save, Share2, Check } from 'lucide-react';
+import { useEntitlement } from '../../hooks/useEntitlement';
 import { useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import { CONTRACT_TYPES, type ProjectEngagementConfig } from '../../lib/calculations';
@@ -27,6 +29,8 @@ function Field({ label, value, onChange, type = 'text', step, readOnly, tooltip 
 }
 
 export function ProjectConfigPage() {
+  const navigate = useNavigate();
+  const entitlement = useEntitlement();
   const { activeProject, setActiveProject } = useUIStore();
   const { getConfig, updateConfig, setConfig, getRateCard, setRateCard, getResources, setResources, getExpenses, setExpenses, forex } = useEngagementStore();
   const clone = useCloneProject();
@@ -102,6 +106,11 @@ export function ProjectConfigPage() {
 
   async function handleShare() {
     if (!activeProject) return;
+    if (entitlement.gated && !entitlement.isPro) {
+      toastError('Client Share Links are a Pro feature', 'Upgrade to Pro to share read-only links with clients.');
+      navigate('/billing');
+      return;
+    }
     setSharing(true);
     try {
       let project = activeProject;

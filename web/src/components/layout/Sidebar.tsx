@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, Briefcase, Calculator,
   TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText,
   CalendarDays, BarChart2, Workflow, HelpCircle, Sparkles,
-  Wallet, ShieldAlert, FolderUp, Layers,
+  Wallet, ShieldAlert, FolderUp, Layers, CreditCard,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -22,6 +22,8 @@ import { ProjectSwitcher } from './ProjectSwitcher';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { OrgSwitcher } from './OrgSwitcher';
 import { S3TLogoMark } from '../ui/S3TLogo';
+import { useEntitlement } from '../../hooks/useEntitlement';
+import { BILLING_ENABLED } from '../../lib/billing';
 
 const coreNav = [
   { to: '/dashboard',   icon: LayoutDashboard, label: 'Dashboard' },
@@ -55,6 +57,13 @@ export function Sidebar() {
   const { sidebarOpen, sidebarWidth, toggleSidebar, setSidebarWidth } = useUIStore();
   const { user, isDemoMode, signOut } = useAuth();
   const navigate = useNavigate();
+  const entitlement = useEntitlement();
+  const showBilling = BILLING_ENABLED || isDemoMode;
+  const utilItems = showBilling ? [...utilNav, { to: '/billing', icon: CreditCard, label: 'Plans & Billing' }] : utilNav;
+  const showCreditMeter = sidebarOpen && entitlement.gated && entitlement.plan === 'pro' && entitlement.monthlyCredits > 0;
+  const creditPct = entitlement.monthlyCredits > 0
+    ? Math.min(100, Math.round((entitlement.usedCredits / entitlement.monthlyCredits) * 100))
+    : 0;
   const [isResizing, setIsResizing] = useState(false);
   const dragStartRef = useRef<{ startX: number; startWidth: number } | null>(null);
 
@@ -161,8 +170,20 @@ export function Sidebar() {
         <div className={cn('my-2 border-t border-border', !sidebarOpen && 'mx-2')} />
 
         {/* Utility tools */}
-        {utilNav.map(item => <NavItem key={item.to} {...item} />)}
+        {utilItems.map(item => <NavItem key={item.to} {...item} />)}
       </nav>
+
+      {showCreditMeter && (
+        <NavLink to="/billing" className="mx-2 mb-2 p-2.5 rounded-lg border border-border bg-secondary/40 hover:bg-secondary/70 transition-colors block">
+          <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+            <span className="font-semibold text-foreground">AI credits</span>
+            <span className="tabular-nums">{Math.round(entitlement.creditsRemaining).toLocaleString()} left</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-secondary mt-1.5 overflow-hidden">
+            <div className={cn('h-full', creditPct >= 95 ? 'bg-red-500' : creditPct >= 80 ? 'bg-amber-500' : 'bg-brand-500')} style={{ width: `${creditPct}%` }} />
+          </div>
+        </NavLink>
+      )}
 
       {/* User */}
       <div className={cn('px-2 py-3 border-t border-border flex flex-col gap-2', !sidebarOpen && 'px-1')}>

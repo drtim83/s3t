@@ -17,6 +17,7 @@ import {
   seedDemoEngagementData,
 } from '../lib/demoSandbox';
 import { useAuthStore, useUIStore } from '../store';
+import { useBillingStore } from '../store/billingStore';
 
 function assertAuthConfigured(): void {
   if (!isFirebaseConfigured || !auth) {
@@ -100,6 +101,7 @@ export function useAuth() {
     assertAuthConfigured();
     const credential = await signInWithEmailAndPassword(auth, identifier.trim(), password);
     setDemoMode(false);
+    useBillingStore.getState().reset();
     qc.clear();
     await loadProfile(credential.user.uid, credential.user.email, credential.user.displayName);
   }
@@ -127,6 +129,7 @@ export function useAuth() {
       await firebaseSignOut(auth);
     }
     clearAuth();
+    useBillingStore.getState().reset();
     useUIStore.getState().setActiveProject(null);
     qc.clear();
   }
