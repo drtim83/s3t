@@ -33,7 +33,7 @@ const PRO_FEATURES = [
   'Portfolio & Capacity Heatmap',
   'Margin-Floor Governance with immutable approval audit trail',
   'Pricing Version Snapshots & BAFO Diff, Client Share Links',
-  'Credit top-up packs (1,000 / 3,000) when you need more',
+  'Credit top-up packs (1,000 / 3,000) + BYOK overage fallback if credits reach 0',
 ];
 
 const PROVIDER_DEFAULT_MODEL: Record<ByokProvider, string> = {
@@ -67,7 +67,8 @@ export function BillingPage() {
   const actualPlan = entitlement?.plan ?? 'none';
   const subscribed = actualPlan !== 'none';
   const billingLive = BILLING_ENABLED && configured;
-  const canUseByok = !isDemoMode && actualPlan === 'basic';
+  const proInOverage = actualPlan === 'pro' && (entitlement?.creditsRemaining ?? 0) <= 0;
+  const canUseByok = !isDemoMode && (actualPlan === 'basic' || proInOverage);
 
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -175,7 +176,7 @@ export function BillingPage() {
               </div>
               <p className="text-[11px] text-muted-foreground">
                 {view.creditsRemaining.toLocaleString()} credits left. Monthly credits reset on {formatDate(entitlement.periodEnd)}. At 0 credits managed AI pauses
-                (your data stays fully accessible) until you top up or the cycle resets.
+                (your data stays fully accessible) until you top up, the cycle resets, or you connect your own API key (BYOK) below.
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
                 {(['topup_1000', 'topup_3000'] as CheckoutPlanId[]).map((id) => (
@@ -244,6 +245,7 @@ export function BillingPage() {
 
       {canUseByok ? (
         <ByokPanel
+          isProOverage={proInOverage}
           onSaved={() => success('AI key saved', 'Used only for your own AI requests. S3T never stores it on its servers.')}
           onCleared={() => info('AI key removed', 'Your key was cleared from this browser.')}
           onError={(m) => toastError('AI key', m)}
@@ -259,13 +261,13 @@ export function BillingPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-sm font-bold text-foreground">Bring your own AI key (BYOK)</h2>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-secondary border border-border text-muted-foreground">
-                    Basic Plan Only
+                    Basic Plan · Pro Overage
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                   {actualPlan === 'pro'
-                    ? 'Your Pro ($69.99/mo) plan includes 1,500 managed AI credits/month (plus top-up packs). Bring Your Own AI Key is exclusive to the Basic ($29.99/mo) plan.'
-                    : 'Available exclusively on the Basic ($29.99/mo) plan once purchased. Subscribe to Basic to connect your own Gemini or OpenAI API key.'}
+                    ? `Your Pro ($69.99/mo) plan currently has ${(entitlement?.creditsRemaining ?? 0).toLocaleString()} managed AI credits remaining. BYOK unlocks automatically if your balance reaches 0.`
+                    : 'Available after purchasing the Basic ($29.99/mo) plan, or on Pro ($69.99/mo) once monthly credits reach 0. Subscribe to unlock.'}
                 </p>
               </div>
             </div>
@@ -284,7 +286,7 @@ export function BillingPage() {
           <div className="flex items-start gap-2 text-[11px] text-muted-foreground bg-background/40 border border-border rounded-lg p-3">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400" />
             <span>
-              Once Basic is purchased, your API key stays strictly inside your browser and is forwarded over HTTPS per request — S3T never stores or logs it.
+              Once unlocked, your API key stays strictly inside your browser and is forwarded over HTTPS per request — S3T never stores or logs it.
             </span>
           </div>
         </div>
@@ -304,10 +306,12 @@ export function BillingPage() {
 }
 
 function ByokPanel({
+  isProOverage = false,
   onSaved,
   onCleared,
   onError,
 }: {
+  isProOverage?: boolean;
   onSaved: () => void;
   onCleared: () => void;
   onError: (message: string) => void;
@@ -344,7 +348,9 @@ function ByokPanel({
         <div>
           <h2 className="text-sm font-bold text-foreground">Bring your own AI key</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Included with your Basic ($29.99/mo) plan. Your usage is billed directly by your AI provider.
+            {isProOverage
+              ? 'Overage mode unlocked on your Pro plan — requests use your own API key until your credits reset or you top up.'
+              : 'Included with your Basic ($29.99/mo) plan. Your usage is billed directly by your AI provider.'}
           </p>
         </div>
       </div>

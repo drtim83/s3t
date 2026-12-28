@@ -470,7 +470,11 @@ export function AISOWParserPage() {
       let bundle: ParsedBundle | null = null;
       let engine: 'gemini' | 'openai' | 'local' = 'local';
 
-      const allowByok = !isDemoMode && useBillingStore.getState().entitlement?.plan === 'basic' && Boolean(getByok());
+      const entSnap = useBillingStore.getState().entitlement;
+      const allowByok =
+        !isDemoMode &&
+        Boolean(getByok()) &&
+        (entSnap?.plan === 'basic' || (entSnap?.plan === 'pro' && (entSnap.creditsRemaining ?? 0) <= 0));
       if (useCloudAI && !isDemoMode) {
         try {
           const res = await fetch('/api/parse-document', {

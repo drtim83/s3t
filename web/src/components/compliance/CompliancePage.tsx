@@ -150,8 +150,11 @@ export function CompliancePage() {
     [targetDraftRows, activeRefContext.length, modelTier]
   );
 
-  const actualPlan = useBillingStore(s => s.entitlement?.plan);
-  const byokConfigured = !isDemoMode && actualPlan === 'basic' && Boolean(getByok());
+  const actualEnt = useBillingStore(s => s.entitlement);
+  const byokConfigured =
+    !isDemoMode &&
+    Boolean(getByok()) &&
+    (actualEnt?.plan === 'basic' || (actualEnt?.plan === 'pro' && (actualEnt.creditsRemaining ?? 0) <= 0));
 
   function updateRow(id: string, patch: Partial<ComplianceRow>) {
     setComplianceRows(pid, rows.map(r => (r.id === id ? { ...r, ...patch } : r)));

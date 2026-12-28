@@ -141,19 +141,16 @@ export default async (req: Request) => {
   }
 
   // ── Access rules ───────────────────────────────────────────────────────────
-  // BYOK: strictly exclusive to a purchased Basic ($29.99/mo) plan.
+  // BYOK: unlocked on purchased Basic ($29.99/mo), or on Pro ($69.99/mo) when in credit overage (<= 0).
   // Managed AI (S3T's own key): strictly requires an active Pro plan with credits.
   if (useByok) {
     if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use your own API key.' }, 401);
-    if (!ent || ent.plan !== 'basic') {
-      return json(
-        {
-          ok: false,
-          code: 'BASIC_PLAN_REQUIRED',
-          message: 'Bring Your Own AI Key is available exclusively on the Basic ($29.99/mo) plan after purchase.',
-        },
-        402
-      );
+    const byokAllowed = Boolean(ent && (ent.plan === 'basic' || (ent.plan === 'pro' && ent.creditsRemaining <= 0)));
+    if (!byokAllowed) {
+      const msg = ent?.plan === 'pro'
+        ? 'Your Pro plan still has managed AI credits available. BYOK unlocks on Pro when your credits reach 0.'
+        : 'Bring Your Own AI Key is available after purchasing Basic ($29.99/mo), or on Pro ($69.99/mo) once credits are exhausted.';
+      return json({ ok: false, code: 'BYOK_NOT_ALLOWED', message: msg }, 402);
     }
   } else {
     if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use managed AI.' }, 401);
@@ -195,7 +192,7 @@ export default async (req: Request) => {
         {
           ok: false,
           code: 'QUOTA_EXCEEDED',
-          message: 'Not enough AI credits left this cycle. Buy a top-up pack or wait for your monthly reset.',
+          message: 'Not enough AI credits left this cycle. Buy a top-up pack, wait for your monthly reset, or connect your own API key (BYOK) in Plans & Billing.',
           creditsRemaining: ent?.creditsRemaining ?? 0,
           resetAt: ent?.periodEnd ?? null,
         },
