@@ -33,24 +33,44 @@ export const useAuthStore = create<AuthState>()(
 );
 
 // ─── UI Store ────────────────────────────────────────────────────────────────
+export const SIDEBAR_MIN_WIDTH = 180;
+export const SIDEBAR_MAX_WIDTH = 440;
+export const SIDEBAR_DEFAULT_WIDTH = 240;
+export const SIDEBAR_COLLAPSED_WIDTH = 56;
+
+const clampSidebarWidth = (width: number) =>
+  Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)));
+
 interface UIState {
   sidebarOpen: boolean;
+  sidebarWidth: number;
   activeProjectId: string | null;
   activeProject: Project | null;
   toggleSidebar: () => void;
   setSidebarOpen: (v: boolean) => void;
+  setSidebarWidth: (width: number) => void;
   setActiveProject: (project: Project | null) => void;
 }
 
-export const useUIStore = create<UIState>()((set) => ({
-  sidebarOpen: true,
-  activeProjectId: null,
-  activeProject: null,
-  toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
-  setSidebarOpen: (v) => set({ sidebarOpen: v }),
-  setActiveProject: (project) =>
-    set({ activeProject: project, activeProjectId: project?.id ?? null }),
-}));
+export const useUIStore = create<UIState>()(
+  persist(
+    (set) => ({
+      sidebarOpen: true,
+      sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
+      activeProjectId: null,
+      activeProject: null,
+      toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+      setSidebarOpen: (v) => set({ sidebarOpen: v }),
+      setSidebarWidth: (width) => set({ sidebarWidth: clampSidebarWidth(width) }),
+      setActiveProject: (project) =>
+        set({ activeProject: project, activeProjectId: project?.id ?? null }),
+    }),
+    {
+      name: 's3t-ui-store',
+      partialize: (s) => ({ sidebarOpen: s.sidebarOpen, sidebarWidth: s.sidebarWidth }),
+    }
+  )
+);
 
 // ─── Notification Store ──────────────────────────────────────────────────────
 export type ToastType = 'success' | 'error' | 'warning' | 'info';

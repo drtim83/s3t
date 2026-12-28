@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, ListTree, Users, MessageSquare, LogOut,
@@ -6,7 +7,13 @@ import {
   CalendarDays, BarChart2, Workflow, HelpCircle, Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { useUIStore } from '../../store';
+import {
+  useUIStore,
+  SIDEBAR_MIN_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_COLLAPSED_WIDTH,
+} from '../../store';
 import { useAuth } from '../../hooks/useAuth';
 import { Avatar } from '../ui/Avatar';
 import { cn } from '../../lib/utils';
@@ -39,9 +46,62 @@ const utilNav = [
 ];
 
 export function Sidebar() {
-  const { sidebarOpen, toggleSidebar } = useUIStore();
+  const { sidebarOpen, sidebarWidth, toggleSidebar, setSidebarWidth } = useUIStore();
   const { user, isDemoMode, signOut } = useAuth();
   const navigate = useNavigate();
+  const [isResizing, setIsResizing] = useState(false);
+  const dragStartRef = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const handlePointerMove = (ev: PointerEvent) => {
+      if (!dragStartRef.current) return;
+      const delta = ev.clientX - dragStartRef.current.startX;
+      setSidebarWidth(dragStartRef.current.startWidth + delta);
+    };
+
+    const handlePointerUp = () => {
+      dragStartRef.current = null;
+      setIsResizing(false);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, [isResizing, setSidebarWidth]);
+
+  const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragStartRef.current = { startX: e.clientX, startWidth: sidebarWidth };
+    setIsResizing(true);
+  };
+
+  const handleResizeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setSidebarWidth(sidebarWidth + 16);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setSidebarWidth(sidebarWidth - 16);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+    }
+  };
 
   async function handleSignOut() {
     await signOut();
@@ -63,9 +123,10 @@ export function Sidebar() {
 
   return (
     <aside
+      style={{ width: sidebarOpen ? `${sidebarWidth}px` : `${SIDEBAR_COLLAPSED_WIDTH}px` }}
       className={cn(
-        'relative flex flex-col h-screen bg-card border-r border-border transition-all duration-300 shrink-0',
-        sidebarOpen ? 'w-56' : 'w-14'
+        'relative flex flex-col h-screen bg-card border-r border-border shrink-0',
+        isResizing ? 'transition-none' : 'transition-[width] duration-200'
       )}
     >
       {/* Logo */}
@@ -134,10 +195,38 @@ export function Sidebar() {
         </div>
       )}
 
+      {/* Resize handle */}
+      {sidebarOpen && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize left sidebar"
+          aria-valuemin={SIDEBAR_MIN_WIDTH}
+          aria-valuemax={SIDEBAR_MAX_WIDTH}
+          aria-valuenow={sidebarWidth}
+          tabIndex={0}
+          title="Drag to resize sidebar (double-click to reset)"
+          onPointerDown={handleResizePointerDown}
+          onDoubleClick={() => setSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
+          onKeyDown={handleResizeKeyDown}
+          className="group/resize absolute top-0 right-0 bottom-0 w-2 translate-x-1/2 cursor-col-resize z-20 flex justify-center select-none touch-none focus:outline-none"
+        >
+          <span
+            className={cn(
+              'w-[3px] h-full rounded-full transition-colors',
+              isResizing
+                ? 'bg-primary'
+                : 'bg-transparent group-hover/resize:bg-primary/60 group-focus-visible/resize:bg-primary/60'
+            )}
+          />
+        </div>
+      )}
+
       {/* Collapse toggle */}
       <button
         onClick={toggleSidebar}
-        className="absolute -right-3 top-16 w-6 h-6 rounded-full bg-secondary/50 border border-input flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-brand-600 transition-all duration-200 z-10"
+        aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+        className="absolute -right-3 top-16 w-6 h-6 rounded-full bg-secondary/50 border border-input flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-brand-600 transition-all duration-200 z-30"
       >
         {sidebarOpen ? <ChevronLeft className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
       </button>

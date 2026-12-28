@@ -187,7 +187,7 @@ function ProjectDropdown({ projects, active, onSelect, onClose, onNew, onDelete 
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute left-2 right-2 mt-1 z-50 bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
+      <div className="absolute left-2 right-2 min-w-[220px] mt-1 z-50 bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
         <div className="max-h-64 overflow-y-auto py-1">
           {projects.length === 0 ? (
             <p className="text-xs text-muted-foreground/80 px-3 py-4 text-center">No projects yet.<br/>Click below to create one.</p>
