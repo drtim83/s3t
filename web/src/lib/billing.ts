@@ -126,14 +126,16 @@ export function isByokRemembered(): boolean {
   return localStorage.getItem(BYOK_STORAGE_KEY) !== null;
 }
 
-/** Headers for AI calls: Firebase ID token + the user's own key when configured. */
-export async function aiRequestHeaders(): Promise<Record<string, string>> {
+/** Headers for AI calls: Firebase ID token + the user's own key only when allowed (purchased Basic plan). */
+export async function aiRequestHeaders(allowByok = false): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(await authHeaders()) };
-  const byok = getByok();
-  if (byok) {
-    headers['X-User-AI-Key'] = byok.key;
-    headers['X-User-AI-Provider'] = byok.provider;
-    if (byok.model) headers['X-User-AI-Model'] = byok.model;
+  if (allowByok) {
+    const byok = getByok();
+    if (byok) {
+      headers['X-User-AI-Key'] = byok.key;
+      headers['X-User-AI-Provider'] = byok.provider;
+      if (byok.model) headers['X-User-AI-Model'] = byok.model;
+    }
   }
   return headers;
 }

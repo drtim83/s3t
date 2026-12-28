@@ -7,6 +7,7 @@ import {
 import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import { useEntitlement } from '../../hooks/useEntitlement';
+import { useBillingStore } from '../../store/billingStore';
 import { aiRequestHeaders, getByok } from '../../lib/billing';
 import {
   calcComplianceSummary,
@@ -149,7 +150,8 @@ export function CompliancePage() {
     [targetDraftRows, activeRefContext.length, modelTier]
   );
 
-  const byokConfigured = Boolean(getByok());
+  const actualPlan = useBillingStore(s => s.entitlement?.plan);
+  const byokConfigured = !isDemoMode && actualPlan === 'basic' && Boolean(getByok());
 
   function updateRow(id: string, patch: Partial<ComplianceRow>) {
     setComplianceRows(pid, rows.map(r => (r.id === id ? { ...r, ...patch } : r)));
@@ -295,13 +297,13 @@ export function CompliancePage() {
         setProgress({ batch: b + 1, totalBatches, doneRows: b * BATCH_SIZE, totalRows: queue.length });
 
         let batchDrafts: Pick<ComplianceRow, 'id' | 'status' | 'response' | 'reference' | 'risk_note'>[] | null = null;
-        const canCallCloud = !isDemoMode || Boolean(getByok());
+        const canCallCloud = !isDemoMode;
 
         if (canCallCloud) {
           try {
             const res = await fetch('/api/draft-compliance', {
               method: 'POST',
-              headers: await aiRequestHeaders(),
+              headers: await aiRequestHeaders(byokConfigured),
               body: JSON.stringify({
                 rows: slice.map(r => ({
                   id: r.id,

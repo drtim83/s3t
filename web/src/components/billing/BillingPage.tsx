@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, CreditCard, KeyRound, Loader2, ShieldCheck, Sparkles, Zap } from 'lucide-react';
+import { Check, CreditCard, KeyRound, Loader2, Lock, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useEntitlement } from '../../hooks/useEntitlement';
 import { useBillingStore } from '../../store/billingStore';
@@ -27,7 +27,7 @@ const BASIC_FEATURES = [
 ];
 
 const PRO_FEATURES = [
-  'Everything in Basic',
+  'All core sizing, WBS, Gantt, Milestones, RAID, RFP Vault & Compliance Matrix tools',
   '1,500 managed AI credits every month, no API key needed',
   'Gemini Helium by default, premium Gemini Neon option',
   'Portfolio & Capacity Heatmap',
@@ -67,6 +67,7 @@ export function BillingPage() {
   const actualPlan = entitlement?.plan ?? 'none';
   const subscribed = actualPlan !== 'none';
   const billingLive = BILLING_ENABLED && configured;
+  const canUseByok = !isDemoMode && actualPlan === 'basic';
 
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -174,7 +175,7 @@ export function BillingPage() {
               </div>
               <p className="text-[11px] text-muted-foreground">
                 {view.creditsRemaining.toLocaleString()} credits left. Monthly credits reset on {formatDate(entitlement.periodEnd)}. At 0 credits managed AI pauses
-                (your data stays fully accessible) until you top up, the cycle resets, or you add your own key below.
+                (your data stays fully accessible) until you top up or the cycle resets.
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
                 {(['topup_1000', 'topup_3000'] as CheckoutPlanId[]).map((id) => (
@@ -241,11 +242,53 @@ export function BillingPage() {
         })}
       </div>
 
-      <ByokPanel
-        onSaved={() => success('AI key saved', 'Used only for your own AI requests. S3T never stores it on its servers.')}
-        onCleared={() => info('AI key removed', 'Your key was cleared from this browser.')}
-        onError={(m) => toastError('AI key', m)}
-      />
+      {canUseByok ? (
+        <ByokPanel
+          onSaved={() => success('AI key saved', 'Used only for your own AI requests. S3T never stores it on its servers.')}
+          onCleared={() => info('AI key removed', 'Your key was cleared from this browser.')}
+          onError={(m) => toastError('AI key', m)}
+        />
+      ) : (
+        <div className="card p-6 border border-border bg-secondary/20 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4 text-muted-foreground" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold text-foreground">Bring your own AI key (BYOK)</h2>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-secondary border border-border text-muted-foreground">
+                    Basic Plan Only
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                  {actualPlan === 'pro'
+                    ? 'Your Pro ($69.99/mo) plan includes 1,500 managed AI credits/month (plus top-up packs). Bring Your Own AI Key is exclusive to the Basic ($29.99/mo) plan.'
+                    : 'Available exclusively on the Basic ($29.99/mo) plan once purchased. Subscribe to Basic to connect your own Gemini or OpenAI API key.'}
+                </p>
+              </div>
+            </div>
+            {actualPlan !== 'pro' && (
+              <button
+                type="button"
+                disabled={busy === 'basic' || (!isDemoMode && !billingLive)}
+                onClick={() => planAction('basic')}
+                className="btn-secondary text-xs py-1.5 px-3 shrink-0 inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {busy === 'basic' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {isDemoMode ? 'Create account to subscribe' : billingLive ? 'Subscribe to Basic — $29.99/mo' : 'Coming soon'}
+              </button>
+            )}
+          </div>
+          <div className="flex items-start gap-2 text-[11px] text-muted-foreground bg-background/40 border border-border rounded-lg p-3">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400" />
+            <span>
+              Once Basic is purchased, your API key stays strictly inside your browser and is forwarded over HTTPS per request — S3T never stores or logs it.
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="card p-5 text-xs text-muted-foreground leading-relaxed space-y-1">
         <p className="font-semibold text-foreground flex items-center gap-1.5">
@@ -301,7 +344,7 @@ function ByokPanel({
         <div>
           <h2 className="text-sm font-bold text-foreground">Bring your own AI key</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Use your own Gemini or OpenAI key for the AI Parser on any paid plan. Your usage is billed by your provider, not in S3T credits.
+            Included with your Basic ($29.99/mo) plan. Your usage is billed directly by your AI provider.
           </p>
         </div>
       </div>

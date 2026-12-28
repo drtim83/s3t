@@ -4,8 +4,8 @@ import {
   getStripe,
   type Entitlement,
 } from '../lib/billing.mts';
-import { getEnv, isBillingEnforced, json, verifyFirebaseUser } from '../lib/auth.mts';
-import { creditsForUsage, estimateInputCredits, isPaidPlan } from '../lib/plans.mts';
+import { getEnv, json, verifyFirebaseUser } from '../lib/auth.mts';
+import { creditsForUsage, estimateInputCredits } from '../lib/plans.mts';
 
 interface RequestBody {
   text?: string;
@@ -129,7 +129,6 @@ export default async (req: Request) => {
     }
   }
 
-  const enforced = isBillingEnforced();
   const user = await verifyFirebaseUser(req);
   let ent: Entitlement | null = null;
 
@@ -142,20 +141,25 @@ export default async (req: Request) => {
   }
 
   // ── Access rules ───────────────────────────────────────────────────────────
-  // BYOK: needs Basic or Pro once billing is enforced (open before launch).
-  // Managed AI (S3T's own key): always needs an active Pro plan with credits.
+  // BYOK: strictly exclusive to a purchased Basic ($29.99/mo) plan.
+  // Managed AI (S3T's own key): strictly requires an active Pro plan with credits.
   if (useByok) {
-    if (enforced) {
-      if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use AI features.' }, 401);
-      if (!ent || !isPaidPlan(ent.plan)) {
-        return json({ ok: false, code: 'PLAN_REQUIRED', message: 'An active Basic or Pro plan is required.' }, 402);
-      }
+    if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use your own API key.' }, 401);
+    if (!ent || ent.plan !== 'basic') {
+      return json(
+        {
+          ok: false,
+          code: 'BASIC_PLAN_REQUIRED',
+          message: 'Bring Your Own AI Key is available exclusively on the Basic ($29.99/mo) plan after purchase.',
+        },
+        402
+      );
     }
   } else {
     if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use managed AI.' }, 401);
     if (!ent || ent.plan !== 'pro') {
       return json(
-        { ok: false, code: 'PLAN_REQUIRED', message: 'Managed AI credits are included with the Pro plan. Add your own API key on Basic.' },
+        { ok: false, code: 'PLAN_REQUIRED', message: 'Managed AI credits are included with the Pro plan. Subscribe to Basic ($29.99/mo) to use your own API key.' },
         402
       );
     }
@@ -191,7 +195,7 @@ export default async (req: Request) => {
         {
           ok: false,
           code: 'QUOTA_EXCEEDED',
-          message: 'Not enough AI credits left this cycle. Buy a top-up, wait for the reset, or use your own API key.',
+          message: 'Not enough AI credits left this cycle. Buy a top-up pack or wait for your monthly reset.',
           creditsRemaining: ent?.creditsRemaining ?? 0,
           resetAt: ent?.periodEnd ?? null,
         },

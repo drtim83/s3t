@@ -4,8 +4,8 @@ import {
   getStripe,
   type Entitlement,
 } from '../lib/billing.mts';
-import { getEnv, isBillingEnforced, json, verifyFirebaseUser } from '../lib/auth.mts';
-import { creditsForUsage, estimateInputCredits, isPaidPlan } from '../lib/plans.mts';
+import { getEnv, json, verifyFirebaseUser } from '../lib/auth.mts';
+import { creditsForUsage, estimateInputCredits } from '../lib/plans.mts';
 
 interface InputRow {
   id: string;
@@ -172,7 +172,6 @@ export default async (req: Request) => {
     }
   }
 
-  const enforced = isBillingEnforced();
   const user = await verifyFirebaseUser(req);
   let ent: Entitlement | null = null;
 
@@ -184,18 +183,24 @@ export default async (req: Request) => {
     }
   }
 
+  // BYOK is strictly exclusive to a purchased Basic ($29.99/mo) plan.
   if (useByok) {
-    if (enforced) {
-      if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use AI features.' }, 401);
-      if (!ent || !isPaidPlan(ent.plan)) {
-        return json({ ok: false, code: 'PLAN_REQUIRED', message: 'An active Basic or Pro plan is required.' }, 402);
-      }
+    if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use your own API key.' }, 401);
+    if (!ent || ent.plan !== 'basic') {
+      return json(
+        {
+          ok: false,
+          code: 'BASIC_PLAN_REQUIRED',
+          message: 'Bring Your Own AI Key is available exclusively on the Basic ($29.99/mo) plan after purchase.',
+        },
+        402
+      );
     }
   } else {
     if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use managed AI.' }, 401);
     if (!ent || ent.plan !== 'pro') {
       return json(
-        { ok: false, code: 'PLAN_REQUIRED', message: 'Managed AI credits are included with Pro. Add your own API key on Basic.' },
+        { ok: false, code: 'PLAN_REQUIRED', message: 'Managed AI credits are included with Pro. Subscribe to Basic ($29.99/mo) to use your own API key.' },
         402
       );
     }
@@ -237,7 +242,7 @@ export default async (req: Request) => {
         {
           ok: false,
           code: 'QUOTA_EXCEEDED',
-          message: 'Not enough AI credits left this cycle. Buy a top-up, wait for reset, or use your own API key.',
+          message: 'Not enough AI credits left this cycle. Buy a top-up pack or wait for your monthly reset.',
           creditsRemaining: ent?.creditsRemaining ?? 0,
           resetAt: ent?.periodEnd ?? null,
         },

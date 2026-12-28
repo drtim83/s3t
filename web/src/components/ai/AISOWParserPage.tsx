@@ -5,11 +5,11 @@ import {
   Plus, Wand2, Upload, FolderUp, ShieldAlert, Wallet, ListTree, CheckSquare,
 } from 'lucide-react';
 import { useUIStore, useAuthStore, useToast } from '../../store';
-import { getByok } from '../../lib/billing';
+import { useBillingStore } from '../../store/billingStore';
+import { aiRequestHeaders, getByok } from '../../lib/billing';
 import { useEngagementStore } from '../../store/engagementStore';
 import { useCreateWBSElement } from '../../hooks/useWBS';
 import { extractDocumentText } from '../../lib/documentTextExtractor';
-import { aiRequestHeaders } from '../../lib/billing';
 import type {
   PaymentMilestone,
   ProjectDocument,
@@ -470,11 +470,12 @@ export function AISOWParserPage() {
       let bundle: ParsedBundle | null = null;
       let engine: 'gemini' | 'openai' | 'local' = 'local';
 
-      if (useCloudAI && (!isDemoMode || Boolean(getByok()))) {
+      const allowByok = !isDemoMode && useBillingStore.getState().entitlement?.plan === 'basic' && Boolean(getByok());
+      if (useCloudAI && !isDemoMode) {
         try {
           const res = await fetch('/api/parse-document', {
             method: 'POST',
-            headers: await aiRequestHeaders(),
+            headers: await aiRequestHeaders(allowByok),
             body: JSON.stringify({
               text: sowText,
               mode,
