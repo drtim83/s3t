@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles, Layers } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles, Layers, Volume2 } from 'lucide-react';
 import { S3TLogoMark } from '../ui/S3TLogo';
 import { useNavigate } from 'react-router-dom';
 
@@ -16,36 +16,36 @@ const demoRecordings: DemoRecording[] = [
   {
     id: 'full-walkthrough',
     title: 'Complete S3T Walkthrough — 1-Click Demo, 5 Projects, Effort Plan, P&L & Simulator',
-    duration: '2:08',
+    duration: '0:36',
     description:
-      'End-to-end tour featuring the new S3T Scoping-Reticle logo, 1-click Demo Sandbox launch, all 5 pre-seeded simulation engagements, 36-month Effort Plan with WBS reconciliation, P&L Summary with Pricing Version Snapshots & BAFO Diff, and live Simulator presets.',
+      'Narrated tour featuring the S3T Scoping-Reticle logo, 1-click Demo Sandbox launch, all 5 pre-seeded simulation engagements, 36-month Effort Plan with WBS reconciliation, P&L Summary with Pricing Version Snapshots & BAFO Diff, and live Simulator presets.',
     src: '/demo-recordings/demo-full-walkthrough.mp4',
     tags: ['1-Click Demo', 'Effort Plan', 'P&L & Simulator'],
   },
   {
     id: 'rfp-commercial-suite',
     title: 'Pre-Sales Commercial Suite — RFP Vault, AI RFP/Response Parser, Milestones & RAID',
-    duration: '1:38',
+    duration: '0:36',
     description:
-      'Upload and browse client RFPs and RFP Responses in the Document Vault, parse requirements into WBS, RAID, Milestones & Requirement Coverage Checks, model cashflow working capital, justify Risk Reserve via EMV, and import vendor BoQs.',
+      'Narrated guide to uploading RFPs and responses in the Document Vault, parsing requirement coverage into WBS/RAID/Milestones, modeling cashflow working capital, justifying Risk Reserve via EMV, and importing vendor BoQs.',
     src: '/demo-recordings/demo-rfp-commercial-suite.mp4',
     tags: ['RFP Vault', 'AI Parser', 'Milestones & RAID'],
   },
   {
     id: 'portfolio-governance',
     title: 'Portfolio Capacity Heatmap, Margin-Floor Approval & Resizable Sidebar',
-    duration: '1:22',
+    duration: '0:24',
     description:
-      'Monitor cross-project pipeline TCV and toggle 12M/24M/36M monthly FTE capacity heatmaps, review Tier 1–3 Margin-Floor governance policies (35% / 25%) and audit trail, and resize or collapse the left navigation sidebar (180–440 px).',
+      'Narrated overview of cross-project pipeline TCV and 12M/24M/36M FTE capacity heatmaps, Tier 1–3 Margin-Floor governance policies (35% / 25%) with audit trail, and the resizable/collapsible sidebar (180–440 px).',
     src: '/demo-recordings/demo-portfolio-governance.mp4',
     tags: ['Portfolio', 'Governance', 'Resizable Sidebar'],
   },
   {
     id: 'config-rates-delivery',
     title: 'Project Config, Rate Card, WBS Editor & Gantt Timeline',
-    duration: '1:07',
+    duration: '0:26',
     description:
-      'Configure engagement timelines, currencies, and commercial terms in Project Config, inspect job codes and margins in Rate Card, reconcile the 12-element WBS tree against Effort Plan, and review auto-generated Gantt timeline bars.',
+      'Narrated walkthrough of Project Config commercial terms, Rate Card job codes and margins, the 12-element WBS tree reconciled against Effort Plan, and auto-generated Gantt timeline bars.',
     src: '/demo-recordings/demo-config-rates-delivery.mp4',
     tags: ['Project Config', 'Rate Card', 'WBS & Gantt'],
   },
@@ -131,8 +131,14 @@ export function HelpPage() {
               <Video className="w-4 h-4 text-brand-400" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-foreground">Demo Walkthrough Recordings</h2>
-              <p className="text-xs text-muted-foreground">Watch live interactive tours of the S3T Demo Sandbox</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-foreground">Demo Walkthrough Recordings</h2>
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-600/20 text-brand-300 border border-brand-500/30">
+                  <Volume2 className="w-3 h-3" />
+                  Narrated · HD
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">Short, voice-narrated tours of the S3T Demo Sandbox — unmute for audio</p>
             </div>
           </div>
           <a
