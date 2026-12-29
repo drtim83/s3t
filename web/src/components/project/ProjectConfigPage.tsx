@@ -5,7 +5,7 @@ import { useEntitlement } from '../../hooks/useEntitlement';
 import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import { addMonthsClamped, CONTRACT_TYPES, type ProjectEngagementConfig } from '../../lib/calculations';
-import { useCloneProject, useUpdateProject } from '../../hooks/useProjects';
+import { useCloneProject, useMyProjects, useUpdateProject } from '../../hooks/useProjects';
 
 function errMsg(err: unknown) {
   return err instanceof Error ? err.message : String(err);
@@ -49,7 +49,8 @@ export function ProjectConfigPage() {
   } = useEngagementStore();
   const clone = useCloneProject();
   const updateProject = useUpdateProject();
-  const { success, error: toastError } = useToast();
+  const { data: allProjects = [] } = useMyProjects();
+  const { success, info, error: toastError } = useToast();
 
   const [cloning, setCloning] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -100,14 +101,35 @@ export function ProjectConfigPage() {
     if (Number.isFinite(n)) upd(field, Math.min(maxPct, Math.max(0, n)) / 100);
   };
 
-  const fmtPctInput = (val?: number) => Math.round(((val ?? 0) * 1000)) / 10;
+  const fmtPctInput = (val?: number) => Math.round(((val ?? 0) * 10000)) / 100;
 
   async function handleClone(isTemplate: boolean) {
     if (!activeProject) return;
     setCloning(true);
     try {
       const srcId = activeProject.id;
-      const newName = isTemplate ? `${activeProject.name} (Template)` : `${activeProject.name} (Scenario B)`;
+      const existingNames = new Set(allProjects.map(p => p.name));
+      let newName: string;
+      if (isTemplate) {
+        let candidate = `${activeProject.name} (Template)`;
+        let n = 2;
+        while (existingNames.has(candidate)) {
+          candidate = `${activeProject.name} (Template ${n++})`;
+        }
+        newName = candidate;
+      } else {
+        const letters = 'BCDEFGHIJKLMNOPQRSTUVWXYZ';
+        let idx = 0;
+        let candidate = `${activeProject.name} (Scenario B)`;
+        while (existingNames.has(candidate) && idx < letters.length) {
+          candidate = `${activeProject.name} (Scenario ${letters[idx++]})`;
+        }
+        let n = 2;
+        while (existingNames.has(candidate)) {
+          candidate = `${activeProject.name} (Scenario ${n++})`;
+        }
+        newName = candidate;
+      }
       const newProjectId = await clone.mutateAsync({
         sourceId: srcId,
         newName,
@@ -186,17 +208,39 @@ export function ProjectConfigPage() {
         setActiveProject(project);
       }
       const url = `${window.location.origin}/share/${project.share_token}`;
-      await navigator.clipboard.writeText(url);
-      setCopiedLink(true);
-      success(
-        'Link copied',
-        isDemoMode
-          ? 'Sandbox Demo share links work in this browser session only.'
-          : 'Client share link copied to clipboard'
-      );
-      setTimeout(() => setCopiedLink(false), 2000);
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedLink(true);
+        success(
+          'Link copied',
+          isDemoMode
+            ? 'Sandbox Demo share links work in this browser session only.'
+            : 'Client share link copied to clipboard'
+        );
+        setTimeout(() => setCopiedLink(false), 2000);
+      } catch {
+        info('Share link enabled', 'Clipboard access denied — copy the link from the Share box below.');
+      }
     } catch (err: unknown) {
       toastError('Could not create share link', errMsg(err));
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  async function handleRevokeShare() {
+    if (!activeProject) return;
+    setSharing(true);
+    try {
+      const updated = await updateProject.mutateAsync({
+        id: activeProject.id,
+        is_shared: false,
+        share_token: null,
+      });
+      setActiveProject(updated);
+      success('Share link revoked', 'External access has been disabled.');
+    } catch (err: unknown) {
+      toastError('Could not revoke link', errMsg(err));
     } finally {
       setSharing(false);
     }
@@ -214,7 +258,7 @@ export function ProjectConfigPage() {
             <Copy className="w-4 h-4" />
             Duplicate as Scenario
           </button>
-          <button onClick={() => handleClone(true)} disabled={cloning} className="btn-secondary text-brand-400">
+          <button onClick={() => handleClone(true)} disabled={cloning} className="btn-secondary text-brand-600 dark:text-brand-400">
             <Save className="w-4 h-4" />
             Save as Template
           </button>
@@ -224,6 +268,23 @@ export function ProjectConfigPage() {
           </button>
         </div>
       </div>
+
+      {activeProject.is_shared && activeProject.share_token && (
+        <div className="card p-4 flex flex-wrap items-center justify-between gap-3 border-emerald-500/30 bg-emerald-500/5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-400">Public Share Link Active</p>
+            <p className="text-xs font-mono text-foreground truncate mt-0.5">{`${window.location.origin}/share/${activeProject.share_token}`}</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button type="button" onClick={handleShare} disabled={sharing} className="btn-secondary btn-sm text-xs">
+              Copy URL
+            </button>
+            <button type="button" onClick={handleRevokeShare} disabled={sharing} className="btn-danger btn-sm text-xs">
+              Revoke Share
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {/* Identity */}

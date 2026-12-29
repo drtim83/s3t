@@ -323,7 +323,7 @@ export interface ArchitectureLayout {
   nodeById: Record<string, LayoutNode>;
 }
 
-const NODE_W = 168;
+const NODE_W = 196;
 const NODE_H = 66;
 const NODE_GAP_X = 24;
 const NODE_GAP_Y = 20;
@@ -465,7 +465,8 @@ function sanitizeMermaidId(id: string): string {
 function sanitizeMermaidText(raw: string): string {
   return raw
     .replace(/["`<>]/g, "'")
-    .replace(/[[\]{}()]/g, '')
+    .replace(/[[{]/g, '(')
+    .replace(/[\]}]/g, ')')
     .replace(/\r?\n/g, ' ')
     .trim();
 }
@@ -494,7 +495,10 @@ function wrapText(text: string, maxChars: number, maxLines = 2): string[] {
 }
 
 // ─── Mermaid Generator ───────────────────────────────────────────────────────
-export function generateMermaidCode(diagram: ArchitectureDiagram): string {
+export function generateMermaidCode(
+  diagram: ArchitectureDiagram,
+  theme: 'light' | 'dark' = 'light'
+): string {
   const lines: string[] = [`flowchart ${diagram.direction || 'LR'}`];
 
   if (diagram.nodes.length === 0) {
@@ -506,11 +510,13 @@ export function generateMermaidCode(diagram: ArchitectureDiagram): string {
     const zNodes = diagram.nodes.filter(n => n.zone === zone.id);
     if (zNodes.length === 0) continue;
     const sgId = `zone_${zone.id}`;
-    lines.push(`  subgraph ${sgId}["${sanitizeMermaidText(zone.label)}"]`);
+    lines.push(`  subgraph ${sgId}["${sanitizeMermaidText(zone.label) || 'Zone'}"]`);
     for (const n of zNodes) {
       const mId = sanitizeMermaidId(n.id);
-      const title = sanitizeMermaidText(n.label);
-      const sub = n.subtitle ? ` - ${sanitizeMermaidText(n.subtitle)}` : '';
+      const rawTitle = sanitizeMermaidText(n.label).replace(/[()]/g, '').trim();
+      const title = rawTitle || sanitizeMermaidText(n.subtitle || '') || 'Component';
+      const subClean = n.subtitle ? sanitizeMermaidText(n.subtitle).replace(/[()]/g, '').trim() : '';
+      const sub = subClean && rawTitle ? ` - ${subClean}` : '';
       lines.push(`    ${mId}["${title}${sub}"]`);
     }
     lines.push('  end');
@@ -531,9 +537,13 @@ export function generateMermaidCode(diagram: ArchitectureDiagram): string {
     }
   }
 
+  const isDark = theme === 'dark';
   for (const zone of ARCH_ZONES) {
     if (!diagram.nodes.some(n => n.zone === zone.id)) continue;
-    lines.push(`  style zone_${zone.id} fill:${zone.mermaidFill},stroke:${zone.mermaidStroke},stroke-width:1.5px,color:#0f172a`);
+    const fill = isDark ? zone.fillDark : zone.mermaidFill;
+    const stroke = isDark ? zone.borderDark : zone.mermaidStroke;
+    const textColor = isDark ? '#e2e8f0' : '#0f172a';
+    lines.push(`  style zone_${zone.id} fill:${fill},stroke:${stroke},stroke-width:1.5px,color:${textColor}`);
   }
 
   return lines.join('\n');
@@ -802,8 +812,8 @@ export function renderArchitectureSvg(
     const z = ARCH_ZONE_MAP[ln.node.zone];
     const cat = ARCH_CATEGORY_MAP[ln.node.category];
     const customIcon = ln.node.customIconId ? iconMap.get(ln.node.customIconId) : undefined;
-    const titleLines = wrapText(ln.node.label, 20, 2);
-    const subLine = ln.node.subtitle ? wrapText(ln.node.subtitle, 24, 1)[0] : '';
+    const titleLines = wrapText(ln.node.label, 22, 2);
+    const subLine = ln.node.subtitle ? wrapText(ln.node.subtitle, 26, 1)[0] : '';
 
     parts.push(`<g>`);
     parts.push(`<rect x="${ln.x}" y="${ln.y}" width="${ln.w}" height="${ln.h}" rx="10" fill="${cardBg}" stroke="${z.color}" stroke-width="1.5"/>`);
@@ -811,14 +821,14 @@ export function renderArchitectureSvg(
       parts.push(`<image href="${escapeXml(customIcon.dataUrl)}" x="${ln.x + 10}" y="${ln.y + 17}" width="32" height="32" preserveAspectRatio="xMidYMid meet"/>`);
     } else {
       parts.push(
-        `<rect x="${ln.x + 10}" y="${ln.y + 17}" width="32" height="32" rx="7" fill="${z.color}" fill-opacity="0.14"/>`,
-        `<text x="${ln.x + 26}" y="${ln.y + 36}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${z.color}">${escapeXml(cat.short)}</text>`
+        `<rect x="${ln.x + 10}" y="${ln.y + 17}" width="32" height="32" rx="7" fill="${z.color}" fill-opacity="0.18"/>`,
+        `<text x="${ln.x + 26}" y="${ln.y + 36}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${titleColor}">${escapeXml(cat.short)}</text>`
       );
     }
     const textX = ln.x + 50;
     const firstY = titleLines.length > 1 ? ln.y + 23 : ln.y + (subLine ? 28 : 37);
     titleLines.forEach((line, idx) => {
-      parts.push(`<text x="${textX}" y="${firstY + idx * 12}" font-size="10.5" font-weight="700" fill="${titleColor}">${escapeXml(line)}</text>`);
+      parts.push(`<text x="${textX}" y="${firstY + idx * 12}" font-size="10" font-weight="700" fill="${titleColor}">${escapeXml(line)}</text>`);
     });
     if (subLine) {
       parts.push(`<text x="${textX}" y="${ln.y + 52}" font-size="8.5" fill="${subColor}">${escapeXml(subLine)}</text>`);

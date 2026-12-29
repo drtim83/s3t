@@ -14,10 +14,10 @@ function StatCard({ label, value, secondary, icon: Icon, color }: {
   label: string; value: string; secondary: string; icon: LucideIcon; color: string;
 }) {
   const colors: Record<string, string> = {
-    blue:    'bg-brand-500/20 text-brand-300 border-brand-500/20',
-    green:   'bg-emerald-500/20 text-emerald-300 border-emerald-500/20',
-    orange:  'bg-amber-500/20 text-amber-300 border-amber-500/20',
-    emerald: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/20',
+    blue:    'bg-brand-500/15 text-brand-700 dark:text-brand-300 border-brand-500/20',
+    green:   'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+    orange:  'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/20',
+    emerald: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/20',
   };
   return (
     <div className="card p-5 flex items-center gap-4 hover:border-brand-500/30 transition-all duration-200 group">
@@ -103,7 +103,17 @@ export function SummaryPage() {
 
   const handleSaveSnapshot = () => {
     if (!activeProject) return;
-    const ver = snapVersion.trim() || `v${snapshots.length + 1}.0`;
+    const maxMajor = snapshots.reduce((max, s) => {
+      const m = /^v(\d+)/i.exec(s.version.trim());
+      return m ? Math.max(max, parseInt(m[1], 10)) : max;
+    }, 0);
+    const baseVer = snapVersion.trim() || `v${maxMajor + 1}.0`;
+    const existingVersions = new Set(snapshots.map(s => s.version.toLowerCase()));
+    let ver = baseVer;
+    let suffix = 2;
+    while (existingVersions.has(ver.toLowerCase())) {
+      ver = `${baseVer} (${suffix++})`;
+    }
     const nextSnap: PricingSnapshot = {
       ...liveSnapshot,
       id: `snap-${crypto.randomUUID().slice(0, 8)}`,
@@ -164,7 +174,7 @@ export function SummaryPage() {
             }}
             className="btn-secondary"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             Export Excel (.xlsx)
           </button>
           <button
@@ -229,7 +239,7 @@ export function SummaryPage() {
                 <th className="text-center">PM / Qty</th>
                 <th className="text-right">Revenue (MYR)</th>
                 <th className="text-right">Cost (MYR)</th>
-                <th className="text-right text-emerald-400">Margin %</th>
+                <th className="text-right text-emerald-600 dark:text-emerald-400">Margin %</th>
               </tr>
             </thead>
             <tbody>
@@ -248,19 +258,19 @@ export function SummaryPage() {
                       <span className="block text-[10px] text-amber-400">incl. RM{res.extraCost.toLocaleString()} extras</span>
                     )}
                   </td>
-                  <td className={`text-right tabular-nums font-bold ${res.marginPct >= 0.4 ? 'text-emerald-400' : res.marginPct >= 0.2 ? 'text-amber-400' : 'text-red-400'}`}>
+                  <td className={`text-right tabular-nums font-bold ${res.marginPct >= 0.4 ? 'text-emerald-600 dark:text-emerald-400' : res.marginPct >= 0.2 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                     {formatPercent(res.marginPct)}
                   </td>
                 </tr>
               ))}
               {expenses.map(exp => (
                 <tr key={exp.id} className="bg-amber-500/5">
-                  <td className="font-semibold text-amber-300 italic">{exp.description}</td>
+                  <td className="font-semibold text-amber-700 dark:text-amber-300 italic">{exp.description}</td>
                   <td><span className="badge-amber text-[10px] uppercase">{exp.category}</span></td>
                   <td className="text-center text-muted-foreground/80">—</td>
                   <td className="text-right tabular-nums text-foreground">{formatCurrency(exp.sell)}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{formatCurrency(exp.cost)}</td>
-                  <td className="text-right tabular-nums font-bold text-emerald-400">
+                  <td className="text-right tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
                     {formatPercent(exp.sell > 0 ? (exp.sell - exp.cost) / exp.sell : 0)}
                   </td>
                 </tr>
@@ -291,7 +301,7 @@ export function SummaryPage() {
                 <td colSpan={3} className="px-4 py-3 text-xs uppercase tracking-widest text-muted-foreground/80">Combined Totals</td>
                 <td className="px-4 py-3 text-right text-foreground tabular-nums">{formatCurrency(totals.revenue)}</td>
                 <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">{formatCurrency(totals.cost)}</td>
-                <td className={`px-4 py-3 text-right tabular-nums font-black ${marginPct >= 0.3 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                <td className={`px-4 py-3 text-right tabular-nums font-black ${marginPct >= 0.3 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                   {formatPercent(marginPct)}
                 </td>
               </tr>
@@ -336,25 +346,26 @@ export function SummaryPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {snapshots.map(s => (
-                <div key={s.id} className="p-3 rounded-xl border border-border bg-secondary/30 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-brand-400 font-mono">{s.version}</span>
+                <div key={s.id} className="p-3 rounded-xl border border-border bg-secondary/30 space-y-1.5 min-w-0 overflow-hidden break-words">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-brand-600 dark:text-brand-400 font-mono truncate">{s.version}</span>
                     <button
                       type="button"
                       onClick={() => setSnapshots(pid, snapshots.filter(x => x.id !== s.id))}
-                      className="text-muted-foreground hover:text-red-400"
+                      className="text-muted-foreground hover:text-red-500 dark:hover:text-red-400 shrink-0"
                       title="Delete snapshot"
+                      aria-label={`Delete snapshot ${s.version}`}
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
                   <p className="text-sm font-black text-foreground tabular-nums">
-                    RM {formatCurrency(s.total_revenue)} · <span className={s.margin_pct >= 0.35 ? 'text-emerald-400' : 'text-amber-400'}>{formatPercent(s.margin_pct)}</span>
+                    RM {formatCurrency(s.total_revenue)} · <span className={s.margin_pct >= 0.35 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>{formatPercent(s.margin_pct)}</span>
                   </p>
                   <p className="text-[11px] text-muted-foreground tabular-nums">
                     {Math.round(s.total_man_days).toLocaleString()} MD · Disc {(s.global_discount * 100).toFixed(1)}% · Risk {(s.risk_reserve * 100).toFixed(1)}%
                   </p>
-                  {s.notes && <p className="text-[11px] text-muted-foreground/90 italic">{s.notes}</p>}
+                  {s.notes && <p className="text-[11px] text-muted-foreground/90 italic break-words">{s.notes}</p>}
                   <p className="text-[10px] text-muted-foreground/70">{new Date(s.created_at).toLocaleDateString()}</p>
                 </div>
               ))}
@@ -366,7 +377,7 @@ export function SummaryPage() {
                   <span className="font-bold text-muted-foreground uppercase tracking-widest">Compare:</span>
                   <select
                     aria-label="Baseline snapshot"
-                    className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs"
+                    className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs max-w-[220px] truncate"
                     value={snapA.id}
                     onChange={e => setCompareA(e.target.value)}
                   >
@@ -375,7 +386,7 @@ export function SummaryPage() {
                   <span className="text-muted-foreground">vs</span>
                   <select
                     aria-label="Target snapshot"
-                    className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs"
+                    className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs max-w-[220px] truncate"
                     value={compareB}
                     onChange={e => setCompareB(e.target.value)}
                   >
@@ -388,30 +399,40 @@ export function SummaryPage() {
                     <thead>
                       <tr>
                         <th>Metric</th>
-                        <th className="text-right">{snapA.version}</th>
-                        <th className="text-right">{snapB.version}</th>
+                        <th className="text-right max-w-[160px] truncate">{snapA.version}</th>
+                        <th className="text-right max-w-[160px] truncate">{snapB.version}</th>
                         <th className="text-right">Delta</th>
                       </tr>
                     </thead>
                     <tbody>
                       {[
-                        { label: 'Total Revenue (MYR)', a: snapA.total_revenue, b: snapB.total_revenue, fmt: (v: number) => `RM ${formatCurrency(v)}` },
-                        { label: 'Total Cost incl. Risk (MYR)', a: snapA.total_cost, b: snapB.total_cost, fmt: (v: number) => `RM ${formatCurrency(v)}` },
-                        { label: 'Net Margin %', a: snapA.margin_pct * 100, b: snapB.margin_pct * 100, fmt: (v: number) => `${v.toFixed(1)}%` },
-                        { label: 'Total Man-Days', a: snapA.total_man_days, b: snapB.total_man_days, fmt: (v: number) => `${Math.round(v).toLocaleString()} MD` },
-                        { label: 'Blended Labor Day Rate', a: snapA.blended_day_rate, b: snapB.blended_day_rate, fmt: (v: number) => `RM ${formatCurrency(v)}` },
-                        { label: 'Global Discount %', a: snapA.global_discount * 100, b: snapB.global_discount * 100, fmt: (v: number) => `${v.toFixed(1)}%` },
-                        { label: 'Risk Reserve %', a: snapA.risk_reserve * 100, b: snapB.risk_reserve * 100, fmt: (v: number) => `${v.toFixed(1)}%` },
+                        { label: 'Total Revenue (MYR)', a: snapA.total_revenue, b: snapB.total_revenue, fmt: (v: number) => `RM ${formatCurrency(v)}`, roundInt: true, lowerIsBetter: false },
+                        { label: 'Total Cost incl. Risk (MYR)', a: snapA.total_cost, b: snapB.total_cost, fmt: (v: number) => `RM ${formatCurrency(v)}`, roundInt: true, lowerIsBetter: true },
+                        { label: 'Net Margin %', a: snapA.margin_pct * 100, b: snapB.margin_pct * 100, fmt: (v: number) => `${v.toFixed(1)}%`, roundInt: false, lowerIsBetter: false },
+                        { label: 'Total Man-Days', a: snapA.total_man_days, b: snapB.total_man_days, fmt: (v: number) => `${Math.round(v).toLocaleString()} MD`, roundInt: true, lowerIsBetter: false },
+                        { label: 'Blended Labor Day Rate', a: snapA.blended_day_rate, b: snapB.blended_day_rate, fmt: (v: number) => `RM ${formatCurrency(v)}`, roundInt: true, lowerIsBetter: false },
+                        { label: 'Global Discount %', a: snapA.global_discount * 100, b: snapB.global_discount * 100, fmt: (v: number) => `${v.toFixed(1)}%`, roundInt: false, lowerIsBetter: true },
+                        { label: 'Risk Reserve %', a: snapA.risk_reserve * 100, b: snapB.risk_reserve * 100, fmt: (v: number) => `${v.toFixed(1)}%`, roundInt: false, lowerIsBetter: true },
                       ].map(row => {
                         const rawDelta = row.b - row.a;
-                        const delta = Math.abs(rawDelta) < 0.005 ? 0 : rawDelta;
+                        const delta = row.roundInt
+                          ? (Math.round(rawDelta) === 0 ? 0 : Math.round(rawDelta))
+                          : (Math.abs(rawDelta) < 0.05 ? 0 : rawDelta);
+                        const isPositive = row.lowerIsBetter ? delta < 0 : delta > 0;
+                        const deltaColor = delta === 0
+                          ? 'text-muted-foreground'
+                          : isPositive
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-red-600 dark:text-red-400';
+                        const absFmt = row.fmt(Math.abs(delta));
+                        const formattedDelta = delta === 0 ? '—' : `${delta > 0 ? '+' : '-'}${absFmt}`;
                         return (
                           <tr key={row.label}>
                             <td className="font-medium text-foreground">{row.label}</td>
                             <td className="text-right tabular-nums text-muted-foreground">{row.fmt(row.a)}</td>
                             <td className="text-right tabular-nums text-foreground font-semibold">{row.fmt(row.b)}</td>
-                            <td className={`text-right tabular-nums font-bold ${delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-red-400' : 'text-muted-foreground'}`}>
-                              {delta === 0 ? '—' : `${delta > 0 ? '+' : ''}${row.fmt(delta)}`}
+                            <td className={`text-right tabular-nums font-bold ${deltaColor}`}>
+                              {formattedDelta}
                             </td>
                           </tr>
                         );

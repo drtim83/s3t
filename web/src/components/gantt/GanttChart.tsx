@@ -1,5 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { WBSElement } from '../../lib/database.types';
+
+function parseLocalDate(iso: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return new Date(iso);
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface GanttTask {
@@ -33,9 +39,10 @@ function diffDays(a: Date, b: Date) {
 
 const STATUS_COLORS: Record<string, string> = {
   not_started: '#6b7280',
-  in_progress:  '#6366f1',
-  blocked:      '#ef4444',
-  completed:    '#10b981',
+  in_progress: '#6366f1',
+  blocked:     '#ef4444',
+  completed:   '#10b981',
+  cancelled:   '#f97316',
 };
 
 const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -43,8 +50,20 @@ const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct
 // ─── Component ────────────────────────────────────────────────────────────────
 export function GanttChart({ elements, projectStart, projectEnd }: GanttChartProps) {
   const [tooltip, setTooltip] = useState<{ task: GanttTask; x: number; y: number } | null>(null);
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
+  );
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
 
   // Filter elements that have dates
   const tasks: GanttTask[] = useMemo(() => {
@@ -55,8 +74,8 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
       code: e.wbs_code,
       name: e.name,
       level: e.level ?? 1,
-      start: new Date(e.start_date!),
-      end: new Date(e.end_date!),
+      start: parseLocalDate(e.start_date!),
+      end: parseLocalDate(e.end_date!),
       effort: e.effort_hours ?? 0,
       status: e.status,
       phase: e.phase ?? '—',
@@ -71,11 +90,11 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
     const startTimes = tasks.map(t => t.start.getTime());
     const endTimes   = tasks.map(t => t.end.getTime());
     if (projectStart) {
-      const ps = new Date(projectStart).getTime();
+      const ps = parseLocalDate(projectStart).getTime();
       if (!isNaN(ps)) startTimes.push(ps);
     }
     if (projectEnd) {
-      const pe = new Date(projectEnd).getTime();
+      const pe = parseLocalDate(projectEnd).getTime();
       if (!isNaN(pe)) endTimes.push(pe);
     }
     const min = new Date(Math.min(...startTimes));
@@ -86,7 +105,6 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
   }, [tasks, projectStart, projectEnd]);
 
   const ROW_H = 36;
-  const LABEL_W = 260;
   const RIGHT_PAD = 24;
   const HEADER_H = 60;
 
@@ -100,9 +118,33 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
   }, [minDate, maxDate]);
 
   const CHART_W = Math.max(900, Math.round(monthCount * 42));
-  const TOTAL_W = LABEL_W + CHART_W + RIGHT_PAD;
+  const SVG_W = CHART_W + RIGHT_PAD;
   const DAY_W = CHART_W / totalDays;
   const totalH = HEADER_H + tasks.length * ROW_H + 20;
+
+  const palette = isDark
+    ? {
+        bg: '#0f0f17',
+        rowStripe: 'rgba(255,255,255,0.02)',
+        divider: 'rgba(255,255,255,0.08)',
+        yearDivider: 'rgba(255,255,255,0.14)',
+        monthGrid: 'rgba(255,255,255,0.05)',
+        yearText: '#cbd5e1',
+        monthText: '#94a3b8',
+        todayBg: '#451a03',
+        todayText: '#fbbf24',
+      }
+    : {
+        bg: '#ffffff',
+        rowStripe: 'rgba(15,23,42,0.03)',
+        divider: '#cbd5e1',
+        yearDivider: '#94a3b8',
+        monthGrid: '#e2e8f0',
+        yearText: '#0f172a',
+        monthText: '#475569',
+        todayBg: '#fef3c7',
+        todayText: '#92400e',
+      };
 
   // Build month tick marks (concise 3-letter month names)
   const monthTicks = useMemo(() => {
@@ -150,194 +192,214 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
 
   return (
     <div ref={containerRef} className="relative">
-      <div className="overflow-x-auto">
-        <svg
-          ref={svgRef}
-          width={TOTAL_W}
-          height={totalH}
-          className="select-none"
-        >
-          <defs>
-            <linearGradient id="barGrad-progress" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#6366f1" />
-              <stop offset="100%" stopColor="#8b5cf6" />
-            </linearGradient>
-          </defs>
+      <div className="flex rounded-xl border border-border overflow-hidden" style={{ backgroundColor: palette.bg }}>
+        {/* Sticky Left Task Label Column */}
+        <div className="w-[220px] shrink-0 border-r border-border bg-card z-10">
+          <div
+            className="flex items-end px-3 pb-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground border-b border-border"
+            style={{ height: HEADER_H }}
+          >
+            WBS Task
+          </div>
+          {tasks.map((task, i) => (
+            <div
+              key={task.id}
+              onMouseEnter={e => {
+                const rect = containerRef.current?.getBoundingClientRect();
+                if (rect) {
+                  const maxLeft = Math.max(8, rect.width - 210);
+                  setTooltip({
+                    task,
+                    x: Math.max(8, Math.min(e.clientX - rect.left + 12, maxLeft)),
+                    y: Math.max(8, e.clientY - rect.top - 10),
+                  });
+                }
+              }}
+              onMouseLeave={() => setTooltip(null)}
+              title={`${task.code} ${task.name}`}
+              className={`flex items-center px-3 truncate ${i % 2 === 0 ? (isDark ? 'bg-white/[0.02]' : 'bg-slate-50/70') : ''}`}
+              style={{ height: ROW_H, paddingLeft: Math.min(36, 8 + task.level * 6) }}
+            >
+              <span className={`truncate ${task.level === 1 ? 'text-[11px] font-bold text-foreground' : 'text-[10px] text-muted-foreground'}`}>
+                <span className="font-mono text-brand-600 dark:text-brand-400 mr-1.5">{task.code}</span>
+                {task.name}
+              </span>
+            </div>
+          ))}
+        </div>
 
-          {/* Background */}
-          <rect width={TOTAL_W} height={totalH} fill="#0f0f17" rx="12" />
+        {/* Scrollable Timeline Canvas */}
+        <div className="flex-1 overflow-x-auto">
+          <svg
+            ref={svgRef}
+            width={SVG_W}
+            height={totalH}
+            className="select-none block"
+          >
+            <defs>
+              <linearGradient id="barGrad-progress" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#6366f1" />
+                <stop offset="100%" stopColor="#8b5cf6" />
+              </linearGradient>
+            </defs>
 
-          {/* Subtle vertical divider between task labels and timeline grid */}
-          <line
-            x1={LABEL_W} y1={0}
-            x2={LABEL_W} y2={totalH}
-            stroke="rgba(255,255,255,0.08)" strokeWidth={1}
-          />
+            {/* Background */}
+            <rect width={SVG_W} height={totalH} fill={palette.bg} />
 
-          {/* Horizontal divider between Year row and Month row */}
-          <line
-            x1={LABEL_W} y1={24}
-            x2={TOTAL_W} y2={24}
-            stroke="rgba(255,255,255,0.06)" strokeWidth={1}
-          />
+            {/* Horizontal divider between Year row and Month row */}
+            <line
+              x1={0} y1={24}
+              x2={SVG_W} y2={24}
+              stroke={palette.divider} strokeWidth={1}
+            />
 
-          {/* Top tier: Year spans & crisp year boundary dividers */}
-          {yearSpans.map(span => {
-            const spanW = span.endX - span.startX;
-            const centerX = LABEL_W + span.startX + spanW / 2;
-            return (
-              <g key={span.year}>
-                {span.startX > 0 && (
-                  <line
-                    x1={LABEL_W + span.startX} y1={0}
-                    x2={LABEL_W + span.startX} y2={totalH}
-                    stroke="rgba(255,255,255,0.14)" strokeWidth={1}
-                  />
-                )}
-                {spanW >= 32 && (
-                  <text
-                    x={centerX} y={16}
-                    fill="#cbd5e1" fontSize={10} fontWeight="bold"
-                    textAnchor="middle" fontFamily="Inter, sans-serif"
-                    letterSpacing="0.06em"
-                  >
-                    {span.year}
-                  </text>
-                )}
-              </g>
-            );
-          })}
+            {/* Top tier: Year spans & crisp year boundary dividers */}
+            {yearSpans.map(span => {
+              const spanW = span.endX - span.startX;
+              const centerX = span.startX + spanW / 2;
+              return (
+                <g key={span.year}>
+                  {span.startX > 0 && (
+                    <line
+                      x1={span.startX} y1={0}
+                      x2={span.startX} y2={totalH}
+                      stroke={palette.yearDivider} strokeWidth={1}
+                    />
+                  )}
+                  {spanW >= 32 && (
+                    <text
+                      x={centerX} y={16}
+                      fill={palette.yearText} fontSize={10} fontWeight="bold"
+                      textAnchor="middle" fontFamily="Inter, sans-serif"
+                      letterSpacing="0.06em"
+                    >
+                      {span.year}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
 
-          {/* Bottom tier: Month gridlines & 3-letter labels */}
-          {monthTicks.map((tick, i) => {
-            const nextX = i + 1 < monthTicks.length ? monthTicks[i + 1].x : CHART_W;
-            const colW = nextX - tick.x;
-            const showLabel = tick.x >= 0 && tick.x <= CHART_W && CHART_W - tick.x >= 24 && colW >= 24;
-            return (
-              <g key={`${tick.label}-${i}`}>
-                {tick.x >= 0 && tick.x <= CHART_W && !tick.isYearStart && (
-                  <line
-                    x1={LABEL_W + tick.x} y1={24}
-                    x2={LABEL_W + tick.x} y2={totalH}
-                    stroke="rgba(255,255,255,0.05)" strokeWidth={1}
-                  />
-                )}
-                {showLabel && (
-                  <text
-                    x={LABEL_W + tick.x + colW / 2} y={39}
-                    fill="#94a3b8" fontSize={9} fontWeight="600"
-                    textAnchor="middle" fontFamily="monospace"
-                  >
-                    {tick.label}
-                  </text>
-                )}
-              </g>
-            );
-          })}
+            {/* Bottom tier: Month gridlines & 3-letter labels */}
+            {monthTicks.map((tick, i) => {
+              const nextX = i + 1 < monthTicks.length ? monthTicks[i + 1].x : CHART_W;
+              const colW = nextX - tick.x;
+              const showLabel = tick.x >= 0 && tick.x <= CHART_W && CHART_W - tick.x >= 24 && colW >= 24;
+              return (
+                <g key={`${tick.label}-${i}`}>
+                  {tick.x >= 0 && tick.x <= CHART_W && !tick.isYearStart && (
+                    <line
+                      x1={tick.x} y1={24}
+                      x2={tick.x} y2={totalH}
+                      stroke={palette.monthGrid} strokeWidth={1}
+                    />
+                  )}
+                  {showLabel && (
+                    <text
+                      x={tick.x + colW / 2} y={39}
+                      fill={palette.monthText} fontSize={9} fontWeight="600"
+                      textAnchor="middle" fontFamily="monospace"
+                    >
+                      {tick.label}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
 
-          {/* Today line + clean pill badge below month labels */}
-          {todayX >= 0 && todayX <= CHART_W && (
-            <g>
-              <line
-                x1={LABEL_W + todayX} y1={46}
-                x2={LABEL_W + todayX} y2={totalH}
-                stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="4 3"
-              />
-              <rect
-                x={Math.min(Math.max(LABEL_W + 2, LABEL_W + todayX - 18), TOTAL_W - 40)}
-                y={46}
-                width={36}
-                height={12}
-                rx={3}
-                fill="#451a03"
-                stroke="#f59e0b"
-                strokeWidth={0.75}
-              />
-              <text
-                x={Math.min(Math.max(LABEL_W + 20, LABEL_W + todayX), TOTAL_W - 22)}
-                y={55}
-                fill="#fbbf24" fontSize={7.5} fontWeight="bold" textAnchor="middle"
-                fontFamily="Inter, sans-serif"
-              >
-                TODAY
-              </text>
-            </g>
-          )}
-
-          {/* Header divider */}
-          <line x1={0} y1={HEADER_H} x2={TOTAL_W} y2={HEADER_H} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
-
-          {/* Row labels + bars */}
-          {tasks.map((task, i) => {
-            const y = HEADER_H + i * ROW_H;
-            const barX = Math.max(0, diffDays(minDate, task.start) * DAY_W);
-            const barW = Math.max(8, diffDays(task.start, task.end) * DAY_W);
-            const barColor = STATUS_COLORS[task.status] ?? '#6b7280';
-            const isEven = i % 2 === 0;
-
-            return (
-              <g key={task.id}
-                onMouseEnter={e => {
-                  const rect = containerRef.current?.getBoundingClientRect();
-                  if (rect) {
-                    const maxLeft = Math.max(8, rect.width - 210);
-                    const rawX = e.clientX - rect.left + 12;
-                    setTooltip({
-                      task,
-                      x: Math.max(8, Math.min(rawX, maxLeft)),
-                      y: Math.max(8, e.clientY - rect.top - 10),
-                    });
-                  }
-                }}
-                onMouseLeave={() => setTooltip(null)}
-              >
-                {/* Row background */}
-                <rect
-                  x={0} y={y} width={TOTAL_W} height={ROW_H}
-                  fill={isEven ? 'rgba(255,255,255,0.015)' : 'transparent'}
+            {/* Today line + clean pill badge below month labels */}
+            {todayX >= 0 && todayX <= CHART_W && (
+              <g>
+                <line
+                  x1={todayX} y1={46}
+                  x2={todayX} y2={totalH}
+                  stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="4 3"
                 />
-
-                {/* Label */}
+                <rect
+                  x={Math.min(Math.max(2, todayX - 18), SVG_W - 40)}
+                  y={46}
+                  width={36}
+                  height={12}
+                  rx={3}
+                  fill={palette.todayBg}
+                  stroke="#f59e0b"
+                  strokeWidth={0.75}
+                />
                 <text
-                  x={task.level * 10} y={y + ROW_H / 2 + 4}
-                  fill={task.level === 1 ? '#e5e7eb' : '#9ca3af'}
-                  fontSize={task.level === 1 ? 11 : 10}
-                  fontWeight={task.level === 1 ? 'bold' : 'normal'}
+                  x={Math.min(Math.max(20, todayX), SVG_W - 22)}
+                  y={55}
+                  fill={palette.todayText} fontSize={7.5} fontWeight="bold" textAnchor="middle"
                   fontFamily="Inter, sans-serif"
                 >
-                  {task.code} {task.name.length > 28 ? task.name.slice(0, 26) + '…' : task.name}
+                  TODAY
                 </text>
-
-                {/* Gantt bar */}
-                <rect
-                  x={LABEL_W + barX} y={y + 8}
-                  width={barW} height={ROW_H - 16}
-                  rx={4}
-                  fill={task.status === 'in_progress' ? 'url(#barGrad-progress)' : barColor}
-                  fillOpacity={task.status === 'completed' ? 0.9 : 0.75}
-                />
-
-                {/* % complete label if bar is wide enough */}
-                {barW > 40 && task.status === 'in_progress' && (
-                  <text
-                    x={LABEL_W + barX + 6} y={y + ROW_H / 2 + 4}
-                    fill="white" fontSize={8} fontWeight="bold"
-                  >
-                    In Progress
-                  </text>
-                )}
-                {barW > 50 && task.status === 'completed' && (
-                  <text
-                    x={LABEL_W + barX + 6} y={y + ROW_H / 2 + 4}
-                    fill="white" fontSize={8} fontWeight="bold"
-                  >
-                    ✓ Done
-                  </text>
-                )}
               </g>
-            );
-          })}
-        </svg>
+            )}
+
+            {/* Header divider */}
+            <line x1={0} y1={HEADER_H} x2={SVG_W} y2={HEADER_H} stroke={palette.divider} strokeWidth={1} />
+
+            {/* Row bars */}
+            {tasks.map((task, i) => {
+              const y = HEADER_H + i * ROW_H;
+              const barX = Math.max(0, diffDays(minDate, task.start) * DAY_W);
+              const barW = Math.max(8, diffDays(task.start, task.end) * DAY_W);
+              const barColor = STATUS_COLORS[task.status] ?? '#6b7280';
+              const isEven = i % 2 === 0;
+
+              return (
+                <g key={task.id}
+                  onMouseEnter={e => {
+                    const rect = containerRef.current?.getBoundingClientRect();
+                    if (rect) {
+                      const maxLeft = Math.max(8, rect.width - 210);
+                      const rawX = e.clientX - rect.left + 12;
+                      setTooltip({
+                        task,
+                        x: Math.max(8, Math.min(rawX, maxLeft)),
+                        y: Math.max(8, e.clientY - rect.top - 10),
+                      });
+                    }
+                  }}
+                  onMouseLeave={() => setTooltip(null)}
+                >
+                  {/* Row background */}
+                  <rect
+                    x={0} y={y} width={SVG_W} height={ROW_H}
+                    fill={isEven ? palette.rowStripe : 'transparent'}
+                  />
+
+                  {/* Gantt bar */}
+                  <rect
+                    x={barX} y={y + 8}
+                    width={barW} height={ROW_H - 16}
+                    rx={4}
+                    fill={task.status === 'in_progress' ? 'url(#barGrad-progress)' : barColor}
+                    fillOpacity={task.status === 'completed' ? 0.92 : 0.85}
+                  />
+
+                  {/* Status label if bar is wide enough */}
+                  {barW > 46 && task.status === 'in_progress' && (
+                    <text
+                      x={barX + 6} y={y + ROW_H / 2 + 3}
+                      fill="white" fontSize={8} fontWeight="bold"
+                    >
+                      In Progress
+                    </text>
+                  )}
+                  {barW > 50 && task.status === 'completed' && (
+                    <text
+                      x={barX + 6} y={y + ROW_H / 2 + 3}
+                      fill="white" fontSize={8} fontWeight="bold"
+                    >
+                      ✓ Done
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       </div>
 
       {/* Tooltip */}

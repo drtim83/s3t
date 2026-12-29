@@ -154,6 +154,11 @@ function isSectionRow(cells: string[], cols: ColumnMap, reqText: string, priRaw:
     const letters = reqText.replace(/[^A-Za-z]/g, '');
     if (letters.length >= 4 && letters === letters.toUpperCase()) return true;
     if (/^[A-Z0-9 .:&/()-]+$/.test(reqText) && reqText.split(' ').length <= 12) return true;
+    // Mixed-case section heading (short, no period at end, no mandatory verb cue)
+    const hasMandatoryVerb = /\b(must|shall|should|will|hendaklah|mesti|perlu|memastikan|menyediakan)\b/i.test(reqText);
+    if (!hasMandatoryVerb && !reqText.trim().endsWith('.') && reqText.length <= 85 && reqText.split(/\s+/).length <= 10) {
+      return true;
+    }
   }
   const letters = reqText.replace(/[^A-Za-z]/g, '');
   if (letters.length >= 4 && letters === letters.toUpperCase() && reqText.length <= 120) return true;
@@ -439,7 +444,8 @@ const STOP_WORDS = new Set([
 
 export function draftComplianceLocally(
   targetRows: ComplianceRow[],
-  referenceText = ''
+  referenceText = '',
+  language: 'match' | 'en' | 'bm' = 'match'
 ): Pick<ComplianceRow, 'id' | 'status' | 'response' | 'reference' | 'risk_note'>[] {
   const refSentences = referenceText
     .split(/[\n.!?]+/)
@@ -450,7 +456,12 @@ export function draftComplianceLocally(
     .filter(r => !r.is_section_header)
     .map(r => {
       const req = r.requirement;
-      const isMalay = /\b(hendaklah|petender|penyebutharga|pematuhan|cadangan|sistem|data)\b/i.test(req);
+      const isMalay =
+        language === 'bm'
+          ? true
+          : language === 'en'
+            ? false
+            : /\b(hendaklah|petender|penyebutharga|pematuhan|cadangan|sistem|data)\b/i.test(req);
       const keywords = Array.from(
         new Set(
           req

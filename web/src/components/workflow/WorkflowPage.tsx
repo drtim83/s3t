@@ -244,13 +244,28 @@ export function WorkflowPage() {
                       </select>
                     </div>
 
+                    {/* Condition */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] bg-secondary text-muted-foreground px-2 py-0.5 rounded-full font-bold uppercase tracking-widest">
+                        IF
+                      </span>
+                      <input
+                        aria-label="Rule condition"
+                        className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs text-foreground outline-none focus:border-brand-500 w-56"
+                        placeholder="Condition (e.g. Level = 1)"
+                        value={rule.condition}
+                        onChange={e => updateRule(rule.id, { condition: e.target.value })}
+                      />
+                    </div>
+
                     {/* Action */}
                     <div className="flex items-center gap-2 flex-wrap">
-                      <ChevronRight className="w-3 h-3 text-gray-600" />
-                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold uppercase tracking-widest">
+                      <ChevronRight className="w-3 h-3 text-muted-foreground" />
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold uppercase tracking-widest">
                         THEN
                       </span>
                       <select
+                        aria-label="Rule action"
                         className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs text-foreground outline-none focus:border-brand-500"
                         value={rule.action}
                         onChange={e => updateRule(rule.id, { action: e.target.value })}
@@ -258,12 +273,22 @@ export function WorkflowPage() {
                         {ACTION_OPTIONS.map(a => <option key={a}>{a}</option>)}
                       </select>
                       {rule.action === 'Send Email Notification' && (
-                        <input
-                          className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs text-foreground outline-none focus:border-brand-500 w-44"
-                          placeholder="recipient@email.com"
-                          value={rule.recipient}
-                          onChange={e => updateRule(rule.id, { recipient: e.target.value })}
-                        />
+                        <div className="flex flex-col">
+                          <input
+                            aria-label="Recipient email"
+                            className={`bg-secondary border rounded-lg px-2 py-1 text-xs text-foreground outline-none w-48 ${
+                              rule.recipient.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rule.recipient.trim())
+                                ? 'border-red-500 focus:border-red-500'
+                                : 'border-input focus:border-brand-500'
+                            }`}
+                            placeholder="recipient@email.com"
+                            value={rule.recipient}
+                            onChange={e => updateRule(rule.id, { recipient: e.target.value })}
+                          />
+                          {rule.recipient.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rule.recipient.trim()) && (
+                            <span className="text-[10px] text-red-600 dark:text-red-400 mt-0.5">Enter a valid email address</span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -271,15 +296,17 @@ export function WorkflowPage() {
                   {/* Controls */}
                   <div className="flex items-center gap-2 shrink-0">
                     <button
+                      type="button"
                       onClick={() => toggleRule(rule.id)}
-                      className={`w-11 h-6 rounded-full relative transition-all border-2 shrink-0 ${rule.enabled ? 'bg-brand-600 border-brand-500' : 'bg-white/10 border-white/20'}`}
+                      className={`w-11 h-6 rounded-full relative transition-all border-2 shrink-0 ${rule.enabled ? 'bg-brand-600 border-brand-500' : 'bg-slate-300 dark:bg-white/15 border-slate-400/60 dark:border-white/20'}`}
                       aria-label={rule.enabled ? 'Disable rule' : 'Enable rule'}
                     >
                       <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${rule.enabled ? 'right-0.5' : 'left-0.5'}`} />
                     </button>
                     <button
+                      type="button"
                       onClick={() => deleteRule(rule.id)}
-                      className="p-1.5 rounded-lg text-gray-600 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors"
                       title="Delete rule"
                       aria-label="Delete rule"
                     >

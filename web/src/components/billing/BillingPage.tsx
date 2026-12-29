@@ -57,12 +57,12 @@ export function BillingPage() {
 
   const checkout = params.get('checkout');
   useEffect(() => {
-    if (checkout === 'success') {
+    if (checkout === 'success' && !isDemoMode) {
       const store = useBillingStore.getState();
       store.reset();
       void store.load();
     }
-  }, [checkout]);
+  }, [checkout, isDemoMode]);
 
   const actualPlan = entitlement?.plan ?? 'none';
   const subscribed = actualPlan !== 'none';
@@ -119,13 +119,13 @@ export function BillingPage() {
         </div>
       </div>
 
-      {checkout === 'success' && (
-        <div className="card p-4 border border-emerald-500/30 bg-emerald-500/10 text-sm text-emerald-300">
+      {checkout === 'success' && !isDemoMode && (
+        <div className="card p-4 border border-emerald-500/30 bg-emerald-500/10 text-sm text-emerald-700 dark:text-emerald-300">
           Payment received. Your plan is being activated; this page refreshes automatically.
         </div>
       )}
       {checkout === 'cancelled' && (
-        <div className="card p-4 border border-amber-500/30 bg-amber-500/10 text-sm text-amber-300">
+        <div className="card p-4 border border-amber-500/30 bg-amber-500/10 text-sm text-amber-700 dark:text-amber-300">
           Checkout was cancelled. You have not been charged.
         </div>
       )}

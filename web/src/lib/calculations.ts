@@ -134,9 +134,25 @@ export function calcYearlyProcurementSummary(
     }
   }
 
-  return totals.map(t => {
-    const cost = Math.round(t.cost);
-    const sell = Math.round(t.sell);
+  const reconcileIntegers = (vals: number[]): number[] => {
+    const targetSum = Math.round(vals.reduce((s, v) => s + v, 0));
+    const floors = vals.map(v => Math.floor(v));
+    const rem = targetSum - floors.reduce((s, v) => s + v, 0);
+    const order = vals
+      .map((v, i) => ({ i, frac: v - floors[i] }))
+      .sort((a, b) => b.frac - a.frac);
+    for (let k = 0; k < rem && k < order.length; k++) {
+      floors[order[k].i] += 1;
+    }
+    return floors;
+  };
+
+  const reconciledCosts = reconcileIntegers(totals.map(t => t.cost));
+  const reconciledSells = reconcileIntegers(totals.map(t => t.sell));
+
+  return totals.map((t, i) => {
+    const cost = reconciledCosts[i];
+    const sell = reconciledSells[i];
     const margin = sell - cost;
     const marginPct = sell > 0 ? margin / sell : 0;
     return { yearIndex: t.yearIndex, label: t.label, cost, sell, margin, marginPct };
@@ -606,11 +622,13 @@ export function calcRaidSummary(items: RaidItem[], baseCost: number): RaidSummar
   let dependencyCount = 0;
 
   items.forEach(item => {
-    if (item.type === 'Risk' && item.status !== 'Closed') {
-      openRiskCount++;
-      const prob = Math.max(0, Math.min(100, item.probability || 0));
-      const impact = Math.max(0, item.cost_impact || 0);
-      totalEmv += (prob / 100) * impact;
+    if (item.type === 'Risk') {
+      if (item.status === 'Open') openRiskCount++;
+      if (item.status !== 'Closed' && item.status !== 'Mitigated') {
+        const prob = Math.max(0, Math.min(100, item.probability || 0));
+        const impact = Math.max(0, item.cost_impact || 0);
+        totalEmv += (prob / 100) * impact;
+      }
     } else if (item.type === 'Assumption') {
       assumptionCount++;
     } else if (item.type === 'Issue' && item.status !== 'Closed') {
@@ -741,7 +759,7 @@ export function calcComplianceSummary(rows: ComplianceRow[]): ComplianceSummary 
     if (r.priority === 'M') {
       mandatoryTotal++;
       if (r.status === 'Comply' || r.status === 'Noted') mandatoryComplied++;
-      if (r.status === 'Non-Comply' || r.status === 'Pending') mandatoryRiskCount++;
+      if (r.status === 'Non-Comply' || r.status === 'Partially Comply' || r.status === 'Pending') mandatoryRiskCount++;
     } else if (r.priority === 'O') {
       optionalTotal++;
     } else {

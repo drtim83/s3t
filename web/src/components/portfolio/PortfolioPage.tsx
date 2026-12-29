@@ -20,9 +20,9 @@ const ROLE_CATEGORIES = ['Architecture', 'Technology', 'Development', 'Consultin
 
 function heatCellClass(fte: number): string {
   if (fte <= 0) return 'bg-secondary/30 text-muted-foreground/40';
-  if (fte <= 1.5) return 'bg-blue-500/15 text-blue-300 border-blue-500/20';
-  if (fte <= 3.5) return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
-  return 'bg-red-500/25 text-red-300 border-red-500/40 font-bold';
+  if (fte <= 1.5) return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/20';
+  if (fte <= 3.5) return 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30';
+  return 'bg-red-500/25 text-red-700 dark:text-red-300 border-red-500/40 font-bold';
 }
 
 export function PortfolioPage() {
@@ -99,7 +99,7 @@ export function PortfolioPage() {
       ? 0
       : (pStart.getFullYear() - baseStart.getFullYear()) * 12 + (pStart.getMonth() - baseStart.getMonth());
 
-    resources.forEach(r => {
+    resources.filter(r => r.code).forEach(r => {
       const rate = rateCard.find(rc => rc.code === r.code);
       const rawCat = rate?.category ?? 'Consulting';
       const cat = ROLE_CATEGORIES.includes(rawCat as (typeof ROLE_CATEGORIES)[number])
@@ -133,10 +133,10 @@ export function PortfolioPage() {
   }));
 
   const TOOLTIP_STYLE = {
-    backgroundColor: '#1a1a24',
-    border: '1px solid rgba(255,255,255,0.08)',
+    backgroundColor: 'hsl(var(--card))',
+    border: '1px solid hsl(var(--border))',
     borderRadius: '10px',
-    color: '#e5e7eb',
+    color: 'hsl(var(--foreground))',
     fontSize: '12px',
   };
 
@@ -174,14 +174,14 @@ export function PortfolioPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1">
             <TrendingUp className="w-3 h-3 text-brand-400" /> Total Pipeline TCV
           </p>
-          <p className="text-xl font-black text-brand-400 mt-1 tabular-nums">RM {formatCurrency(totalRevenue)}</p>
+          <p className="text-xl font-black text-brand-600 dark:text-brand-400 mt-1 tabular-nums">RM {formatCurrency(totalRevenue)}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">{secondaryCurrency} {formatCurrency(totalRevenue, secondaryCurrency, fxRate)}</p>
         </div>
         <div className="card p-4">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-            <Percent className="w-3 h-3 text-emerald-400" /> Weighted Margin
+            <Percent className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Weighted Margin
           </p>
-          <p className={`text-xl font-black mt-1 tabular-nums ${weightedMarginPct >= 0.35 ? 'text-emerald-400' : 'text-amber-400'}`}>
+          <p className={`text-xl font-black mt-1 tabular-nums ${weightedMarginPct >= 0.35 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
             {formatPercent(weightedMarginPct)}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">RM {formatCurrency(totalMargin)} total</p>
@@ -206,7 +206,7 @@ export function PortfolioPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1">
             <ShieldAlert className="w-3 h-3 text-amber-400" /> Open Risk EMV
           </p>
-          <p className="text-xl font-black text-amber-400 mt-1 tabular-nums">RM {formatCurrency(totalEmv)}</p>
+          <p className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1 tabular-nums">RM {formatCurrency(totalEmv)}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Across all RAID logs</p>
         </div>
       </div>
@@ -217,7 +217,7 @@ export function PortfolioPage() {
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 5, right: 16, left: 4, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
               <XAxis dataKey="name" fontSize={10} tick={{ fill: '#9ca3af' }} />
               <YAxis fontSize={10} tick={{ fill: '#9ca3af' }} tickFormatter={v => `${(v / 1000000).toFixed(1)}M`} />
               <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v: unknown) => `RM ${Number(v).toLocaleString()}`} />
@@ -237,7 +237,7 @@ export function PortfolioPage() {
             <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Monthly Role Capacity Heatmap (FTE Demand)</h3>
             <p className="text-[11px] text-muted-foreground mt-0.5">Aggregated headcount demand across all non-template engagements</p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/15 text-red-400 border border-red-500/30">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/15 text-red-700 dark:text-red-300 border border-red-500/30">
             <Flame className="w-3.5 h-3.5" />
             Peak: {peakFTE.toFixed(1)} FTE in {peakLabel}
           </span>
@@ -246,7 +246,7 @@ export function PortfolioPage() {
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-secondary/50 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
-                <th className="px-4 py-2.5 text-left sticky left-0 bg-card border-r border-border min-w-[140px]">Role Category</th>
+                <th className="px-4 py-2.5 text-left sticky left-0 z-20 bg-card border-r border-border min-w-[140px]">Role Category</th>
                 {monthLabels.map(label => (
                   <th key={label} className="px-2 py-2.5 text-center whitespace-nowrap min-w-[56px] border-r border-border/50">{label}</th>
                 ))}
@@ -255,7 +255,7 @@ export function PortfolioPage() {
             <tbody>
               {ROLE_CATEGORIES.map(cat => (
                 <tr key={cat} className="border-b border-border">
-                  <td className="px-4 py-2.5 font-semibold text-foreground sticky left-0 bg-card border-r border-border">{cat}</td>
+                  <td className="px-4 py-2.5 font-semibold text-foreground sticky left-0 z-20 bg-card border-r border-border">{cat}</td>
                   {heatmap[cat].map((fte, idx) => (
                     <td key={idx} className={`px-1.5 py-2 text-center tabular-nums border-r border-border/40 text-[11px] ${heatCellClass(fte)}`}>
                       {fte > 0 ? fte.toFixed(1) : '·'}
@@ -266,7 +266,7 @@ export function PortfolioPage() {
             </tbody>
             <tfoot>
               <tr className="bg-secondary/60 font-bold border-t border-input">
-                <td className="px-4 py-2.5 text-foreground sticky left-0 bg-secondary border-r border-border">Total FTE</td>
+                <td className="px-4 py-2.5 text-foreground sticky left-0 z-20 bg-secondary border-r border-border">Total FTE</td>
                 {totalFTE.map((fte, idx) => (
                   <td key={idx} className={`px-1.5 py-2 text-center tabular-nums border-r border-border/40 text-[11px] ${heatCellClass(fte)}`}>
                     {fte > 0 ? fte.toFixed(1) : '·'}
@@ -313,11 +313,11 @@ export function PortfolioPage() {
                   <td className="text-right tabular-nums text-xs">{s.config.duration_months ?? 12}M</td>
                   <td className="text-right tabular-nums text-xs">{Math.round(s.manDays).toLocaleString()} MD</td>
                   <td className="text-right tabular-nums font-semibold text-foreground">RM {formatCurrency(s.totals.revenue)}</td>
-                  <td className={`text-right tabular-nums font-bold ${s.marginPct >= 0.35 ? 'text-emerald-400' : s.marginPct >= 0.25 ? 'text-amber-400' : 'text-red-400'}`}>
+                  <td className={`text-right tabular-nums font-bold ${s.marginPct >= 0.35 ? 'text-emerald-600 dark:text-emerald-400' : s.marginPct >= 0.25 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                     {formatPercent(s.marginPct)}
                   </td>
-                  <td className="text-right tabular-nums text-amber-400 text-xs">RM {formatCurrency(s.riskEmv)}</td>
-                  <td className={`text-right tabular-nums text-xs font-semibold ${Math.abs(s.milestonePct - 100) < 0.05 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                  <td className="text-right tabular-nums text-amber-600 dark:text-amber-400 text-xs">RM {formatCurrency(s.riskEmv)}</td>
+                  <td className={`text-right tabular-nums text-xs font-semibold ${Math.abs(s.milestonePct - 100) < 0.05 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                     {s.milestonePct.toFixed(0)}%
                   </td>
                 </tr>

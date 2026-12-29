@@ -27,13 +27,15 @@ export function ToastContainer() {
     return () => clearTimeout(timer);
   }, [toasts, removeToast]);
 
+  const visibleToasts = toasts.slice(-3);
+
   return (
-    <div className="fixed bottom-6 right-6 z-[999] flex flex-col gap-3 max-w-sm w-full">
-      {toasts.map((toast) => (
+    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-40 flex flex-col gap-2.5 sm:max-w-sm pointer-events-none">
+      {visibleToasts.map((toast) => (
         <div
           key={toast.id}
           className={cn(
-            'card flex items-start gap-3 p-4 animate-slide-up border',
+            'pointer-events-auto card flex items-start gap-3 p-3.5 animate-slide-up border shadow-lg',
             borders[toast.type]
           )}
         >
@@ -43,8 +45,10 @@ export function ToastContainer() {
             {toast.message && <p className="text-xs text-muted-foreground mt-0.5">{toast.message}</p>}
           </div>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => removeToast(toast.id)}
-            className="shrink-0 text-muted-foreground/80 hover:text-foreground transition-colors"
+            className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
           >
             <X className="w-4 h-4" />
           </button>

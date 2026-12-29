@@ -131,9 +131,12 @@ export function UserManagementPage() {
   const updateRole = useUpdateMemberRole();
   const removeMember = useRemoveMember();
 
+  const q = search.trim().toLowerCase();
   const filtered = members.filter(m =>
-    !search ||
-    (m.profiles?.full_name ?? '').toLowerCase().includes(search.toLowerCase())
+    !q ||
+    (m.profiles?.full_name ?? '').toLowerCase().includes(q) ||
+    (m.auth_email ?? '').toLowerCase().includes(q) ||
+    (m.profiles?.job_title ?? '').toLowerCase().includes(q)
   );
 
   async function handleRoleChange(userId: string, role: ProjectRole) {
@@ -243,7 +246,9 @@ export function UserManagementPage() {
                         <span className="text-[9px] font-bold uppercase tracking-widest text-brand-400 bg-brand-400/10 px-1.5 py-0.5 rounded">You</span>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground/80 truncate">{member.profiles?.job_title ?? 'No title set'}</p>
+                    <p className="text-xs text-muted-foreground/80 truncate">
+                      {[member.profiles?.job_title ?? 'No title set', member.auth_email].filter(Boolean).join(' · ')}
+                    </p>
                   </div>
 
                   {/* Role */}

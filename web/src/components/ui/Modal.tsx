@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 
 interface ModalProps {
@@ -17,9 +17,25 @@ const sizeClasses = {
 };
 
 export function Modal({ open, onClose, title, children, size = 'md' }: ModalProps) {
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={title ? titleId : undefined}
+    >
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
@@ -28,16 +44,18 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
       {/* Panel */}
       <div
         className={cn(
-          'relative w-full card shadow-card-hover animate-slide-up',
+          'relative w-full max-h-[90vh] overflow-y-auto card shadow-card-hover animate-slide-up',
           sizeClasses[size]
         )}
       >
         {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-            <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+          <div className="flex items-center justify-between px-6 py-4 border-b border-border sticky top-0 bg-card z-10">
+            <h2 id={titleId} className="text-lg font-semibold text-foreground">{title}</h2>
             <button
+              type="button"
+              aria-label="Close modal"
               onClick={onClose}
-              className="text-muted-foreground/80 hover:text-foreground transition-colors text-xl leading-none"
+              className="text-muted-foreground hover:text-foreground transition-colors text-xl leading-none px-1"
             >
               ×
             </button>

@@ -134,7 +134,7 @@ export function HelpPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-bold text-foreground">Demo Walkthrough Recordings</h2>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-600/20 text-brand-300 border border-brand-500/30">
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-600/15 text-brand-700 dark:text-brand-300 border border-brand-500/30">
                   <Volume2 className="w-3 h-3" />
                   Narrated · HD
                 </span>
@@ -196,7 +196,7 @@ export function HelpPage() {
                 }`}
               >
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                  isActive ? 'bg-brand-600 text-foreground' : 'bg-secondary text-muted-foreground'
+                  isActive ? 'bg-brand-600 text-white' : 'bg-secondary text-muted-foreground'
                 }`}>
                   <PlayCircle className="w-4 h-4" />
                 </div>
@@ -227,7 +227,7 @@ export function HelpPage() {
         <div className="space-y-2">
           {gettingStarted.map(item => (
             <div key={item.step} className="flex items-start gap-3">
-              <span className="w-6 h-6 rounded-full bg-brand-600/30 text-brand-400 text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
+              <span className="w-6 h-6 rounded-full bg-brand-600/15 text-brand-700 dark:text-brand-300 text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
                 {item.step}
               </span>
               <p className="text-sm text-muted-foreground leading-relaxed"
@@ -266,7 +266,7 @@ export function HelpPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-3.5 rounded-xl border border-red-500/30 bg-red-500/5 space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 border border-red-500/30">R</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-700 dark:text-red-300 border border-red-500/30">R</span>
               <h3 className="text-xs font-bold text-foreground">Risks</h3>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -276,7 +276,7 @@ export function HelpPage() {
 
           <div className="p-3.5 rounded-xl border border-blue-500/30 bg-blue-500/5 space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30">A</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">A</span>
               <h3 className="text-xs font-bold text-foreground">Assumptions</h3>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -286,7 +286,7 @@ export function HelpPage() {
 
           <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">I</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">I</span>
               <h3 className="text-xs font-bold text-foreground">Issues</h3>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -296,7 +296,7 @@ export function HelpPage() {
 
           <div className="p-3.5 rounded-xl border border-purple-500/30 bg-purple-500/5 space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400 border border-purple-500/30">D</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">D</span>
               <h3 className="text-xs font-bold text-foreground">Dependencies</h3>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -316,19 +316,19 @@ export function HelpPage() {
 
           <div className="rounded-xl border border-border bg-background/60 p-3.5 font-mono text-[11px] text-foreground/90 space-y-1.5 overflow-x-auto">
             <div>
-              <span className="text-amber-400 font-semibold">Risk EMV</span> = (Probability % ÷ 100) × Cost Impact <span className="text-muted-foreground">(summed across non-closed Risks)</span>
+              <span className="text-amber-700 dark:text-amber-400 font-semibold">Risk EMV</span> = (Probability % ÷ 100) × Cost Impact <span className="text-muted-foreground">(summed across non-closed Risks)</span>
             </div>
             <div>
-              <span className="text-amber-400 font-semibold">Recommended Risk Reserve %</span> = Total Open Risk EMV ÷ Base Cost
+              <span className="text-amber-700 dark:text-amber-400 font-semibold">Recommended Risk Reserve %</span> = Total Open Risk EMV ÷ Base Cost
             </div>
             <div>
-              <span className="text-brand-400 font-semibold">Risk Buffer</span> = Base Cost × Risk Reserve % → <span className="text-brand-400 font-semibold">Total Cost</span> = Base Cost + Risk Buffer → <span className="text-emerald-400 font-semibold">Net Margin</span> = Revenue − Total Cost
+              <span className="text-brand-700 dark:text-brand-400 font-semibold">Risk Buffer</span> = Base Cost × Risk Reserve % → <span className="text-brand-700 dark:text-brand-400 font-semibold">Total Cost</span> = Base Cost + Risk Buffer → <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Net Margin</span> = Revenue − Total Cost
             </div>
           </div>
 
           <ul className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
             <li className="flex items-start gap-2">
-              <span className="text-amber-400 font-bold shrink-0">•</span>
+              <span className="text-amber-700 dark:text-amber-400 font-bold shrink-0">•</span>
               <span><strong className="text-foreground">Evidence-based contingency:</strong> Replaces arbitrary % guesses with quantified risk exposure — log items manually or extract them automatically via the <strong className="text-foreground">AI RFP &amp; SOW Parser</strong>.</span>
             </li>
             <li className="flex items-start gap-2">
@@ -359,10 +359,10 @@ export function HelpPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1">
-                    <p className="text-sm font-semibold text-foreground group-hover:text-brand-300 transition-colors">{item.label}</p>
-                    <ChevronRight className="w-3 h-3 text-gray-600 group-hover:text-brand-400 transition-colors" />
+                    <p className="text-sm font-semibold text-foreground group-hover:text-brand-600 dark:group-hover:text-brand-300 transition-colors">{item.label}</p>
+                    <ChevronRight className="w-3 h-3 text-muted-foreground group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors" />
                   </div>
-                  <p className="text-xs text-muted-foreground/80 mt-0.5 leading-relaxed">{item.desc}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.desc}</p>
                 </div>
               </button>
             ))}

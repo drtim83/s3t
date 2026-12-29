@@ -14,10 +14,12 @@ export function ForgotPasswordPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email) { setError('Email is required'); return; }
+    const cleaned = email.trim();
+    if (!cleaned) { setError('Email is required'); return; }
+    setError('');
     setLoading(true);
     try {
-      await resetPassword(email);
+      await resetPassword(cleaned);
       setSent(true);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to send reset email');
@@ -27,7 +29,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-8">
+    <div className="min-h-screen flex items-center justify-center p-8 bg-background">
       <div className="w-full max-w-md space-y-8 animate-slide-up">
         <S3TLogo size="md" />
 
@@ -57,12 +59,12 @@ export function ForgotPasswordPage() {
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/80" />
                   <input
                     id="email" type="email" value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); setError(''); }}
                     placeholder="you@company.com"
                     className={`input pl-10 ${error ? 'input-error' : ''}`}
                   />
                 </div>
-                {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
+                {error && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{error}</p>}
               </div>
               <button type="submit" disabled={loading} className="btn-primary w-full justify-center btn-lg">
                 {loading ? <Spinner size="sm" /> : 'Send reset link'}

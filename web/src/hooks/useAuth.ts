@@ -23,7 +23,7 @@ import { useBillingStore } from '../store/billingStore';
 function assertAuthConfigured(): void {
   if (!isFirebaseConfigured || !auth) {
     throw new Error(
-      'Firebase Auth is not configured. Use Demo / demo for Sandbox Mode or set VITE_FIREBASE_* environment variables.'
+      'Account sign-in is not available in this sandbox deployment. Use Demo / demo to explore S3T.'
     );
   }
 }

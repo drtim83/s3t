@@ -83,7 +83,9 @@ export function DocumentsPage() {
         !q ||
         d.name.toLowerCase().includes(q) ||
         d.owner.toLowerCase().includes(q) ||
-        (d.notes ?? '').toLowerCase().includes(q)
+        d.version.toLowerCase().includes(q) ||
+        (d.notes ?? '').toLowerCase().includes(q) ||
+        (d.extracted_text ?? '').toLowerCase().includes(q)
       )
       .sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
   }, [documents, filterCat, search]);
@@ -118,6 +120,18 @@ export function DocumentsPage() {
     try {
       const added: ProjectDocument[] = [];
       for (const file of valid) {
+        if (file.size === 0) {
+          toastError('Empty file rejected', `${file.name} is 0 bytes and cannot be uploaded.`);
+          continue;
+        }
+        if (/\.(docx|xlsx)$/i.test(file.name)) {
+          const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+          const isZip = head.length >= 2 && head[0] === 0x50 && head[1] === 0x4b;
+          if (!isZip) {
+            toastError('Corrupt Office file', `${file.name} is not a valid ZIP/Office archive (missing PK signature).`);
+            continue;
+          }
+        }
         const extractedText = await extractDocumentText(file);
         let dataUrl: string | undefined;
         if (file.size <= 1.5 * 1024 * 1024) {
@@ -150,12 +164,14 @@ export function DocumentsPage() {
         });
       }
 
-      setDocuments(pid, [...added, ...documents]);
-      setNotes('');
-      success(
-        `${added.length} document${added.length > 1 ? 's' : ''} uploaded`,
-        'Text extracted and ready for AI RFP / SOW Parsing.'
-      );
+      if (added.length > 0) {
+        setDocuments(pid, [...added, ...documents]);
+        setNotes('');
+        success(
+          `${added.length} document${added.length > 1 ? 's' : ''} uploaded`,
+          'Text extracted and ready for AI RFP / SOW Parsing.'
+        );
+      }
     } catch (err) {
       toastError('Upload failed', err instanceof Error ? err.message : 'Could not process document');
     } finally {
@@ -490,6 +506,7 @@ export function DocumentsPage() {
                   onClick={() => setPreviewDoc(doc)}
                   className="btn-ghost btn-sm"
                   title="Preview extracted text"
+                  aria-label={`Preview ${doc.name}`}
                 >
                   <Eye className="w-3.5 h-3.5" />
                 </button>
@@ -498,14 +515,16 @@ export function DocumentsPage() {
                   onClick={() => downloadDoc(doc)}
                   className="btn-ghost btn-sm"
                   title="Download"
+                  aria-label={`Download ${doc.name}`}
                 >
                   <Download className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => deleteDoc(doc.id)}
-                  className="btn-ghost btn-sm text-red-400 hover:bg-red-500/15"
+                  className="btn-ghost btn-sm text-red-600 dark:text-red-400 hover:bg-red-500/15"
                   title="Delete"
+                  aria-label={`Delete ${doc.name}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

@@ -229,7 +229,10 @@ export function ArchitecturePage() {
     }
   }, [searchParams, setSearchParams, activeProject, pid, diagram?.provider, handleGenerate]);
 
-  const mermaidCode = useMemo(() => (diagram ? generateMermaidCode(diagram) : ''), [diagram]);
+  const mermaidCode = useMemo(
+    () => (diagram ? generateMermaidCode(diagram, isDark ? 'dark' : 'light') : ''),
+    [diagram, isDark]
+  );
 
   // Lazy-render Mermaid SVG only when Mermaid tab is active
   useEffect(() => {
@@ -671,7 +674,13 @@ export function ArchitecturePage() {
               {/* Tab 1: Interactive SVG Canvas */}
               {mainTab === 'canvas' && (
                 <div className="p-4 overflow-auto min-h-[380px] max-h-[680px] bg-slate-50/70 dark:bg-[#080d18]">
-                  <div style={{ width: zoom === 1 ? '100%' : `${Math.round(zoom * 100)}%` }} className="mx-auto">
+                  <div
+                    style={{
+                      minWidth: `${Math.round(Math.min(layout.width, 1120) * zoom)}px`,
+                      width: zoom === 1 ? '100%' : `${Math.round(zoom * 100)}%`,
+                    }}
+                    className="mx-auto"
+                  >
                     <svg
                       viewBox={`0 0 ${Math.round(layout.width)} ${Math.round(layout.height)}`}
                       className="block w-full h-auto rounded-xl border border-border shadow-sm"
@@ -1218,10 +1227,20 @@ export function ArchitecturePage() {
                             <select
                               id="arch-edge-src"
                               value={selectedEdge.source}
-                              onChange={e => updateEdge(selectedEdge.id, { source: e.target.value })}
+                              onChange={e => {
+                                if (e.target.value === selectedEdge.target) {
+                                  toastError('Invalid connection', 'Select two different components.');
+                                  return;
+                                }
+                                updateEdge(selectedEdge.id, { source: e.target.value });
+                              }}
                               className="input text-xs w-full"
                             >
-                              {diagram.nodes.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}
+                              {diagram.nodes.map(n => (
+                                <option key={n.id} value={n.id} disabled={n.id === selectedEdge.target}>
+                                  {n.label}
+                                </option>
+                              ))}
                             </select>
                           </div>
                           <div className="space-y-1">
@@ -1229,10 +1248,20 @@ export function ArchitecturePage() {
                             <select
                               id="arch-edge-tgt"
                               value={selectedEdge.target}
-                              onChange={e => updateEdge(selectedEdge.id, { target: e.target.value })}
+                              onChange={e => {
+                                if (e.target.value === selectedEdge.source) {
+                                  toastError('Invalid connection', 'Select two different components.');
+                                  return;
+                                }
+                                updateEdge(selectedEdge.id, { target: e.target.value });
+                              }}
                               className="input text-xs w-full"
                             >
-                              {diagram.nodes.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}
+                              {diagram.nodes.map(n => (
+                                <option key={n.id} value={n.id} disabled={n.id === selectedEdge.source}>
+                                  {n.label}
+                                </option>
+                              ))}
                             </select>
                           </div>
                         </div>

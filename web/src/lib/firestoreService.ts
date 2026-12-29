@@ -640,8 +640,13 @@ export async function createDiscussionDoc(payload: Partial<Discussion>): Promise
 export async function deleteDiscussionDoc(id: string): Promise<string> {
   if (isDemoMode()) return demoDeleteDiscussionDoc(id);
   assertFirestoreConfigured();
-  const ref = doc(db, 'discussions', id);
-  await deleteDoc(ref);
+  const repliesSnap = await getDocs(
+    query(collection(db, 'discussions'), where('parent_comment_id', '==', id))
+  );
+  const batch = writeBatch(db);
+  repliesSnap.docs.forEach(d => batch.delete(d.ref));
+  batch.delete(doc(db, 'discussions', id));
+  await batch.commit();
   return id;
 }
 

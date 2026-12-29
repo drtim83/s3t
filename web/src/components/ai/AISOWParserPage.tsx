@@ -177,8 +177,13 @@ function buildCoverageChecks(rfpText: string, responseText: string): CoverageChe
     .map(l => l.trim())
     .filter(l => l.length >= 25 && /\b(must|shall|ensure|deliver|implement|design|support|comply|compliance|migrate|provide|automated|security|pdpa|rmit|lineage|reconciliation|cutover|training|hypercare|sla|guardrail|evaluation)\b/i.test(l));
 
-  const stopWords = new Set(['with', 'from', 'that', 'this', 'have', 'will', 'must', 'shall', 'over', 'into', 'your', 'their', 'prior', 'within', 'each', 'also', 'full', 'phase', 'section']);
-  return lines.slice(0, 12).map(req => {
+  const stopWords = new Set([
+    'with', 'from', 'that', 'this', 'have', 'will', 'must', 'shall', 'over', 'into', 'your', 'their',
+    'prior', 'within', 'each', 'also', 'full', 'phase', 'section', 'ensure', 'provide', 'support',
+    'deliver', 'implement', 'project', 'system', 'solution', 'client', 'using', 'based', 'across',
+    'including', 'between', 'under', 'during', 'should', 'would', 'could', 'other',
+  ]);
+  return lines.slice(0, 30).map(req => {
     const clean = req.replace(/^[\d.\-*#]+\s*/, '').slice(0, 120);
     const words = Array.from(
       new Set(
@@ -193,7 +198,7 @@ function buildCoverageChecks(rfpText: string, responseText: string): CoverageChe
     const ratio = words.length > 0 ? matchedTerms.length / words.length : 0;
     return {
       requirement: clean,
-      covered: matchedTerms.length >= 2 || ratio >= 0.4,
+      covered: words.length > 0 && (matchedTerms.length >= 2 || ratio >= 0.5),
       matchedTerms: matchedTerms.slice(0, 5),
     };
   });
@@ -241,7 +246,10 @@ function estimateDeterministicHours(text: string): number {
       const monthMatch = clean.match(/month\s*(\d+)/i);
       const pct = pctMatch ? parseFloat(pctMatch[1]) : 0;
       const mNum = monthMatch ? Math.max(1, parseInt(monthMatch[1], 10)) : Math.max(1, (milestones.length + 1) * 2);
-      const title = clean.split(/[:—–]/)[1]?.trim() || clean;
+      const rawTitle = clean.split(/[:—–]/)[1]?.trim() || clean;
+      const prefix = clean.split(/[:—–]/)[0]?.trim() || '';
+      const hasUsefulPrefix = prefix && !/^(payment\s*)?milestone\s*\d+$/i.test(prefix) && prefix.length <= 24;
+      const title = hasUsefulPrefix && rawTitle !== clean ? `${prefix} — ${rawTitle}` : rawTitle;
       milestones.push({
         name: title.replace(/\s*\(Month\s*\d+\)\s*$/i, '').slice(0, 72),
         phase: `Milestone ${milestones.length + 1}`,
@@ -758,7 +766,7 @@ export function AISOWParserPage() {
           <button
             key={opt.id}
             type="button"
-            onClick={() => { setMode(opt.id); if (step === 'done') setStep('input'); }}
+            onClick={() => { setMode(opt.id); if (step === 'review' || step === 'done') setStep('input'); }}
             className={`text-left p-3 rounded-xl border transition-all ${
               mode === opt.id
                 ? 'border-brand-500 bg-brand-500/15 text-foreground'

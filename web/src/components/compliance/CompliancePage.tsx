@@ -34,16 +34,16 @@ type ModelTier = 'standard' | 'deep';
 type LanguageMode = 'match' | 'en' | 'bm';
 
 const STATUS_BADGE: Record<ComplianceStatus, string> = {
-  Comply: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  'Partially Comply': 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  'Non-Comply': 'bg-red-500/15 text-red-400 border-red-500/30',
-  Noted: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+  Comply: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  'Partially Comply': 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+  'Non-Comply': 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
+  Noted: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
   Pending: 'bg-secondary text-muted-foreground border-border',
 };
 
 const PRIORITY_BADGE: Record<CompliancePriority, string> = {
-  M: 'bg-red-500/15 text-red-400 border-red-500/30',
-  O: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+  M: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
+  O: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
   I: 'bg-secondary text-muted-foreground border-border',
 };
 
@@ -109,7 +109,7 @@ export function CompliancePage() {
     const filteredClauses = clausesOnly.filter(r => {
       if (priorityFilter !== 'All' && r.priority !== priorityFilter) return false;
       if (statusFilter === 'Risk') {
-        if (!(r.priority === 'M' && (r.status === 'Non-Comply' || r.status === 'Pending'))) return false;
+        if (!(r.priority === 'M' && (r.status === 'Non-Comply' || r.status === 'Partially Comply' || r.status === 'Pending'))) return false;
       } else if (statusFilter !== 'All' && r.status !== statusFilter) {
         return false;
       }
@@ -132,6 +132,11 @@ export function CompliancePage() {
   );
 
   const maxRefDocs = entitlement.gated && !entitlement.isPro ? 1 : 3;
+
+  const rawRefCharCount = useMemo(
+    () => refDocs.filter(d => selectedRefDocIds.has(d.id)).slice(0, maxRefDocs).reduce((s, d) => s + d.extracted_text.length + d.name.length + 12, 0),
+    [refDocs, selectedRefDocIds, maxRefDocs]
+  );
 
   const activeRefContext = useMemo(() => {
     const chosen = refDocs.filter(d => selectedRefDocIds.has(d.id)).slice(0, maxRefDocs);
@@ -238,14 +243,31 @@ export function CompliancePage() {
         );
         return;
       }
-      const nextRows = importMode === 'append' ? [...rows, ...res.rows] : res.rows;
+      let renamedCollisions = 0;
+      let incomingRows = res.rows;
+      if (importMode === 'append' && rows.length > 0) {
+        const existingRowNos = new Set(rows.filter(r => !r.is_section_header).map(r => r.row_no.trim().toLowerCase()));
+        incomingRows = res.rows.map(r => {
+          if (r.is_section_header) return r;
+          const key = r.row_no.trim().toLowerCase();
+          if (existingRowNos.has(key)) {
+            renamedCollisions++;
+            const prefixed = `IMP-${r.row_no}`;
+            existingRowNos.add(prefixed.toLowerCase());
+            return { ...r, row_no: prefixed };
+          }
+          existingRowNos.add(key);
+          return r;
+        });
+      }
+      const nextRows = importMode === 'append' ? [...rows, ...incomingRows] : incomingRows;
       setComplianceRows(pid, nextRows);
       setSelectedIds(new Set());
-      const importedClauses = res.rows.filter(r => !r.is_section_header).length;
-      const importedSections = res.rows.filter(r => r.is_section_header).length;
+      const importedClauses = incomingRows.filter(r => !r.is_section_header).length;
+      const importedSections = incomingRows.filter(r => r.is_section_header).length;
       success(
         'Compliance table imported (0 AI credits)',
-        `${importedClauses} clauses & ${importedSections} sections extracted deterministically from ${file.name}.`
+        `${importedClauses} clauses & ${importedSections} sections extracted deterministically from ${file.name}.${renamedCollisions > 0 ? ` Prefixed ${renamedCollisions} colliding row number(s) with IMP-.` : ''}`
       );
     } catch (err) {
       toastError('Import failed', err instanceof Error ? err.message : 'Unable to parse file');
@@ -346,7 +368,7 @@ export function CompliancePage() {
         }
 
         if (!batchDrafts) {
-          batchDrafts = draftComplianceLocally(slice, activeRefContext);
+          batchDrafts = draftComplianceLocally(slice, activeRefContext, language);
           engineLabel = 'Local Deterministic Matcher';
         }
 
@@ -719,7 +741,7 @@ export function CompliancePage() {
                       </tr>
                     );
                   }
-                  const isRisk = r.priority === 'M' && (r.status === 'Non-Comply' || r.status === 'Pending');
+                  const isRisk = r.priority === 'M' && (r.status === 'Non-Comply' || r.status === 'Partially Comply' || r.status === 'Pending');
                   return (
                     <tr
                       key={r.id}
@@ -911,6 +933,14 @@ export function CompliancePage() {
                     <span className="text-[10px] text-muted-foreground shrink-0">{doc.category} · {(doc.extracted_text.length / 1000).toFixed(1)}k chars</span>
                   </label>
                 ))}
+              </div>
+            )}
+            {rawRefCharCount > 50000 && (
+              <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  Combined reference text is <strong>{(rawRefCharCount / 1000).toFixed(1)}k chars</strong> and will be truncated to the first <strong>50.0k chars</strong> during AI drafting.
+                </span>
               </div>
             )}
           </div>

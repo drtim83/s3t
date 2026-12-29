@@ -16,10 +16,10 @@ const RAID_TYPES: RaidType[] = ['Risk', 'Assumption', 'Issue', 'Dependency'];
 const RAID_STATUSES: RaidStatus[] = ['Open', 'Mitigated', 'Accepted', 'Closed'];
 
 const TYPE_STYLES: Record<RaidType, string> = {
-  Risk: 'bg-red-500/15 text-red-400 border-red-500/30',
-  Assumption: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
-  Issue: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  Dependency: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+  Risk: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
+  Assumption: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
+  Issue: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+  Dependency: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
 };
 
 export function RaidPage() {
@@ -130,8 +130,9 @@ export function RaidPage() {
             className="btn-secondary"
             disabled={totals.baseCost <= 0}
           >
-            <Check className="w-4 h-4 text-emerald-400" />
-            Apply {(summary.recommendedReservePct * 100).toFixed(1)}% to Risk Reserve
+            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            Apply {Math.min(30, summary.recommendedReservePct * 100).toFixed(1)}% to Risk Reserve
+            {summary.recommendedReservePct > 0.3 && ' (30% cap)'}
           </button>
           <button type="button" onClick={addItem} className="btn-primary">
             <Plus className="w-4 h-4" /> Add RAID Item
@@ -143,7 +144,7 @@ export function RaidPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-5">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Open Risk EMV</p>
-          <p className="text-2xl font-black text-amber-400 mt-1 tabular-nums">RM {formatCurrency(summary.totalEmv)}</p>
+          <p className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1 tabular-nums">RM {formatCurrency(summary.totalEmv)}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">Current buffer: RM {formatCurrency(totals.riskBuffer)}</p>
         </div>
         <div className="card p-5">
@@ -157,16 +158,16 @@ export function RaidPage() {
         </div>
         <div className="card p-5">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Open Risks / Issues</p>
-          <p className="text-2xl font-black text-red-400 mt-1 tabular-nums">
+          <p className="text-2xl font-black text-red-600 dark:text-red-400 mt-1 tabular-nums">
             {summary.openRiskCount} <span className="text-sm text-muted-foreground font-semibold">/ {summary.issueCount}</span>
           </p>
           <p className="text-[11px] text-muted-foreground mt-0.5">{summary.dependencyCount} open dependencies</p>
         </div>
         <div className="card p-5">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-            <FileText className="w-3.5 h-3.5 text-brand-400" /> Auto-Included in SOW
+            <FileText className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" /> Auto-Included in SOW
           </p>
-          <p className="text-2xl font-black text-brand-400 mt-1 tabular-nums">{sowCount}</p>
+          <p className="text-2xl font-black text-brand-600 dark:text-brand-400 mt-1 tabular-nums">{sowCount}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">{summary.assumptionCount} assumptions logged</p>
         </div>
       </div>
@@ -221,6 +222,7 @@ export function RaidPage() {
                     <tr key={item.id}>
                       <td>
                         <select
+                          aria-label={`RAID type for ${item.title}`}
                           className={`border rounded-lg px-2 py-0.5 text-[11px] font-bold outline-none ${TYPE_STYLES[item.type]}`}
                           value={item.type}
                           onChange={e => updateItem(item.id, { type: e.target.value as RaidType })}
@@ -231,12 +233,14 @@ export function RaidPage() {
                       <td>
                         <input
                           title={item.title}
+                          aria-label={`RAID title: ${item.title}`}
                           className="bg-transparent outline-none text-foreground font-medium w-full text-xs truncate"
                           value={item.title}
                           onChange={e => updateItem(item.id, { title: e.target.value })}
                         />
                         <input
                           title={item.description}
+                          aria-label={`RAID description for ${item.title}`}
                           className="bg-transparent outline-none text-muted-foreground w-full text-[11px] mt-0.5 truncate"
                           placeholder="Add detail…"
                           value={item.description}
@@ -246,6 +250,7 @@ export function RaidPage() {
                       <td>
                         <input
                           title={item.owner}
+                          aria-label={`Owner for ${item.title}`}
                           className="bg-transparent outline-none text-muted-foreground w-20 text-xs truncate"
                           value={item.owner}
                           onChange={e => updateItem(item.id, { owner: e.target.value })}
@@ -255,6 +260,7 @@ export function RaidPage() {
                         {item.type === 'Risk' ? (
                           <input
                             type="number"
+                            aria-label={`Probability percent for ${item.title}`}
                             min={0}
                             max={100}
                             className="bg-secondary border border-input rounded px-1 py-0.5 w-12 text-right text-xs tabular-nums"
@@ -269,6 +275,7 @@ export function RaidPage() {
                         {item.type === 'Risk' ? (
                           <input
                             type="number"
+                            aria-label={`Cost impact for ${item.title}`}
                             min={0}
                             step={5000}
                             className="bg-secondary border border-input rounded px-1 py-0.5 w-20 text-right text-xs tabular-nums"
@@ -279,12 +286,13 @@ export function RaidPage() {
                           <span className="text-muted-foreground/50 text-xs">—</span>
                         )}
                       </td>
-                      <td className="text-right tabular-nums font-bold text-amber-400 text-xs whitespace-nowrap">
-                        {item.type === 'Risk' && item.status !== 'Closed' ? `RM ${formatCurrency(emv)}` : '—'}
+                      <td className="text-right tabular-nums font-bold text-amber-600 dark:text-amber-400 text-xs whitespace-nowrap">
+                        {item.type === 'Risk' && item.status !== 'Closed' && item.status !== 'Mitigated' ? `RM ${formatCurrency(emv)}` : '—'}
                       </td>
                       <td>
                         <input
                           title={item.mitigation}
+                          aria-label={`Mitigation plan for ${item.title}`}
                           className="bg-transparent outline-none text-muted-foreground w-full text-xs truncate"
                           placeholder="Mitigation plan…"
                           value={item.mitigation}
@@ -293,6 +301,7 @@ export function RaidPage() {
                       </td>
                       <td>
                         <select
+                          aria-label={`Status for ${item.title}`}
                           className="bg-secondary border border-input rounded px-2 py-0.5 text-xs"
                           value={item.status}
                           onChange={e => updateItem(item.id, { status: e.target.value as RaidStatus })}
@@ -303,6 +312,7 @@ export function RaidPage() {
                       <td className="text-center">
                         <input
                           type="checkbox"
+                          aria-label={`Include ${item.title} in SOW`}
                           checked={item.include_in_sow}
                           onChange={e => updateItem(item.id, { include_in_sow: e.target.checked })}
                           className="accent-brand-500"
@@ -313,8 +323,9 @@ export function RaidPage() {
                         <button
                           type="button"
                           onClick={() => deleteItem(item.id)}
-                          className="text-muted-foreground hover:text-red-400 transition-colors"
+                          className="text-muted-foreground hover:text-red-500 dark:hover:text-red-400 transition-colors"
                           title="Delete item"
+                          aria-label={`Delete RAID item ${item.title}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

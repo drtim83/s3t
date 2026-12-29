@@ -53,31 +53,60 @@ export function EffortPage() {
     const months = Math.max(1, Math.min(60, Math.round(config.duration_months ?? 12)));
     if (resources.length === 0) {
       const perMonth = Number((targetPM / months).toFixed(2));
+      const effort = Array.from({ length: 60 }, (_, i) => i < months ? perMonth : null);
+      const remainder = Number((targetPM - perMonth * months).toFixed(2));
+      if (months > 0 && effort[months - 1] !== null) {
+        effort[months - 1] = Math.max(0, Number(((effort[months - 1] ?? 0) + remainder).toFixed(2)));
+      }
       setResources(pid, [{
         id: crypto.randomUUID(),
         project_id: pid,
         name: 'Blended Delivery Team',
         code: rateCard[0]?.code ?? '00S36I',
-        effort: Array.from({ length: 60 }, (_, i) => i < months ? perMonth : null),
+        effort,
       }]);
       success('Effort Plan created from WBS', `Created Blended Delivery Team matching ${Math.round(wbsLeafMD).toLocaleString()} MD.`);
     } else if (codedResources.length === 0) {
       warning('Assign a Job Code first', 'Add or assign a valid Rate Card code before syncing Effort with WBS.');
     } else if (effortPlanHours <= 0) {
-      const perCell = Number((targetPM / codedResources.length / months).toFixed(2));
-      setResources(pid, resources.map(r =>
-        r.code && validCodes.has(r.code)
-          ? { ...r, effort: Array.from({ length: 60 }, (_, i) => i < months ? perCell : null) }
-          : r
-      ));
+      const totalCells = codedResources.length * months;
+      const perCell = Number((targetPM / totalCells).toFixed(2));
+      const remainder = Number((targetPM - perCell * totalCells).toFixed(2));
+      const lastCodedId = codedResources[codedResources.length - 1]?.id;
+      setResources(pid, resources.map((r, rIdx) => {
+        if (!r.code || !validCodes.has(r.code)) return r;
+        const isLastCoded = lastCodedId ? r.id === lastCodedId : rIdx === resources.length - 1;
+        const effort = Array.from({ length: 60 }, (_, i) => i < months ? perCell : null);
+        if (isLastCoded && months > 0 && effort[months - 1] !== null) {
+          effort[months - 1] = Math.max(0, Number(((effort[months - 1] ?? 0) + remainder).toFixed(2)));
+        }
+        return { ...r, effort };
+      }));
       success('Effort Plan populated from WBS', `Distributed ${Math.round(wbsLeafMD).toLocaleString()} MD across ${codedResources.length} coded resource(s).`);
     } else {
       const scale = wbsLeafHours / effortPlanHours;
-      setResources(pid, resources.map(r =>
-        r.code && validCodes.has(r.code)
-          ? { ...r, effort: r.effort.map(v => v !== null && v > 0 ? Number((v * scale).toFixed(2)) : v) }
-          : r
-      ));
+      let scaledSum = 0;
+      let lastPos: { resIdx: number; mIdx: number } | null = null;
+      const next = resources.map((r, rIdx) => {
+        if (!r.code || !validCodes.has(r.code)) return r;
+        const effort = r.effort.map((v, mIdx) => {
+          if (v !== null && v > 0) {
+            const sv = Number((v * scale).toFixed(2));
+            scaledSum += sv;
+            lastPos = { resIdx: rIdx, mIdx };
+            return sv;
+          }
+          return v;
+        });
+        return { ...r, effort };
+      });
+      if (lastPos) {
+        const { resIdx, mIdx } = lastPos;
+        const remainder = Number((targetPM - scaledSum).toFixed(2));
+        const cur = next[resIdx].effort[mIdx] ?? 0;
+        next[resIdx].effort[mIdx] = Math.max(0, Number((cur + remainder).toFixed(2)));
+      }
+      setResources(pid, next);
       success('Effort Plan synced to WBS', `Scaled coded resource allocations to match ${Math.round(wbsLeafMD).toLocaleString()} MD.`);
     }
   };
@@ -96,7 +125,7 @@ export function EffortPage() {
       (_, i) => next[resIdx].effort[i] ?? null
     );
     const parsed = val === '' ? null : parseFloat(val);
-    padded[mIdx] = parsed !== null && !Number.isFinite(parsed) ? null : parsed;
+    padded[mIdx] = parsed !== null && !Number.isFinite(parsed) ? null : parsed === null ? null : Math.max(0, parsed);
     next[resIdx] = {
       ...next[resIdx],
       effort: padded,
@@ -170,9 +199,9 @@ export function EffortPage() {
         }`}>
           <div className="flex items-center gap-2.5 text-xs">
             {variancePct <= 0.02 ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             )}
             <span className="text-foreground">
               <strong>WBS ↔ Effort Reconciliation:</strong>{' '}
@@ -181,7 +210,7 @@ export function EffortPage() {
               Effort Plan: <span className="font-mono font-semibold">{Math.round(effortPlanMD).toLocaleString()} MD</span>
               {' · '}
               Variance:{' '}
-              <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-400' : 'text-amber-400'}`}>
+              <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                 {roundedMdVar > 0 ? '+' : ''}{roundedMdVar.toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
               </span>
               {uncodedMD > 0 && (
@@ -225,10 +254,16 @@ export function EffortPage() {
             <tbody>
               {resources.map((res, idx) => {
                 const totalPM = (res.effort as (number | null)[]).reduce((s: number, v) => s + (v ?? 0), 0);
+                const hiddenMonthsPM = (res.effort as (number | null)[]).slice(numMonths).reduce((s: number, v) => s + (v ?? 0), 0);
                 return (
                   <tr key={res.id ?? idx} className="border-b border-border hover:bg-muted/50 group transition-colors">
                     <td className="px-2 py-2 text-center text-muted-foreground/80 sticky left-0 z-20 bg-card group-hover:bg-muted border-r border-border w-10 min-w-[40px] max-w-[40px]">
-                      <button onClick={() => deleteResource(idx)} className="text-gray-600 hover:text-red-400 transition-colors">
+                      <button
+                        type="button"
+                        aria-label={`Delete resource ${res.name || idx + 1}`}
+                        onClick={() => deleteResource(idx)}
+                        className="text-muted-foreground hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                      >
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </td>
@@ -269,10 +304,11 @@ export function EffortPage() {
                           aria-label={`Resource ${idx + 1} ${field}`}
                           type="number"
                           step="100"
+                          min="0"
                           className="w-full bg-transparent text-center outline-none text-muted-foreground focus:text-foreground tabular-nums"
                           value={res[field] ?? ''}
                           placeholder="0"
-                          onChange={e => updateResource(idx, { [field]: parseFloat(e.target.value) || 0 })}
+                          onChange={e => updateResource(idx, { [field]: Math.max(0, parseFloat(e.target.value) || 0) })}
                         />
                       </td>
                     ))}
@@ -288,9 +324,8 @@ export function EffortPage() {
                             type="number"
                             step="0.1"
                             min="0"
-                            max="2"
                             className={`w-full bg-transparent text-center outline-none tabular-nums transition-colors
-                              ${isOver ? 'text-red-400 font-bold' : 'text-foreground/80'}
+                              ${isOver ? 'text-red-600 dark:text-red-400 font-bold' : 'text-foreground/80'}
                               focus:bg-brand-500/10 rounded`}
                             value={val == null ? '' : val}
                             onChange={e => updateEffort(idx, i, e.target.value)}
@@ -300,6 +335,11 @@ export function EffortPage() {
                     })}
                     <td className="px-3 py-2 text-center font-bold text-emerald-700 dark:text-emerald-300 tabular-nums sticky right-0 z-20 bg-emerald-50 dark:bg-emerald-950 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900 border-l border-emerald-500/30 shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.2)]">
                       {formatPM(totalPM as number)}
+                      {hiddenMonthsPM > 0 && (
+                        <span className="block text-[9px] font-semibold text-amber-600 dark:text-amber-400" title={`${hiddenMonthsPM.toFixed(2)} PM allocated beyond the ${numMonths}M display window`}>
+                          +{hiddenMonthsPM.toFixed(1)} hidden
+                        </span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -312,8 +352,8 @@ export function EffortPage() {
                 <td colSpan={3} className="px-4 py-2.5 text-right text-[10px] uppercase tracking-widest text-muted-foreground/80 sticky left-0 z-30 bg-secondary border-r border-border shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]">Month Totals</td>
                 <td colSpan={4} className="bg-secondary border-r border-border" />
                 {monthTotals.map((total, i) => (
-                  <td key={i} className="px-2 py-2.5 text-center tabular-nums border-r border-border text-brand-300">
-                    {total > 0 ? total.toFixed(1) : <span className="text-gray-600">—</span>}
+                  <td key={i} className="px-2 py-2.5 text-center tabular-nums border-r border-border text-brand-600 dark:text-brand-300">
+                    {total > 0 ? total.toFixed(1) : <span className="text-muted-foreground/50">—</span>}
                   </td>
                 ))}
                 <td className="px-3 py-2.5 text-center tabular-nums text-emerald-700 dark:text-emerald-300 sticky right-0 z-30 bg-emerald-100 dark:bg-emerald-950 border-l border-emerald-500/30 shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.2)]">

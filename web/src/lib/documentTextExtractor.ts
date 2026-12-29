@@ -52,14 +52,25 @@ export async function extractDocumentText(file: File): Promise<string> {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array' });
       const parts: string[] = [];
-      for (const sheetName of wb.SheetNames) {
+      wb.SheetNames.forEach((sheetName, idx) => {
+        const meta = wb.Workbook?.Sheets?.[idx];
+        if (meta && meta.Hidden) return;
         const ws = wb.Sheets[sheetName];
-        if (!ws) continue;
-        const csv = XLSX.utils.sheet_to_csv(ws, { blankrows: false });
-        if (csv.trim()) {
-          parts.push(`=== Sheet: ${sheetName} ===\n${csv.trim()}`);
+        if (!ws) return;
+        const rawCsv = XLSX.utils.sheet_to_csv(ws, { blankrows: false });
+        const cleanedLines = rawCsv
+          .split('\n')
+          .map(line =>
+            line
+              .replace(/#(VALUE|REF|NAME\?|DIV\/0|N\/A|NUM)!?/gi, '')
+              .replace(/,+$/, '')
+              .trimEnd()
+          )
+          .filter(line => line.replace(/,/g, '').trim().length > 0);
+        if (cleanedLines.length > 0) {
+          parts.push(`=== Sheet: ${sheetName} ===\n${cleanedLines.join('\n')}`);
         }
-      }
+      });
       return normalizeText(parts.join('\n\n')) || `[No tabular rows found in ${file.name}.]`;
     }
 
@@ -109,6 +120,25 @@ function mapBoQCategory(raw: string): ExpenseItem['category'] {
   return 'Other';
 }
 
+function parseFlexibleDate(val: unknown, fallback: string): string {
+  if (typeof val === 'number' && Number.isFinite(val) && val > 20000 && val < 90000) {
+    // Excel serial date (days since 1899-12-30)
+    const utcMs = Math.round((val - 25569) * 86400 * 1000);
+    const d = new Date(utcMs);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().split('T')[0];
+  }
+  const s = String(val ?? '').trim();
+  if (!s) return fallback;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}$/.test(s)) return `${s}-01`;
+  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
+  if (dmy) {
+    const [, dd, mm, yyyy] = dmy;
+    return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+  }
+  return fallback;
+}
+
 function parseNumber(val: unknown): number {
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   if (typeof val === 'string') {
@@ -144,7 +174,7 @@ function parseSheetBoQRows(
         !/^(item\s*no\.?|bil\.?|no\.?|s\/n|#)$/.test(h)
     );
     const hasMoney = raw.some(h =>
-      /(cost|sell|price|harga|jumlah|kos|amount|revenue|tcv|quoted)/.test(h)
+      /(cost|sell|price|harga|jumlah|kos|amount|revenue|tcv|quoted|\by1\b|\byear\s*1\b|\btahun\s*1\b)/.test(h)
     );
     if (hasDesc && hasMoney) {
       headerIdx = r;
@@ -165,6 +195,11 @@ function parseSheetBoQRows(
   const catIdx = headers.findIndex(h => /(category|type|group|kategori)/.test(h));
   const qtyIdx = headers.findIndex(h => /(^qty$|quantity|kuantiti)/.test(h));
   const dateIdx = headers.findIndex(h => /(date|month|tarikh)/.test(h));
+  const marginPctIdx = headers.findIndex(h => /(margin\s*%|margin\s*pct|margin\s*percent|markup)/.test(h));
+  const yearCols = [1, 2, 3, 4, 5].map(y =>
+    headers.findIndex(h => new RegExp(`(^|\\b)(y${y}|year\\s*${y}|tahun\\s*${y})(\\b|$)`, 'i').test(h))
+  );
+  const hasYearCols = yearCols.some(i => i !== -1);
 
   // Match cost FIRST (prefer specific phrases so "Cost Price" never collides with Sell)
   let costIdx = headers.findIndex(h =>
@@ -189,7 +224,7 @@ function parseSheetBoQRows(
     (h, i) => i !== costIdx && i !== sellIdx && /(harga\s*seunit|unit\s*price)/.test(h)
   );
 
-  if (costIdx === -1 && sellIdx === -1) return [];
+  if (costIdx === -1 && sellIdx === -1 && !hasYearCols) return [];
 
   const fallbackCat = inferCategoryFromSheet(sheetName);
   const items: Omit<ExpenseItem, 'id' | 'project_id'>[] = [];
@@ -205,18 +240,41 @@ function parseSheetBoQRows(
     const qtyRaw = qtyIdx !== -1 ? parseNumber(row[qtyIdx]) : 1;
     const qty = qtyRaw > 0 ? qtyRaw : 1;
 
+    const yearlyCosts = hasYearCols
+      ? yearCols.map(idx => (idx !== -1 ? Math.max(0, Math.round(parseNumber(row[idx]))) : 0))
+      : undefined;
+    const yearlySum = yearlyCosts ? yearlyCosts.reduce((s, v) => s + v, 0) : 0;
+
     const rawCost = costIdx !== -1 ? parseNumber(row[costIdx]) : 0;
     const rawSell = sellIdx !== -1 ? parseNumber(row[sellIdx]) : 0;
     const rawUnitPrice = unitPriceIdx !== -1 ? parseNumber(row[unitPriceIdx]) : 0;
+    const rawMarginCell = marginPctIdx !== -1 ? row[marginPctIdx] : '';
+    const hasMarginCell = rawMarginCell !== '' && rawMarginCell !== null && rawMarginCell !== undefined;
+    const rawMarginPct = hasMarginCell ? parseNumber(rawMarginCell) : NaN;
+    const scaledMargin =
+      Number.isFinite(rawMarginPct) &&
+      !String(rawMarginCell).includes('%') &&
+      Math.abs(rawMarginPct) > 0 &&
+      Math.abs(rawMarginPct) < 1
+        ? rawMarginPct * 100
+        : rawMarginPct;
+    const marginPctNorm =
+      Number.isFinite(scaledMargin) && scaledMargin > -200 && scaledMargin < 99
+        ? scaledMargin
+        : undefined;
 
-    let cost = rawCost;
+    let cost = rawCost > 0 ? rawCost : yearlySum;
     let sell: number;
 
     if (costIdx === -1 && sellIdx !== -1) {
       sell = rawSell > 0 ? rawSell : rawUnitPrice > 0 ? rawUnitPrice * qty : 0;
-      cost = sell > 0 ? Math.round(sell * 0.8) : 0;
+      cost = sell > 0 ? Math.round(sell * (marginPctNorm !== undefined ? 1 - marginPctNorm / 100 : 0.8)) : 0;
+    } else if (rawSell > 0) {
+      sell = rawSell;
+    } else if (cost > 0 && marginPctNorm !== undefined && marginPctNorm < 95) {
+      sell = Math.round(cost / (1 - marginPctNorm / 100));
     } else {
-      sell = rawSell > 0 ? rawSell : rawCost > 0 ? Math.round(rawCost * 1.25) : 0;
+      sell = cost > 0 ? Math.round(cost * 1.25) : 0;
     }
 
     if (cost <= 0 && sell <= 0) continue;
@@ -224,8 +282,18 @@ function parseSheetBoQRows(
     const catRaw = catIdx !== -1 ? String(row[catIdx] ?? '').trim() : '';
     const category = catRaw ? mapBoQCategory(catRaw) : fallbackCat;
 
-    const dateRaw = dateIdx !== -1 ? String(row[dateIdx] ?? '').trim() : '';
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : today;
+    const date = dateIdx !== -1 ? parseFlexibleDate(row[dateIdx], today) : today;
+    const derivedMarginPct = marginPctNorm !== undefined
+      ? Number(marginPctNorm.toFixed(1))
+      : (sell > 0 ? Number((((sell - cost) / sell) * 100).toFixed(1)) : 20);
+
+    // Trim trailing zero years so Procurement page auto-sizes to project years cleanly
+    let trimmedYears: number[] | undefined;
+    if (yearlyCosts && yearlySum > 0) {
+      let lastNonZero = yearlyCosts.length - 1;
+      while (lastNonZero > 0 && yearlyCosts[lastNonZero] === 0) lastNonZero--;
+      trimmedYears = yearlyCosts.slice(0, lastNonZero + 1);
+    }
 
     items.push({
       description,
@@ -233,6 +301,8 @@ function parseSheetBoQRows(
       cost: Math.round(cost),
       sell: Math.round(sell),
       date,
+      margin_pct: derivedMarginPct,
+      ...(trimmedYears ? { yearly_costs: trimmedYears } : {}),
     });
   }
 
@@ -250,8 +320,9 @@ export async function parseBoQSpreadsheet(
   const isSummarySheet = (name: string) =>
     /(ringkasan|summary|jadual\s+pembayaran|payment\s+schedule)/i.test(name);
 
-  const detailSheets = wb.SheetNames.filter(n => !isSummarySheet(n));
-  const summarySheets = wb.SheetNames.filter(n => isSummarySheet(n));
+  const visibleSheets = wb.SheetNames.filter((_, idx) => !wb.Workbook?.Sheets?.[idx]?.Hidden);
+  const detailSheets = visibleSheets.filter(n => !isSummarySheet(n));
+  const summarySheets = visibleSheets.filter(n => isSummarySheet(n));
 
   const detailItems: Omit<ExpenseItem, 'id' | 'project_id'>[] = [];
   for (const name of detailSheets) {

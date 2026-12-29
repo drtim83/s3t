@@ -1,4 +1,4 @@
-import { Wallet, Plus, Trash2, Sparkles, TrendingDown, CheckCircle2 } from 'lucide-react';
+import { Wallet, Plus, Trash2, Sparkles, TrendingDown, CheckCircle2, AlertTriangle } from 'lucide-react';
 import {
   ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ReferenceLine, ResponsiveContainer,
@@ -41,14 +41,31 @@ export function MilestonesPage() {
   const totals = calcTotals(calcRes, expenses, config.risk_reserve ?? 0);
   const cashflow = calcCashflowSchedule(milestones, resources, expenses, config, rateCard);
 
+  const clampMonth = (m: number) => Math.max(1, Math.min(duration, Math.round(m)));
+
+  const distributeMonths = (fractions: number[]): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < fractions.length; i++) {
+      if (i === fractions.length - 1) {
+        out.push(duration);
+      } else {
+        const raw = clampMonth(fractions[i] * duration);
+        const prev = i > 0 ? out[i - 1] : 1;
+        out.push(Math.max(prev, Math.min(duration, raw)));
+      }
+    }
+    return out;
+  };
+
   const applyPreset = (preset: 'standard' | 'quarterly' | 'multiwave') => {
     let next: PaymentMilestone[];
     if (preset === 'standard') {
+      const ms = distributeMonths([1 / duration, 0.3, 0.75, 1]);
       next = [
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Kickoff & Mobilization', phase: 'Discovery', billing_month: 1, percentage: 20, status: 'planned', deliverable: 'Signed Charter & Project Plan' },
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Architecture & Design Sign-Off', phase: 'Design', billing_month: Math.max(2, Math.round(duration * 0.3)), percentage: 30, status: 'planned', deliverable: 'Approved Target Architecture' },
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Build Complete & UAT Sign-Off', phase: 'Build / UAT', billing_month: Math.max(3, Math.round(duration * 0.75)), percentage: 30, status: 'planned', deliverable: 'UAT Acceptance Certificate' },
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Go-Live & Handover', phase: 'Cutover', billing_month: duration, percentage: 20, status: 'planned', deliverable: 'Production Sign-Off & Runbooks' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Kickoff & Mobilization', phase: 'Discovery', billing_month: ms[0], percentage: 20, status: 'planned', deliverable: 'Signed Charter & Project Plan' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Architecture & Design Sign-Off', phase: 'Design', billing_month: ms[1], percentage: 30, status: 'planned', deliverable: 'Approved Target Architecture' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Build Complete & UAT Sign-Off', phase: 'Build / UAT', billing_month: ms[2], percentage: 30, status: 'planned', deliverable: 'UAT Acceptance Certificate' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Go-Live & Handover', phase: 'Cutover', billing_month: ms[3], percentage: 20, status: 'planned', deliverable: 'Production Sign-Off & Runbooks' },
       ];
     } else if (preset === 'quarterly') {
       const quarters = Math.max(1, Math.ceil(duration / 3));
@@ -61,20 +78,21 @@ export function MilestonesPage() {
           project_id: pid,
           name: `Q${i + 1} Progress Billing`,
           phase: `Quarter ${i + 1}`,
-          billing_month: Math.min(duration, (i + 1) * 3),
+          billing_month: clampMonth((i + 1) * 3),
           percentage: pct,
           status: 'planned' as const,
           deliverable: `Q${i + 1} Status & Deliverable Pack`,
         };
       });
     } else {
+      const ms = distributeMonths([1 / duration, 0.18, 0.33, 0.55, 0.78, 1]);
       next = [
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Program Mobilization', phase: 'Year 1', billing_month: 1, percentage: 15, status: 'planned', deliverable: 'Charter & Mobilization' },
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Landing Zone & Architecture', phase: 'Year 1', billing_month: Math.max(2, Math.round(duration * 0.18)), percentage: 15, status: 'planned', deliverable: 'Landing Zone Sign-Off' },
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Wave 1 Go-Live', phase: 'Year 1', billing_month: Math.max(3, Math.round(duration * 0.33)), percentage: 15, status: 'planned', deliverable: 'Wave 1 Acceptance' },
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Wave 2 Core Cutover', phase: 'Year 2', billing_month: Math.max(4, Math.round(duration * 0.55)), percentage: 20, status: 'planned', deliverable: 'Wave 2 Reconciliation' },
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Wave 3 & Regulatory Sign-Off', phase: 'Year 2–3', billing_month: Math.max(5, Math.round(duration * 0.78)), percentage: 20, status: 'planned', deliverable: 'Audit Evidence Pack' },
-        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Final Decommission & Hypercare', phase: 'Year 3', billing_month: duration, percentage: 15, status: 'planned', deliverable: 'BAU Handover Certificate' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Program Mobilization', phase: 'Year 1', billing_month: ms[0], percentage: 15, status: 'planned', deliverable: 'Charter & Mobilization' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Landing Zone & Architecture', phase: 'Year 1', billing_month: ms[1], percentage: 15, status: 'planned', deliverable: 'Landing Zone Sign-Off' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Wave 1 Go-Live', phase: 'Year 1', billing_month: ms[2], percentage: 15, status: 'planned', deliverable: 'Wave 1 Acceptance' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Wave 2 Core Cutover', phase: 'Year 2', billing_month: ms[3], percentage: 20, status: 'planned', deliverable: 'Wave 2 Reconciliation' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Wave 3 & Regulatory Sign-Off', phase: 'Year 2–3', billing_month: ms[4], percentage: 20, status: 'planned', deliverable: 'Audit Evidence Pack' },
+        { id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: pid, name: 'Final Decommission & Hypercare', phase: 'Year 3', billing_month: ms[5], percentage: 15, status: 'planned', deliverable: 'BAU Handover Certificate' },
       ];
     }
     setMilestones(pid, next);
@@ -143,10 +161,10 @@ export function MilestonesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className={`text-xs font-bold px-2.5 py-1 rounded-full border inline-flex items-center gap-1 ${
             isBalanced
-              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-              : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
           }`}>
-            <CheckCircle2 className="w-3.5 h-3.5" />
+            {isBalanced ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
             Scheduled: {cashflow.totalMilestonePct.toFixed(1)}%
           </span>
           <button type="button" onClick={addMilestone} className="btn-primary btn-sm">
@@ -169,19 +187,25 @@ export function MilestonesPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-5">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Billed (Cash In)</p>
-          <p className="text-2xl font-black text-emerald-400 mt-1 tabular-nums">RM {formatCurrency(cashflow.totalIn)}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">Contract TCV: RM {formatCurrency(totals.revenue)}</p>
+          <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+            {cashflow.totalIn === 0 ? 'RM 0' : `RM ${formatCurrency(cashflow.totalIn)}`}
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+            Contract TCV: {totals.revenue === 0 ? 'RM 0' : `RM ${formatCurrency(totals.revenue)}`}
+          </p>
         </div>
         <div className="card p-5">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Total Cost Burn (Cash Out)</p>
-          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">RM {formatCurrency(cashflow.totalOut)}</p>
+          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">
+            {cashflow.totalOut === 0 ? 'RM 0' : `RM ${formatCurrency(cashflow.totalOut)}`}
+          </p>
           <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">Incl. {((config.risk_reserve ?? 0) * 100).toFixed(1)}% risk reserve</p>
         </div>
         <div className="card p-5">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400 flex items-center gap-1">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400 flex items-center gap-1">
             <TrendingDown className="w-3.5 h-3.5" /> Peak Working-Capital Deficit
           </p>
-          <p className={`text-2xl font-black mt-1 tabular-nums ${cashflow.peakDeficit < 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+          <p className={`text-2xl font-black mt-1 tabular-nums ${cashflow.peakDeficit < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
             {cashflow.peakDeficit < 0 ? `-RM ${formatCurrency(Math.abs(cashflow.peakDeficit))}` : 'RM 0'}
           </p>
           <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -190,8 +214,10 @@ export function MilestonesPage() {
         </div>
         <div className="card p-5">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Cash-Positive Break-Even</p>
-          <p className="text-2xl font-black text-brand-400 mt-1">{cashflow.breakEvenMonthLabel}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">Ending Net: RM {formatCurrency(cashflow.netCash)}</p>
+          <p className="text-2xl font-black text-brand-600 dark:text-brand-400 mt-1">{cashflow.breakEvenMonthLabel}</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+            Ending Net: {cashflow.netCash === 0 ? 'RM 0' : `RM ${formatCurrency(cashflow.netCash)}`}
+          </p>
         </div>
       </div>
 
@@ -258,6 +284,7 @@ export function MilestonesPage() {
                     <tr key={m.id}>
                       <td>
                         <input
+                          aria-label={`Milestone name: ${m.name}`}
                           className="bg-transparent outline-none text-foreground font-medium w-full text-sm"
                           value={m.name}
                           onChange={e => updateMilestone(m.id, { name: e.target.value })}
@@ -265,6 +292,7 @@ export function MilestonesPage() {
                       </td>
                       <td>
                         <input
+                          aria-label={`Milestone phase for ${m.name}`}
                           className="bg-transparent outline-none text-muted-foreground w-24 text-xs"
                           value={m.phase}
                           onChange={e => updateMilestone(m.id, { phase: e.target.value })}
@@ -272,6 +300,7 @@ export function MilestonesPage() {
                       </td>
                       <td>
                         <input
+                          aria-label={`Acceptance deliverable for ${m.name}`}
                           className="bg-transparent outline-none text-muted-foreground w-full text-xs"
                           value={m.deliverable ?? ''}
                           placeholder="Deliverable criteria…"
@@ -282,11 +311,12 @@ export function MilestonesPage() {
                         <div className="inline-flex items-center gap-1.5">
                           <input
                             type="number"
+                            aria-label={`Billing month for ${m.name}`}
                             min={1}
-                            max={60}
+                            max={duration}
                             className="bg-secondary border border-input rounded px-1.5 py-0.5 w-14 text-center text-xs tabular-nums"
                             value={m.billing_month}
-                            onChange={e => updateMilestone(m.id, { billing_month: Math.max(1, parseInt(e.target.value) || 1) })}
+                            onChange={e => updateMilestone(m.id, { billing_month: clampMonth(parseInt(e.target.value) || 1) })}
                           />
                           <span className="text-[10px] text-muted-foreground whitespace-nowrap">
                             {getMonthLabel(startDate, Math.max(0, m.billing_month - 1))}
@@ -296,19 +326,21 @@ export function MilestonesPage() {
                       <td className="text-right">
                         <input
                           type="number"
+                          aria-label={`Percentage share for ${m.name}`}
                           min={0}
                           max={100}
                           step={0.5}
                           className="bg-secondary border border-input rounded px-2 py-0.5 w-16 text-right text-xs tabular-nums"
                           value={m.percentage}
-                          onChange={e => updateMilestone(m.id, { percentage: Math.max(0, parseFloat(e.target.value) || 0) })}
+                          onChange={e => updateMilestone(m.id, { percentage: Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)) })}
                         />
                       </td>
                       <td className="text-right tabular-nums font-semibold text-foreground">
-                        RM {formatCurrency(amount)}
+                        {amount === 0 ? 'RM 0' : `RM ${formatCurrency(amount)}`}
                       </td>
                       <td>
                         <select
+                          aria-label={`Status for ${m.name}`}
                           className="bg-secondary border border-input rounded px-2 py-0.5 text-xs capitalize"
                           value={m.status}
                           onChange={e => updateMilestone(m.id, { status: e.target.value as PaymentMilestone['status'] })}
@@ -320,8 +352,9 @@ export function MilestonesPage() {
                         <button
                           type="button"
                           onClick={() => removeMilestone(m.id)}
-                          className="text-muted-foreground hover:text-red-400 transition-colors"
+                          className="text-muted-foreground hover:text-red-500 dark:hover:text-red-400 transition-colors"
                           title="Delete milestone"
+                          aria-label={`Delete milestone ${m.name}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

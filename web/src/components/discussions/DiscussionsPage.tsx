@@ -203,7 +203,7 @@ export function DiscussionsPage() {
               onClick={() => setSelectedId(el.id)}
               className={`w-full flex items-center text-left px-3 py-2.5 rounded-xl text-sm transition-all duration-200 min-w-0 ${
                 effectiveSelectedId === el.id
-                  ? 'bg-brand-600/20 text-brand-300 border border-brand-500/30'
+                  ? 'bg-brand-600/15 text-brand-700 dark:text-brand-300 border border-brand-500/30 font-medium'
                   : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
               }`}
               title={`${el.wbs_code} ${el.name}`}

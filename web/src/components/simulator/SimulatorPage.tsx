@@ -188,14 +188,20 @@ export function SimulatorPage() {
 
   const applyTermsToProject = () => {
     if (!pid) return;
+    const nextDisc = simConfig.global_discount ?? 0;
+    const nextAllow = simConfig.global_allowance ?? 0;
+    const nextRisk = simConfig.risk_reserve ?? 0;
+    const nextKey = `${pid}|${nextDisc}|${nextAllow}|${nextRisk}|${config.contract_type ?? ''}`;
     updateConfig(pid, {
-      global_discount: simConfig.global_discount ?? 0,
-      global_allowance: simConfig.global_allowance ?? 0,
-      risk_reserve: simConfig.risk_reserve ?? 0,
+      global_discount: nextDisc,
+      global_allowance: nextAllow,
+      risk_reserve: nextRisk,
     });
+    // Preserve simulation-only stress-test variables (overrun, cost shift, T&M) across the configKey update
+    setSimState(prev => ({ ...prev, key: nextKey }));
     success(
       'Commercial terms applied',
-      `Updated discount (${((simConfig.global_discount ?? 0) * 100).toFixed(1)}%), allowance (${((simConfig.global_allowance ?? 0) * 100).toFixed(1)}%), and risk reserve (${((simConfig.risk_reserve ?? 0) * 100).toFixed(1)}%).`
+      `Saved Discount (${(nextDisc * 100).toFixed(1)}%), Allowance (${(nextAllow * 100).toFixed(1)}%) & Risk Reserve (${(nextRisk * 100).toFixed(1)}%). Overrun/Cost Shift/mode stay simulation-only.`
     );
   };
 
@@ -343,8 +349,8 @@ export function SimulatorPage() {
               />
               <Slider
                 label="Global Allowance"
-                valueLabel={`${((simConfig.global_allowance ?? 0) * 100).toFixed(1)}%`}
-                value={simConfig.global_allowance ?? 0} min={0} max={0.5} step={0.005}
+                valueLabel={`${((simConfig.global_allowance ?? 0) * 100).toFixed(2)}%`}
+                value={simConfig.global_allowance ?? 0} min={0} max={0.5} step={0.0001}
                 color="#10b981"
                 onChange={v => setSimConfig(s => ({ ...s, global_allowance: v }))}
               />
@@ -383,7 +389,7 @@ export function SimulatorPage() {
           </div>
 
           <div className="glass p-5 space-y-2">
-            <p className="text-[10px] font-bold text-amber-400 uppercase tracking-widest flex items-center gap-1.5">
+            <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest flex items-center gap-1.5">
               <ShieldAlert className="w-3.5 h-3.5" /> Risk Reserve Buffer
             </p>
             <p className="text-lg font-black text-foreground tabular-nums">
@@ -402,12 +408,12 @@ export function SimulatorPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="card p-6 flex flex-col gap-3">
               <p className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest">Simulated Revenue</p>
-              <p className="text-4xl font-black text-brand-400 tracking-tighter tabular-nums">
+              <p className="text-4xl font-black text-brand-600 dark:text-brand-400 tracking-tighter tabular-nums">
                 RM {formatCurrency(simTotals.revenue)}
               </p>
               <div className="flex items-center justify-between text-xs pt-2 border-t border-border">
                 <span className="text-muted-foreground/80">Delta from baseline</span>
-                <span className={`font-bold tabular-nums ${revDelta >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                <span className={`font-bold tabular-nums ${revDelta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                   {revDelta === 0 ? 'RM -' : `${revDeltaPrefix}RM ${formatCurrency(Math.abs(revDelta))}`}
                 </span>
               </div>
@@ -415,7 +421,7 @@ export function SimulatorPage() {
 
             <div className="card p-6 flex flex-col gap-3">
               <p className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest">Simulated Margin (incl. Risk)</p>
-              <p className={`text-4xl font-black tracking-tighter tabular-nums ${simMarginPct >= 0.3 ? 'text-emerald-400' : simMarginPct >= 0.15 ? 'text-amber-400' : 'text-red-400'}`}>
+              <p className={`text-4xl font-black tracking-tighter tabular-nums ${simMarginPct >= 0.3 ? 'text-emerald-600 dark:text-emerald-400' : simMarginPct >= 0.15 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                 {formatPercent(simMarginPct)}
               </p>
               <div className="pt-2 border-t border-border">
@@ -425,7 +431,7 @@ export function SimulatorPage() {
                     style={{ width: `${Math.max(0, Math.min(100, simMarginPct * 100))}%` }}
                   />
                 </div>
-                <p className={`text-xs mt-1.5 font-bold ${margDelta >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                <p className={`text-xs mt-1.5 font-bold ${margDelta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                   {margDelta >= 0 ? '▲' : '▼'} {formatPercent(Math.abs(margDelta))} vs baseline · RM {formatCurrency(simTotals.margin)}
                 </p>
               </div>
@@ -441,7 +447,7 @@ export function SimulatorPage() {
               <p className="text-[11px] text-muted-foreground tabular-nums">
                 {simTotals.pm.toFixed(1)} PM · {Math.round(simTotals.hours).toLocaleString()} hrs
                 {Math.round(mdDelta) !== 0 && (
-                  <span className={`ml-1.5 font-semibold ${mdDelta > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                  <span className={`ml-1.5 font-semibold ${mdDelta > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                     ({mdDelta > 0 ? '+' : ''}{Math.round(mdDelta).toLocaleString()} MD)
                   </span>
                 )}
@@ -473,7 +479,7 @@ export function SimulatorPage() {
             <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={comparisonData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.04)" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="name" fontSize={10} tick={{ fill: '#9ca3af' }} />
                   <YAxis fontSize={9} tick={{ fill: '#6b7280' }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v: unknown) => `RM ${Number(v).toLocaleString()}`} />
@@ -515,7 +521,7 @@ export function SimulatorPage() {
                       <td className="text-right tabular-nums text-muted-foreground">RM {formatCurrency(res.sell * 8)}</td>
                       <td className="text-right tabular-nums">{formatCurrency(res.revenue)}</td>
                       <td className="text-right tabular-nums text-foreground">{formatCurrency(res.margin)}</td>
-                      <td className={`text-right tabular-nums font-bold ${res.marginPct >= 0.4 ? 'text-emerald-400' : res.marginPct >= 0.2 ? 'text-amber-400' : 'text-red-400'}`}>
+                      <td className={`text-right tabular-nums font-bold ${res.marginPct >= 0.4 ? 'text-emerald-600 dark:text-emerald-400' : res.marginPct >= 0.2 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                         {formatPercent(res.marginPct)}
                       </td>
                     </tr>

@@ -33,8 +33,9 @@ export function RatesPage() {
   };
 
   const addRole = () => {
-    setRateCard(pid, [...rateCard, {
-      code: `NEW-${Date.now().toString().slice(-4)}`,
+    const fresh = useEngagementStore.getState().getRateCard(pid);
+    setRateCard(pid, [...fresh, {
+      code: `NEW-${crypto.randomUUID().slice(0, 4).toUpperCase()}`,
       title: 'New Role',
       category: 'Technology',
       list_price: 0,
@@ -105,14 +106,16 @@ export function RatesPage() {
             </thead>
             <tbody>
               {filtered.map((item, i) => {
+                const isLossNoPrice = item.list_price <= 0 && item.cost_price > 0;
                 const margin = item.list_price > 0 ? (item.list_price - item.cost_price) / item.list_price : 0;
                 return (
                   <tr key={item.code}>
                     <td>
-                      <span className="font-mono text-brand-400 text-xs font-bold">{item.code}</span>
+                      <span className="font-mono text-brand-600 dark:text-brand-400 text-xs font-bold">{item.code}</span>
                     </td>
                     <td>
                       <input
+                        aria-label={`Role title for ${item.code}`}
                         className="bg-transparent border-b border-transparent hover:border-input focus:border-brand-500 outline-none text-foreground text-sm w-full transition-colors py-0.5"
                         value={item.title}
                         onChange={e => update(i, 'title', e.target.value)}
@@ -120,6 +123,7 @@ export function RatesPage() {
                     </td>
                     <td>
                       <select
+                        aria-label={`Category for ${item.code}`}
                         className="bg-secondary border border-input rounded-lg px-2 py-1 text-xs text-foreground outline-none focus:border-brand-500"
                         value={item.category}
                         onChange={e => update(i, 'category', e.target.value)}
@@ -129,31 +133,37 @@ export function RatesPage() {
                     </td>
                     <td className="text-right">
                       <input
+                        aria-label={`List price for ${item.code}`}
                         type="number"
+                        min="0"
                         step="0.01"
                         className="bg-secondary border border-border rounded-lg px-2 py-1 text-xs text-right text-foreground outline-none focus:border-brand-500 w-24 tabular-nums"
                         value={item.list_price}
-                        onChange={e => update(i, 'list_price', parseFloat(e.target.value) || 0)}
+                        onChange={e => update(i, 'list_price', Math.max(0, parseFloat(e.target.value) || 0))}
                       />
                     </td>
                     <td className="text-right">
                       <input
+                        aria-label={`Cost price for ${item.code}`}
                         type="number"
+                        min="0"
                         step="0.01"
                         className="bg-secondary border border-border rounded-lg px-2 py-1 text-xs text-right text-foreground outline-none focus:border-brand-500 w-24 tabular-nums"
                         value={item.cost_price}
-                        onChange={e => update(i, 'cost_price', parseFloat(e.target.value) || 0)}
+                        onChange={e => update(i, 'cost_price', Math.max(0, parseFloat(e.target.value) || 0))}
                       />
                     </td>
                     <td className="text-right">
-                      <span className={`font-bold text-sm tabular-nums ${margin >= 0.4 ? 'text-emerald-400' : margin >= 0.2 ? 'text-amber-400' : 'text-red-400'}`}>
-                        {formatPercent(margin)}
+                      <span className={`font-bold text-sm tabular-nums ${isLossNoPrice ? 'text-red-600 dark:text-red-400' : margin >= 0.4 ? 'text-emerald-600 dark:text-emerald-400' : margin >= 0.2 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
+                        {isLossNoPrice ? 'Loss' : formatPercent(margin)}
                       </span>
                     </td>
                     <td className="text-center">
                       <button
+                        type="button"
+                        aria-label={`Delete role ${item.code}`}
                         onClick={() => deleteRole(item.code)}
-                        className="text-gray-600 hover:text-red-400 transition-colors p-1"
+                        className="text-muted-foreground hover:text-red-600 dark:hover:text-red-400 transition-colors p-1"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

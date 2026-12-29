@@ -18,21 +18,27 @@ export function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
+    setErrors((prev) => ({ ...prev, [k]: '' }));
+  };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!form.name)               errs.name     = 'Full name is required';
-    if (!form.email)              errs.email    = 'Email is required';
-    if (form.password.length < 8) errs.password = 'Password must be at least 8 characters';
-    if (form.password !== form.confirm) errs.confirm = 'Passwords do not match';
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const pw = form.password;
+    if (!name)                    errs.name     = 'Full name is required';
+    if (!email)                   errs.email    = 'Email is required';
+    if (pw.trim().length < 8)     errs.password = 'Password must be at least 8 non-space characters';
+    if (pw !== form.confirm)      errs.confirm  = 'Passwords do not match';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
 
     setLoading(true);
     try {
-      await signUp(form.email, form.password, form.name);
+      await signUp(email, pw, name);
       // New accounts pick a plan first (no free tier; the Demo Sandbox is the preview).
       navigate(BILLING_ENABLED ? '/billing' : '/dashboard');
     } catch (err: unknown) {
@@ -72,7 +78,7 @@ export function SignupPage() {
                   className={`input pl-10 ${errors[key] ? 'input-error' : ''}`}
                 />
               </div>
-              {errors[key] && <p className="text-red-400 text-xs mt-1">{errors[key]}</p>}
+              {errors[key] && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{errors[key]}</p>}
             </div>
           ))}
 
@@ -86,11 +92,12 @@ export function SignupPage() {
                 className={`input pl-10 pr-10 ${errors.password ? 'input-error' : ''}`}
               />
               <button type="button" onClick={() => setShowPw(!showPw)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/80 hover:text-foreground">
+                aria-label={showPw ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                 {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            {errors.password && <p className="text-red-400 text-xs mt-1">{errors.password}</p>}
+            {errors.password && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{errors.password}</p>}
           </div>
 
           <div>
@@ -103,7 +110,7 @@ export function SignupPage() {
                 className={`input pl-10 ${errors.confirm ? 'input-error' : ''}`}
               />
             </div>
-            {errors.confirm && <p className="text-red-400 text-xs mt-1">{errors.confirm}</p>}
+            {errors.confirm && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{errors.confirm}</p>}
           </div>
 
           <button type="submit" disabled={loading} className="btn-primary w-full justify-center btn-lg mt-2">

@@ -2815,12 +2815,31 @@ Payment Milestone 3: 30% upon Executive Readout (Month 3)`;
       summary: 'Hybrid enterprise data governance, lineage catalog, and zero-trust API integration connecting on-prem core systems to cloud analytics.',
       updated_at: DEMO_SEED_TIME,
     }),
-    'demo-proj-5': () => ({
-      ...ARCHITECTURE_TEMPLATES.find(t => t.id === 'genai-rag')!.build('Agentic AI Operations'),
-      provider: 'aws',
-      summary: 'Multi-agent operations assistant on Amazon Bedrock with guardrails, workflow tool connectors, human-in-the-loop approvals, and strict token budgets.',
-      updated_at: DEMO_SEED_TIME,
-    }),
+    'demo-proj-5': () => {
+      const base = ARCHITECTURE_TEMPLATES.find(t => t.id === 'genai-rag')!.build('Agentic AI Operations');
+      const awsById: Record<string, { label: string; subtitle: string }> = {
+        'api-armor': { label: 'AWS WAF & API Gateway', subtitle: 'Rate Limit · TLS · Auth' },
+        'guardrails': { label: 'IAM & Bedrock Guardrails', subtitle: 'PII Filter · Prompt Shield' },
+        'agent-api': { label: 'Agent Orchestrator API', subtitle: 'Amazon EKS / ECS' },
+        'llm': { label: 'Amazon Bedrock LLM', subtitle: 'Claude / Titan Foundation Models' },
+        'vec-db': { label: 'OpenSearch Serverless', subtitle: 'Vector Embeddings Index' },
+        'doc-bucket': { label: 'Amazon S3 Knowledge', subtitle: 'Chunked Docs & Tool Schemas' },
+        'eval-obs': { label: 'CloudWatch & X-Ray', subtitle: 'Eval · Traces · Token FinOps' },
+      };
+      const nodes = base.nodes.map(n => {
+        const hit = awsById[n.id];
+        return hit
+          ? { ...n, label: hit.label, subtitle: hit.subtitle, provider: 'aws' as const }
+          : { ...n, provider: 'aws' as const };
+      });
+      return {
+        ...base,
+        nodes,
+        provider: 'aws',
+        summary: 'Multi-agent operations assistant on Amazon Bedrock with guardrails, workflow tool connectors, human-in-the-loop approvals, and strict token budgets.',
+        updated_at: DEMO_SEED_TIME,
+      };
+    },
   };
   for (const [projId, factory] of Object.entries(archSeeds)) {
     if (shouldForce || !eng.architectures[projId]) {

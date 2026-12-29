@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useCallback, useRef } from 'react';
 import { Globe, RotateCcw } from 'lucide-react';
-import { useAuthStore, useUIStore } from '../../store';
+import { useAuthStore, useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import { formatCurrency, calcResource, calcTotals } from '../../lib/calculations';
 
 export function ForexPage() {
   const { activeProject } = useUIStore();
+  const { error: toastError } = useToast();
+  const abortRef = useRef<AbortController | null>(null);
   const {
     forex, setForex, setForexLoading, isForexLoading, secondaryCurrency, setSecondaryCurrency,
     getResources, getRateCard, getConfig, getExpenses,
@@ -28,9 +30,13 @@ export function ForexPage() {
   );
 
   const fetchRates = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setForexLoading(true);
     try {
-      const res = await fetch('https://open.er-api.com/v6/latest/MYR');
+      const res = await fetch('https://open.er-api.com/v6/latest/MYR', { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data?.rates) {
         const currentForex = useEngagementStore.getState().forex;
@@ -38,13 +44,19 @@ export function ForexPage() {
           ? { ...f, rate: data.rates[f.code], is_auto: true }
           : f
         ));
+      } else {
+        throw new Error('Unexpected response format');
       }
     } catch (err) {
-      console.error('Forex fetch failed:', err);
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      toastError('Forex refresh failed', err instanceof Error ? err.message : 'Unable to reach exchange rate service.');
     } finally {
-      setForexLoading(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setForexLoading(false);
+      }
     }
-  }, [setForex, setForexLoading]);
+  }, [setForex, setForexLoading, toastError]);
 
   useEffect(() => {
     if (didAutoFetchRef.current) return;
@@ -52,7 +64,12 @@ export function ForexPage() {
     if (!useAuthStore.getState().isDemoMode) {
       fetchRates();
     }
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [fetchRates]);
+
+  const hasLiveRates = forex.some(f => f.is_auto);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -63,16 +80,20 @@ export function ForexPage() {
         </div>
         <div className="flex items-center gap-3">
           {isForexLoading ? (
-            <span className="flex items-center gap-2 text-xs text-brand-400 font-bold animate-pulse">
+            <span className="flex items-center gap-2 text-xs text-brand-600 dark:text-brand-400 font-bold animate-pulse">
               <RotateCcw className="w-3.5 h-3.5 animate-spin" /> Fetching rates…
             </span>
-          ) : (
-            <span className="flex items-center gap-2 text-xs text-emerald-400 font-bold">
+          ) : hasLiveRates ? (
+            <span className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-bold">
               <Globe className="w-3.5 h-3.5" /> Live rates active
             </span>
+          ) : (
+            <span className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300 font-bold">
+              <Globe className="w-3.5 h-3.5" /> Manual rates
+            </span>
           )}
-          <button onClick={fetchRates} className="btn-secondary btn-sm">
-            <RotateCcw className="w-3.5 h-3.5" /> Refresh
+          <button type="button" onClick={fetchRates} disabled={isForexLoading} className="btn-secondary btn-sm disabled:opacity-50">
+            <RotateCcw className={`w-3.5 h-3.5 ${isForexLoading ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Secondary:</span>

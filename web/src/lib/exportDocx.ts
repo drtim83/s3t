@@ -133,9 +133,17 @@ export async function generateSOW(
 
     try {
       const customIcons = await listCustomIcons();
-      const svg = renderArchitectureSvg(architecture, customIcons, 'light');
+      let docArch = architecture;
+      // Portrait Word squashes ultra-wide LR diagrams (e.g. 5.33:1 → 600×113px); switch to TB for readability
+      let svg = renderArchitectureSvg(docArch, customIcons, 'light');
+      const wM = svg.match(/width="(\d+)"/);
+      const hM = svg.match(/height="(\d+)"/);
+      if (docArch.direction === 'LR' && wM && hM && Number(wM[1]) / Math.max(1, Number(hM[1])) > 2.6) {
+        docArch = { ...docArch, direction: 'TB' };
+        svg = renderArchitectureSvg(docArch, customIcons, 'light');
+      }
       const png = await svgToPngBytes(svg, 2);
-      const maxDocWidth = 600;
+      const maxDocWidth = docArch.direction === 'TB' ? 460 : 600;
       const scale = Math.min(1, maxDocWidth / Math.max(1, png.width));
       children.push(
         new Paragraph({

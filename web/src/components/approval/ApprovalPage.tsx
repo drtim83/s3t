@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
 import {
@@ -28,14 +29,14 @@ function ApprovalGate({ title, subtitle, approver, isApproved, required, refCode
         ? 'bg-emerald-500/10 border-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.08)]'
         : required
           ? 'bg-amber-500/5 border-amber-500/30'
-          : 'bg-white/5 border-white/10'
+          : 'bg-secondary/40 border-border'
     )}>
       <div className="flex items-start justify-between mb-3">
         <div className="space-y-0.5 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[10px] font-black text-foreground/60 uppercase tracking-widest">{title}</p>
             {required ? (
-              <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">
+              <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300">
                 Required
               </span>
             ) : (
@@ -48,7 +49,7 @@ function ApprovalGate({ title, subtitle, approver, isApproved, required, refCode
           <input
             type="text"
             placeholder="Assign Approver Name"
-            className="bg-transparent border-none text-sm font-black text-foreground w-full outline-none placeholder:text-foreground/20 mt-1"
+            className="bg-transparent border-none text-sm font-black text-foreground w-full outline-none placeholder:text-muted-foreground/50 mt-1"
             value={approver}
             onChange={e => onApproverChange(e.target.value)}
           />
@@ -59,7 +60,7 @@ function ApprovalGate({ title, subtitle, approver, isApproved, required, refCode
           onClick={onToggle}
           className={cn(
             'w-12 h-7 rounded-full relative transition-all border-2 shrink-0 ml-3',
-            isApproved ? 'bg-emerald-500 border-emerald-400' : 'bg-white/10 border-white/20'
+            isApproved ? 'bg-emerald-500 border-emerald-400' : 'bg-slate-300 dark:bg-white/15 border-slate-400/60 dark:border-white/20'
           )}
         >
           <div className={cn(
@@ -69,14 +70,14 @@ function ApprovalGate({ title, subtitle, approver, isApproved, required, refCode
         </button>
       </div>
       {isApproved ? (
-        <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-          <p className="text-[10px] text-emerald-400 font-black flex items-center gap-1.5">
+        <div className="pt-3 border-t border-border flex items-center justify-between">
+          <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-black flex items-center gap-1.5">
             <FileCheck className="w-3 h-3" /> DIGITALLY SIGNED
           </p>
-          <span className="text-[8px] text-foreground/40 font-mono italic">{refCode}</span>
+          <span className="text-[8px] text-muted-foreground font-mono italic">{refCode}</span>
         </div>
       ) : (
-        <div className="pt-3 border-t border-white/10">
+        <div className="pt-3 border-t border-border">
           <p className="text-[10px] text-muted-foreground italic">Awaiting signature…</p>
         </div>
       )}
@@ -145,8 +146,14 @@ export function ApprovalPage() {
     );
   };
 
-  const handlePolicyChange = (key: 'standardFloorPct' | 'executiveFloorPct', pctValue: number) => {
-    const decimal = Math.max(0, Math.min(0.8, pctValue / 100));
+  const [stdDraft, setStdDraft] = useState<string | null>(null);
+  const [execDraft, setExecDraft] = useState<string | null>(null);
+
+  const handlePolicyChange = (key: 'standardFloorPct' | 'executiveFloorPct', rawStr: string) => {
+    const pctValue = Math.max(0, Math.min(80, Math.round(parseFloat(rawStr) || 0)));
+    const decimal = pctValue / 100;
+    const prevStd = Math.round(governancePolicy.standardFloorPct * 100);
+    const prevExec = Math.round(governancePolicy.executiveFloorPct * 100);
     const next = { ...governancePolicy, [key]: decimal };
     // Enforce invariant: standardFloorPct >= executiveFloorPct
     if (key === 'standardFloorPct' && next.executiveFloorPct > next.standardFloorPct) {
@@ -154,6 +161,11 @@ export function ApprovalPage() {
     } else if (key === 'executiveFloorPct' && next.standardFloorPct < next.executiveFloorPct) {
       next.standardFloorPct = next.executiveFloorPct;
     }
+    const nextStd = Math.round(next.standardFloorPct * 100);
+    const nextExec = Math.round(next.executiveFloorPct * 100);
+    setStdDraft(null);
+    setExecDraft(null);
+    if (nextStd === prevStd && nextExec === prevExec) return;
     setGovernancePolicy(next);
     if (pid) {
       appendApprovalLog(pid, {
@@ -165,15 +177,15 @@ export function ApprovalPage() {
         action: 'policy_updated',
         margin_pct: marginPct,
         revenue: totals.revenue,
-        note: `Updated floors: Standard ${(next.standardFloorPct * 100).toFixed(0)}%, CFO Exception ${(next.executiveFloorPct * 100).toFixed(0)}%.`,
+        note: `Updated floors: Standard ${nextStd}%, CFO Exception ${nextExec}%.`,
       });
     }
   };
 
   const tierStyles: Record<1 | 2 | 3, string> = {
-    1: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
-    2: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
-    3: 'border-red-500/30 bg-red-500/10 text-red-400',
+    1: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    2: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    3: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
   };
 
   if (!activeProject) return (
@@ -217,8 +229,10 @@ export function ApprovalPage() {
               min={0}
               max={80}
               className="bg-secondary border border-input rounded-lg px-2 py-1 w-16 text-right text-foreground font-mono text-xs"
-              value={Math.round(governancePolicy.standardFloorPct * 100)}
-              onChange={e => handlePolicyChange('standardFloorPct', parseFloat(e.target.value) || 0)}
+              value={stdDraft ?? String(Math.round(governancePolicy.standardFloorPct * 100))}
+              onChange={e => setStdDraft(e.target.value)}
+              onBlur={() => handlePolicyChange('standardFloorPct', stdDraft ?? String(Math.round(governancePolicy.standardFloorPct * 100)))}
+              onKeyDown={e => { if (e.key === 'Enter') handlePolicyChange('standardFloorPct', stdDraft ?? String(Math.round(governancePolicy.standardFloorPct * 100))); }}
             />
           </label>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -228,8 +242,10 @@ export function ApprovalPage() {
               min={0}
               max={80}
               className="bg-secondary border border-input rounded-lg px-2 py-1 w-16 text-right text-foreground font-mono text-xs"
-              value={Math.round(governancePolicy.executiveFloorPct * 100)}
-              onChange={e => handlePolicyChange('executiveFloorPct', parseFloat(e.target.value) || 0)}
+              value={execDraft ?? String(Math.round(governancePolicy.executiveFloorPct * 100))}
+              onChange={e => setExecDraft(e.target.value)}
+              onBlur={() => handlePolicyChange('executiveFloorPct', execDraft ?? String(Math.round(governancePolicy.executiveFloorPct * 100)))}
+              onKeyDown={e => { if (e.key === 'Enter') handlePolicyChange('executiveFloorPct', execDraft ?? String(Math.round(governancePolicy.executiveFloorPct * 100))); }}
             />
           </label>
         </div>

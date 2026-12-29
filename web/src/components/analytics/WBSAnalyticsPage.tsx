@@ -6,15 +6,16 @@ import { useEngagementStore } from '../../store/engagementStore';
 import { calcResource, calcTotals, formatPercent } from '../../lib/calculations';
 
 const TOOLTIP_STYLE = {
-  backgroundColor: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)',
-  borderRadius: '10px', color: '#e5e7eb', fontSize: '11px',
+  backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))',
+  borderRadius: '10px', color: 'hsl(var(--foreground))', fontSize: '11px',
 };
 
 const STATUS_PIE_COLORS: Record<string, string> = {
   not_started: '#6b7280',
-  in_progress:  '#6366f1',
-  blocked:      '#ef4444',
-  completed:    '#10b981',
+  in_progress: '#6366f1',
+  blocked:     '#ef4444',
+  completed:   '#10b981',
+  cancelled:   '#f97316',
 };
 
 export function WBSAnalyticsPage() {
@@ -46,17 +47,17 @@ export function WBSAnalyticsPage() {
     return flat.filter(e => !parentIds.has(e.id));
   }, [flat]);
 
-  // WBS: Effort by Level
+  // WBS: Effort by Level (leaf nodes only to avoid double-counting parent rollups)
   const effortByLevel = useMemo(() => {
     const groups: Record<number, number> = {};
-    flat.forEach(e => {
+    leafItems.forEach(e => {
       const lvl = e.level ?? 1;
       groups[lvl] = (groups[lvl] ?? 0) + (e.effort_hours ?? 0);
     });
     return Object.entries(groups).map(([lvl, hours]) => ({
       name: `Level ${lvl}`, hours: Math.round(hours),
     }));
-  }, [flat]);
+  }, [leafItems]);
 
   // WBS: Effort by Phase (leaf nodes only to avoid double-counting parent rollups)
   const effortByPhase = useMemo(() => {
@@ -131,7 +132,7 @@ export function WBSAnalyticsPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={effortByPhase} layout="vertical" margin={{ left: 80, right: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.04)" />
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                   <XAxis type="number" unit="h" fontSize={9} tick={{ fill: '#6b7280' }} />
                   <YAxis type="category" dataKey="name" fontSize={9} width={80} tick={{ fill: '#9ca3af' }} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v: unknown) => `${Number(v)}h`} />
@@ -151,7 +152,7 @@ export function WBSAnalyticsPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={effortByLevel} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.04)" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="name" fontSize={10} tick={{ fill: '#6b7280' }} />
                   <YAxis fontSize={9} tick={{ fill: '#6b7280' }} unit="h" />
                   <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v: unknown) => `${Number(v)}h`} />
@@ -191,7 +192,7 @@ export function WBSAnalyticsPage() {
                 <span className="text-muted-foreground">{item.label}</span>
                 <span className="text-foreground font-bold">{item.fmt}</span>
               </div>
-              <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+              <div className="h-2 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
                 <div className={`h-full ${item.color} rounded-full transition-all duration-700`} style={{ width: `${Math.max(0, Math.min(100, item.pct * 100))}%` }} />
               </div>
             </div>

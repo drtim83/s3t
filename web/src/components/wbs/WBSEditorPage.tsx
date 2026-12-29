@@ -21,10 +21,17 @@ interface WBSRowProps {
   onAddChild: (parentId: string) => void;
 }
 
+function sumDescendantLeafHours(el: WBSElement): number {
+  const kids = el.children ?? [];
+  if (kids.length === 0) return el.effort_hours ?? 0;
+  return kids.reduce((s, c) => s + sumDescendantLeafHours(c), 0);
+}
+
 function WBSRow({ element, depth, onEdit, onDelete, onAddChild }: WBSRowProps) {
   const [expanded, setExpanded] = useState(true);
   const navigate = useNavigate();
   const hasChildren = (element.children?.length ?? 0) > 0;
+  const rollupHours = hasChildren ? sumDescendantLeafHours(element) : null;
   const updateWBS = useUpdateWBSElement();
 
   function handleStatusChange(status: WBSStatus) {
@@ -55,7 +62,16 @@ function WBSRow({ element, depth, onEdit, onDelete, onAddChild }: WBSRowProps) {
           <StatusSelect value={element.status} onChange={handleStatusChange} className="w-36" />
         </td>
         <td className="text-foreground/80">{element.phase ?? '—'}</td>
-        <td className="text-foreground/80">{formatHours(element.effort_hours)}</td>
+        <td className="text-foreground/80">
+          {hasChildren ? (
+            <span title="Rolled up from child leaf tasks" className="font-semibold text-foreground">
+              {formatHours(rollupHours)}
+              <span className="block text-[9px] font-normal text-muted-foreground">roll-up</span>
+            </span>
+          ) : (
+            formatHours(element.effort_hours)
+          )}
+        </td>
         <td className="text-foreground/80">{formatDate(element.start_date)}</td>
         <td className="text-foreground/80">{formatDate(element.end_date)}</td>
         <td>
@@ -112,12 +128,19 @@ function WBSForm({ initial, parentId, projectId, onClose }: WBSFormProps) {
     status:      (initial?.status ?? 'not_started') as WBSStatus,
   });
 
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+  const [dateError, setDateError] = useState<string | null>(null);
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
+    if (k === 'start_date' || k === 'end_date') setDateError(null);
+  };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.wbs_code || !form.name) return;
+    if (form.start_date && form.end_date && form.end_date < form.start_date) {
+      setDateError('End date cannot be earlier than start date.');
+      return;
+    }
     const payload: Partial<WBSElement> = {
       ...form,
       level:        Number(form.level) || 1,
@@ -183,9 +206,12 @@ function WBSForm({ initial, parentId, projectId, onClose }: WBSFormProps) {
         </div>
         <div>
           <label className="label">End Date</label>
-          <input className="input" type="date" value={form.end_date} onChange={set('end_date')} />
+          <input className="input" type="date" value={form.end_date} min={form.start_date || undefined} onChange={set('end_date')} />
         </div>
       </div>
+      {dateError && (
+        <p className="text-xs text-red-600 dark:text-red-400 font-medium">{dateError}</p>
+      )}
       <div>
         <label className="label">Status</label>
         <StatusSelect value={form.status} onChange={(s) => setForm(f => ({ ...f, status: s }))} />
@@ -300,9 +326,9 @@ export function WBSEditorPage() {
         }`}>
           <div className="flex items-center gap-2.5 text-xs">
             {variancePct <= 0.02 ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             )}
             <span className="text-foreground">
               <strong>WBS ↔ Effort Reconciliation:</strong>{' '}
@@ -311,7 +337,7 @@ export function WBSEditorPage() {
               Effort Plan: <span className="font-mono font-semibold">{Math.round(effortPlanMD).toLocaleString()} MD</span>
               {' · '}
               Variance:{' '}
-              <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-400' : 'text-amber-400'}`}>
+              <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                 {roundedMdVar > 0 ? '+' : ''}{roundedMdVar.toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
               </span>
             </span>

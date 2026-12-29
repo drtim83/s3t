@@ -260,7 +260,7 @@ export function Sidebar({
       {/* Footer attribution */}
       {expanded && (
         <div className="px-3 pb-3">
-          <p className="text-[9px] text-gray-600 text-center leading-relaxed">
+          <p className="text-[9px] text-muted-foreground text-center leading-relaxed">
             S3T v1.0 · Dr Ming Chan Tok<br />© 1 May 2026
           </p>
         </div>

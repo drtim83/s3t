@@ -57,9 +57,16 @@ export function ProcurementPage() {
         return;
       }
       const next: ExpenseItem[] = parsed.map(item => {
-        const yearly = Array<number>(numYears).fill(0);
-        yearly[0] = Math.round(item.cost);
-        const marginPct = item.sell > 0 ? Number((((item.sell - item.cost) / item.sell) * 100).toFixed(1)) : 20;
+        const yearly = Array.isArray(item.yearly_costs) && item.yearly_costs.length > 0
+          ? Array.from({ length: Math.max(numYears, item.yearly_costs.length) }, (_, i) => Math.max(0, Math.round(item.yearly_costs![i] ?? 0)))
+          : (() => {
+              const arr = Array<number>(numYears).fill(0);
+              arr[0] = Math.round(item.cost);
+              return arr;
+            })();
+        const marginPct = typeof item.margin_pct === 'number'
+          ? item.margin_pct
+          : (item.sell > 0 ? Number((((item.sell - item.cost) / item.sell) * 100).toFixed(1)) : 20);
         return {
           ...item,
           id: crypto.randomUUID(),
@@ -218,7 +225,7 @@ export function ProcurementPage() {
             <p className="text-[10px] font-bold uppercase tracking-widest">Total Sell Price (MYR)</p>
             <DollarSign className="w-3.5 h-3.5 text-brand-400" />
           </div>
-          <p className="text-2xl font-black text-brand-300 mt-1 tabular-nums">RM {formatCurrency(totalSell)}</p>
+          <p className="text-2xl font-black text-brand-600 dark:text-brand-300 mt-1 tabular-nums">RM {formatCurrency(totalSell)}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
             Avg RM {formatCurrency(numYears > 0 ? totalSell / numYears : 0)} / yr
           </p>
@@ -226,9 +233,9 @@ export function ProcurementPage() {
         <div className="card p-4">
           <div className="flex items-center justify-between text-muted-foreground">
             <p className="text-[10px] font-bold uppercase tracking-widest">Total Margin (MYR)</p>
-            <TrendingUp className={`w-3.5 h-3.5 ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`} />
+            <TrendingUp className={`w-3.5 h-3.5 ${totalMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`} />
           </div>
-          <p className={`text-2xl font-black mt-1 tabular-nums ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+          <p className={`text-2xl font-black mt-1 tabular-nums ${totalMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
             RM {formatCurrency(totalMargin)}
           </p>
           <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
@@ -268,12 +275,12 @@ export function ProcurementPage() {
                   <th className="min-w-[210px]">Description</th>
                   <th className="w-28">Category</th>
                   {yearLabels.map(lbl => (
-                    <th key={lbl} className="text-right whitespace-nowrap text-cyan-400/90">{lbl}</th>
+                    <th key={lbl} className="text-right whitespace-nowrap text-cyan-700 dark:text-cyan-400/90">{lbl}</th>
                   ))}
                   <th className="text-right whitespace-nowrap">Total Cost</th>
                   <th className="text-right whitespace-nowrap">Margin %</th>
-                  <th className="text-right whitespace-nowrap text-emerald-400">Margin (MYR)</th>
-                  <th className="text-right whitespace-nowrap text-brand-300">Sell Price</th>
+                  <th className="text-right whitespace-nowrap text-emerald-700 dark:text-emerald-400">Margin (MYR)</th>
+                  <th className="text-right whitespace-nowrap text-brand-700 dark:text-brand-300">Sell Price</th>
                   <th className="w-9"></th>
                 </tr>
               </thead>
@@ -290,7 +297,7 @@ export function ProcurementPage() {
                     : 0;
                   const rowMargin = exp.sell - exp.cost;
                   const rowMarginPct = exp.sell > 0 ? (rowMargin / exp.sell) * 100 : (exp.margin_pct ?? 0);
-                  const marginColor = rowMarginPct >= 20 ? 'text-emerald-400' : rowMarginPct >= 0 ? 'text-amber-400' : 'text-red-400';
+                  const marginColor = rowMarginPct >= 20 ? 'text-emerald-600 dark:text-emerald-400' : rowMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400';
 
                   return (
                     <tr key={exp.id}>
@@ -351,7 +358,7 @@ export function ProcurementPage() {
                         <input
                           type="number"
                           aria-label={`Sell price for ${exp.description}`}
-                          className="bg-secondary/40 border border-transparent hover:border-input focus:border-brand-500 rounded px-1.5 py-1 text-right outline-none text-brand-300 font-bold tabular-nums w-24 text-xs sm:text-sm"
+                          className="bg-secondary/40 border border-transparent hover:border-input focus:border-brand-500 rounded px-1.5 py-1 text-right outline-none text-brand-600 dark:text-brand-300 font-bold tabular-nums w-24 text-xs sm:text-sm"
                           value={exp.sell}
                           onChange={e => updateSellPrice(exp, parseFloat(e.target.value) || 0)}
                         />
@@ -360,8 +367,9 @@ export function ProcurementPage() {
                         <button
                           type="button"
                           onClick={() => removeExpense(exp.id!)}
-                          className="text-gray-600 hover:text-red-400 transition-colors"
+                          className="text-muted-foreground hover:text-red-500 dark:hover:text-red-400 transition-colors"
                           title="Delete item"
+                          aria-label={`Delete expense ${exp.description}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -382,20 +390,20 @@ export function ProcurementPage() {
                   <tr className="bg-secondary font-bold border-t border-input">
                     <td colSpan={2} className="text-xs text-muted-foreground uppercase tracking-widest">Totals (MYR)</td>
                     {yearlySummary.map(ys => (
-                      <td key={ys.yearIndex} className="text-right tabular-nums text-cyan-300 whitespace-nowrap text-xs">
+                      <td key={ys.yearIndex} className="text-right tabular-nums text-cyan-700 dark:text-cyan-300 whitespace-nowrap text-xs">
                         {formatCurrency(ys.cost)}
                       </td>
                     ))}
                     <td className="text-right tabular-nums text-foreground whitespace-nowrap text-xs sm:text-sm">
                       {formatCurrency(totalCost)}
                     </td>
-                    <td className={`text-right tabular-nums whitespace-nowrap text-xs ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+                    <td className={`text-right tabular-nums whitespace-nowrap text-xs ${totalMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                       {formatPercent(totalMarginPct)}
                     </td>
-                    <td className={`text-right tabular-nums whitespace-nowrap text-xs sm:text-sm ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+                    <td className={`text-right tabular-nums whitespace-nowrap text-xs sm:text-sm ${totalMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                       {formatCurrency(totalMargin)}
                     </td>
-                    <td className="text-right tabular-nums text-brand-300 font-black whitespace-nowrap text-xs sm:text-sm">
+                    <td className="text-right tabular-nums text-brand-700 dark:text-brand-300 font-black whitespace-nowrap text-xs sm:text-sm">
                       {formatCurrency(totalSell)}
                     </td>
                     <td></td>
@@ -416,34 +424,34 @@ export function ProcurementPage() {
           </h3>
           <div className="card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="table w-full [&_th]:px-3 [&_th]:py-2.5 [&_td]:px-3 [&_td]:py-2.5">
+              <table className="table w-full [&_th]:px-2 [&_th]:py-2.5 [&_td]:px-2 [&_td]:py-2.5">
                 <thead>
                   <tr>
                     <th>Year</th>
                     <th className="text-right">Cost (MYR)</th>
-                    <th className="text-right text-emerald-400">Margin (MYR)</th>
+                    <th className="text-right text-emerald-700 dark:text-emerald-400">Margin (MYR)</th>
                     <th className="text-right">Margin %</th>
-                    <th className="text-right text-brand-300">Sell Price (MYR)</th>
-                    <th className="w-28">Share</th>
+                    <th className="text-right text-brand-700 dark:text-brand-300">Sell Price (MYR)</th>
+                    <th className="min-w-[84px]">Share</th>
                   </tr>
                 </thead>
                 <tbody>
                   {yearlySummary.map(ys => {
                     const share = totalCost > 0 ? Math.min(100, Math.round((ys.cost / totalCost) * 100)) : 0;
-                    const mc = ys.marginPct >= 0.2 ? 'text-emerald-400' : ys.marginPct >= 0 ? 'text-amber-400' : 'text-red-400';
+                    const mc = ys.marginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : ys.marginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400';
                     return (
                       <tr key={ys.yearIndex}>
                         <td className="font-semibold text-foreground whitespace-nowrap">{ys.label}</td>
                         <td className="text-right tabular-nums text-foreground/90 whitespace-nowrap">{formatCurrency(ys.cost)}</td>
                         <td className={`text-right tabular-nums font-semibold whitespace-nowrap ${mc}`}>{formatCurrency(ys.margin)}</td>
                         <td className={`text-right tabular-nums font-semibold whitespace-nowrap ${mc}`}>{formatPercent(ys.marginPct)}</td>
-                        <td className="text-right tabular-nums text-brand-300 font-bold whitespace-nowrap">{formatCurrency(ys.sell)}</td>
-                        <td>
-                          <div className="flex items-center gap-2">
-                            <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+                        <td className="text-right tabular-nums text-brand-600 dark:text-brand-300 font-bold whitespace-nowrap">{formatCurrency(ys.sell)}</td>
+                        <td className="min-w-[84px]">
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex-1 min-w-[44px] h-1.5 rounded-full bg-secondary overflow-hidden">
                               <div className="h-full bg-cyan-500 rounded-full" style={{ width: `${share}%` }} />
                             </div>
-                            <span className="text-[10px] text-muted-foreground tabular-nums w-7 text-right">{share}%</span>
+                            <span className="text-[10px] text-muted-foreground tabular-nums w-7 text-right shrink-0">{share}%</span>
                           </div>
                         </td>
                       </tr>
@@ -454,13 +462,13 @@ export function ProcurementPage() {
                   <tr className="bg-secondary font-bold border-t border-input">
                     <td className="text-xs text-muted-foreground uppercase tracking-widest">Total</td>
                     <td className="text-right tabular-nums text-foreground whitespace-nowrap">{formatCurrency(totalCost)}</td>
-                    <td className={`text-right tabular-nums whitespace-nowrap ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+                    <td className={`text-right tabular-nums whitespace-nowrap ${totalMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                       {formatCurrency(totalMargin)}
                     </td>
-                    <td className={`text-right tabular-nums whitespace-nowrap ${totalMarginPct >= 0.2 ? 'text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
+                    <td className={`text-right tabular-nums whitespace-nowrap ${totalMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
                       {formatPercent(totalMarginPct)}
                     </td>
-                    <td className="text-right tabular-nums text-brand-300 font-black whitespace-nowrap">{formatCurrency(totalSell)}</td>
+                    <td className="text-right tabular-nums text-brand-700 dark:text-brand-300 font-black whitespace-nowrap">{formatCurrency(totalSell)}</td>
                     <td className="text-right text-[10px] text-muted-foreground tabular-nums">100%</td>
                   </tr>
                 </tfoot>
@@ -502,10 +510,20 @@ export function ProcurementPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <a href={att.data} download={att.name} className="p-1.5 text-muted-foreground/80 hover:text-foreground transition-colors rounded">
+                    <a
+                      href={att.data}
+                      download={att.name}
+                      aria-label={`Download ${att.name}`}
+                      className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded"
+                    >
                       <Download className="w-3.5 h-3.5" />
                     </a>
-                    <button type="button" onClick={() => deleteAttachment(att.id!)} className="p-1.5 text-muted-foreground/80 hover:text-red-400 transition-colors rounded">
+                    <button
+                      type="button"
+                      aria-label={`Delete ${att.name}`}
+                      onClick={() => deleteAttachment(att.id!)}
+                      className="p-1.5 text-muted-foreground hover:text-red-500 dark:hover:text-red-400 transition-colors rounded"
+                    >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>

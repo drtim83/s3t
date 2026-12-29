@@ -42,23 +42,28 @@ function StatCard({ icon, label, value, sub, color = 'brand', onClick }: {
 export function DashboardPage() {
   const { activeProject } = useUIStore();
   const { data, isLoading } = useWBSElements(activeProject?.id ?? null);
-  const { getResources, getRateCard, getConfig, getExpenses } = useEngagementStore();
+  const { getResources, getRateCard, getConfig, getExpenses, governancePolicy } = useEngagementStore();
   const navigate = useNavigate();
 
   const pid = activeProject?.id ?? '';
   const flat = data?.flat ?? [];
 
-  // WBS metrics (sum effort on leaf nodes only to avoid double-counting parent rollups)
+  // WBS metrics (leaf nodes only to avoid double-counting parent rollups)
   const parentIds = new Set(flat.map(e => e.parent_id).filter(Boolean));
   const leafItems = flat.filter(e => !parentIds.has(e.id));
-  const byStatus = flat.reduce<Record<WBSStatus, number>>(
+  const byStatus = leafItems.reduce<Record<WBSStatus, number>>(
     (acc, el) => { acc[el.status] = (acc[el.status] ?? 0) + 1; return acc; },
     {} as Record<WBSStatus, number>
   );
   const totalHours = leafItems.reduce((s, el) => s + (el.effort_hours ?? 0), 0);
   const completedHours = leafItems.filter(e => e.status === 'completed').reduce((s, e) => s + (e.effort_hours ?? 0), 0);
   const completionPct = totalHours > 0 ? Math.round((completedHours / totalHours) * 100) : 0;
-  const overdue = flat.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed' && e.status !== 'cancelled').length;
+  const overdue = leafItems.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed' && e.status !== 'cancelled').length;
+  const recentItems = [...flat]
+    .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+    .slice(0, 8);
+  const stdFloor = Math.max(governancePolicy.standardFloorPct, governancePolicy.executiveFloorPct);
+  const execFloor = Math.min(governancePolicy.standardFloorPct, governancePolicy.executiveFloorPct);
 
   // S3T financial metrics
   const resources = getResources(pid);
@@ -136,33 +141,33 @@ export function DashboardPage() {
           </p>
         </div>
         <span className={`badge ${activeProject.status === 'active' ? 'badge-green' : 'badge-gray'} capitalize`}>
-          {activeProject.status}
+          {activeProject.status.replace(/_/g, ' ')}
         </span>
       </div>
 
       {/* WBS KPIs */}
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-600 mb-3">WBS & Delivery</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">WBS & Delivery</p>
         {isLoading ? (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
           </div>
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard icon={<BarChart3 className="w-5 h-5" />}  label="WBS Elements"  value={flat.length}             color="brand" onClick={() => navigate('/wbs')} />
-            <StatCard icon={<CheckCircle2 className="w-5 h-5" />} label="Completed"   value={byStatus.completed ?? 0}   sub={`of ${flat.length}`} color="green" />
+            <StatCard icon={<BarChart3 className="w-5 h-5" />}  label="WBS Elements"  value={flat.length}             sub={`${leafItems.length} leaf tasks`} color="brand" onClick={() => navigate('/wbs')} />
+            <StatCard icon={<CheckCircle2 className="w-5 h-5" />} label="Completed"   value={byStatus.completed ?? 0}   sub={`of ${leafItems.length} leaf tasks`} color="green" />
             <StatCard icon={<Clock className="w-5 h-5" />}      label="Total Effort"  value={formatHours(totalHours)}  sub={`${completionPct}% done`} color="cyan" />
-            <StatCard icon={<AlertCircle className="w-5 h-5" />} label="Overdue"      value={overdue}                  sub="past end date" color={overdue > 0 ? 'red' : 'green'} />
+            <StatCard icon={<AlertCircle className="w-5 h-5" />} label="Overdue"      value={overdue}                  sub="leaf tasks past due" color={overdue > 0 ? 'red' : 'green'} />
           </div>
         )}
       </div>
 
       {/* S3T Financial KPIs */}
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-600 mb-3">S3T Financial Summary</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">S3T Financial Summary</p>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard icon={<DollarSign className="w-5 h-5" />}  label="Total Rev (MYR)"   value={s3tTotals.revenue > 0 ? `RM ${formatCurrency(s3tTotals.revenue)}` : '—'} color="brand" onClick={() => navigate('/summary')} />
-          <StatCard icon={<Percent className="w-5 h-5" />}      label="Net Margin"         value={s3tTotals.revenue > 0 ? formatPercent(marginPct) : '—'} color={marginPct >= 0.3 ? 'green' : 'amber'} />
+          <StatCard icon={<Percent className="w-5 h-5" />}      label="Net Margin"         value={s3tTotals.revenue > 0 ? formatPercent(marginPct) : '—'} color={marginPct >= stdFloor ? 'green' : marginPct >= execFloor ? 'amber' : 'red'} />
           <StatCard icon={<Users className="w-5 h-5" />}        label="Resources"           value={resources.filter(r => r.code).length} sub={`${s3tTotals.pm.toFixed(1)} PM total`} color="purple" onClick={() => navigate('/effort')} />
           <StatCard icon={<Zap className="w-5 h-5" />}          label="Other Costs"          value={s3tTotals.expenseCost > 0 ? `RM ${formatCurrency(s3tTotals.expenseCost)}` : '—'} color="amber" onClick={() => navigate('/procurement')} />
         </div>
@@ -190,10 +195,10 @@ export function DashboardPage() {
             <div className="pt-3 border-t border-border">
               <div className="flex justify-between text-sm mb-2">
                 <span className="text-muted-foreground">Margin health</span>
-                <span className={`font-semibold ${marginPct >= 0.3 ? 'text-emerald-400' : 'text-amber-400'}`}>{formatPercent(marginPct)}</span>
+                <span className={`font-semibold ${marginPct >= stdFloor ? 'text-emerald-600 dark:text-emerald-400' : marginPct >= execFloor ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>{formatPercent(marginPct)}</span>
               </div>
               <div className="h-2 bg-secondary/50 rounded-full overflow-hidden">
-                <div className={`h-full rounded-full transition-all duration-700 ${marginPct >= 0.3 ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${Math.max(0, Math.min(100, marginPct * 100))}%` }} />
+                <div className={`h-full rounded-full transition-all duration-700 ${marginPct >= stdFloor ? 'bg-emerald-500' : marginPct >= execFloor ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${Math.max(0, Math.min(100, marginPct * 100))}%` }} />
               </div>
             </div>
           )}
@@ -202,8 +207,8 @@ export function DashboardPage() {
         {/* Status breakdown */}
         <div className="card p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <Milestone className="w-5 h-5 text-cyan-400" />
-            <h3 className="font-semibold text-foreground">Status Breakdown</h3>
+            <Milestone className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+            <h3 className="font-semibold text-foreground">Status Breakdown (Leaf Tasks)</h3>
           </div>
           <div className="space-y-2.5">
             {([
@@ -211,9 +216,10 @@ export function DashboardPage() {
               ['in_progress', 'In Progress', 'bg-brand-500'],
               ['blocked',     'Blocked',     'bg-red-500'],
               ['completed',   'Completed',   'bg-emerald-500'],
+              ['cancelled',   'Cancelled',   'bg-orange-500'],
             ] as [WBSStatus, string, string][]).map(([s, label, color]) => {
               const count = byStatus[s] ?? 0;
-              const pct = flat.length > 0 ? Math.round((count / flat.length) * 100) : 0;
+              const pct = leafItems.length > 0 ? Math.round((count / leafItems.length) * 100) : 0;
               return (
                 <div key={s} className="flex items-center gap-3">
                   <span className="text-xs text-muted-foreground w-24 shrink-0">{label}</span>
@@ -232,10 +238,10 @@ export function DashboardPage() {
       <div className="card p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-amber-400" />
+            <Users className="w-5 h-5 text-amber-600 dark:text-amber-400" />
             <h3 className="font-semibold text-foreground">Recent Activity</h3>
           </div>
-          <button onClick={() => navigate('/wbs')} className="text-xs text-brand-400 hover:text-brand-300 font-semibold">
+          <button onClick={() => navigate('/wbs')} className="text-xs text-brand-600 dark:text-brand-400 hover:text-brand-500 font-semibold">
             View all →
           </button>
         </div>
@@ -250,9 +256,9 @@ export function DashboardPage() {
                 <th>Code</th><th>Name</th><th>Status</th><th>Effort</th><th>Due</th>
               </tr></thead>
               <tbody>
-                {flat.slice(0, 8).map(el => (
-                  <tr key={el.id}>
-                    <td><code className="text-brand-400 text-xs">{el.wbs_code}</code></td>
+                {recentItems.map(el => (
+                  <tr key={el.id} onClick={() => navigate('/wbs')} className="cursor-pointer hover:bg-brand-500/5 transition-colors">
+                    <td><code className="text-brand-600 dark:text-brand-400 text-xs">{el.wbs_code}</code></td>
                     <td className="text-foreground font-medium">{el.name}</td>
                     <td><span className={`badge text-xs ${el.status === 'completed' ? 'badge-green' : el.status === 'blocked' ? 'badge-red' : el.status === 'in_progress' ? 'badge-brand' : 'badge-gray'}`}>{el.status.replace('_', ' ')}</span></td>
                     <td>{formatHours(el.effort_hours)}</td>
