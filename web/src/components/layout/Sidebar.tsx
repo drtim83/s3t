@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, Briefcase, Calculator,
   TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText,
   CalendarDays, BarChart2, Workflow, HelpCircle, Sparkles,
-  Wallet, ShieldAlert, FolderUp, Layers, CreditCard, ClipboardCheck,
+  Wallet, ShieldAlert, FolderUp, Layers, CreditCard, ClipboardCheck, Network,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -45,6 +45,7 @@ const utilNav = [
   { to: '/users',         icon: Users,         label: 'User Management' },
   { to: '/documents',     icon: FolderUp,       label: 'RFP Documents' },
   { to: '/compliance',    icon: ClipboardCheck, label: 'Compliance Matrix' },
+  { to: '/architecture',  icon: Network,        label: 'Solution Architecture' },
   { to: '/wbs',           icon: ListTree,      label: 'WBS Editor' },
   { to: '/gantt',         icon: CalendarDays,  label: 'Gantt Chart' },
   { to: '/wbs-analytics', icon: BarChart2,     label: 'WBS Analytics' },

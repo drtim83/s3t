@@ -11,6 +11,7 @@ import type {
 import {
   DEFAULT_RATE_CARD, DEFAULT_FOREX, DEFAULT_ENGAGEMENT_CONFIG, DEFAULT_GOVERNANCE_POLICY,
 } from '../lib/calculations';
+import type { ArchitectureDiagram } from '../lib/architecture';
 
 interface EngagementState {
   // Per-project data (keyed by projectId)
@@ -24,6 +25,7 @@ interface EngagementState {
   snapshots: Record<string, PricingSnapshot[]>;
   documents: Record<string, ProjectDocument[]>;
   complianceRows: Record<string, ComplianceRow[]>;
+  architectures: Record<string, ArchitectureDiagram>;
   approvalLogs: Record<string, ApprovalAuditEntry[]>;
   governancePolicy: MarginGovernancePolicy;
   forex: ForexRate[];
@@ -52,6 +54,8 @@ interface EngagementState {
   setDocuments: (projectId: string, items: ProjectDocument[]) => void;
   getComplianceRows: (projectId: string) => ComplianceRow[];
   setComplianceRows: (projectId: string, items: ComplianceRow[]) => void;
+  getArchitecture: (projectId: string) => ArchitectureDiagram | null;
+  setArchitecture: (projectId: string, arch: ArchitectureDiagram | null) => void;
   getApprovalLogs: (projectId: string) => ApprovalAuditEntry[];
   setApprovalLogs: (projectId: string, items: ApprovalAuditEntry[]) => void;
   appendApprovalLog: (projectId: string, entry: ApprovalAuditEntry) => void;
@@ -74,6 +78,7 @@ export const useEngagementStore = create<EngagementState>()(
       snapshots: {},
       documents: {},
       complianceRows: {},
+      architectures: {},
       approvalLogs: {},
       governancePolicy: { ...DEFAULT_GOVERNANCE_POLICY },
       forex: DEFAULT_FOREX,
@@ -113,6 +118,15 @@ export const useEngagementStore = create<EngagementState>()(
 
       getComplianceRows: (pid) => get().complianceRows[pid] ?? [],
       setComplianceRows: (pid, items) => set(s => ({ complianceRows: { ...s.complianceRows, [pid]: items } })),
+
+      getArchitecture: (pid) => get().architectures[pid] ?? null,
+      setArchitecture: (pid, arch) =>
+        set(s => {
+          const next = { ...s.architectures };
+          if (arch) next[pid] = arch;
+          else delete next[pid];
+          return { architectures: next };
+        }),
 
       getApprovalLogs: (pid) => get().approvalLogs[pid] ?? [],
       setApprovalLogs: (pid, items) => set(s => ({ approvalLogs: { ...s.approvalLogs, [pid]: items } })),

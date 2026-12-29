@@ -1062,6 +1062,7 @@ export function AISOWParserPage() {
             </button>
             <Link to="/wbs" className="btn-secondary">WBS Editor</Link>
             <Link to="/raid" className="btn-secondary">RAID Log</Link>
+            <Link to="/architecture?generate=1" className="btn-secondary">Generate Solution Architecture →</Link>
             <Link to="/milestones" className="btn-primary">Milestones &amp; Cashflow →</Link>
           </div>
         </div>

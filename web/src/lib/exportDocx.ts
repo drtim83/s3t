@@ -1,4 +1,7 @@
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from 'docx';
+import {
+  Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell,
+  WidthType, AlignmentType, ImageRun,
+} from 'docx';
 import type {
   ProjectEngagementConfig,
   CalcResourceResult,
@@ -8,6 +11,14 @@ import type {
   PaymentMilestone,
 } from './calculations';
 import type { Project, WBSElement } from './database.types';
+import {
+  ARCH_CATEGORY_MAP,
+  ARCH_ZONE_MAP,
+  renderArchitectureSvg,
+  svgToPngBytes,
+  type ArchitectureDiagram,
+} from './architecture';
+import { listCustomIcons } from './iconPackStore';
 
 type SOWProject = Pick<Project, 'name' | 'description' | 'start_date' | 'end_date'>;
 type SOWWBSRow = Pick<WBSElement, 'wbs_code' | 'name' | 'effort_hours'>;
@@ -26,7 +37,8 @@ export async function generateSOW(
   config: ProjectEngagementConfig,
   fxRate = 1,
   raidItems: RaidItem[] = [],
-  milestones: PaymentMilestone[] = []
+  milestones: PaymentMilestone[] = [],
+  architecture: ArchitectureDiagram | null = null
 ) {
   const safeRate = Number.isFinite(fxRate) && fxRate > 0 ? fxRate : 1;
   const currency = config.sell_currency || 'MYR';
@@ -104,6 +116,48 @@ export async function generateSOW(
       }),
       createMilestonesTable(milestones, totals.revenue * safeRate, currency)
     );
+  }
+
+  if (architecture && architecture.nodes.length > 0) {
+    children.push(
+      new Paragraph({
+        text: 'Solution Architecture',
+        heading: HeadingLevel.HEADING_2,
+        spacing: { before: 400, after: 200 },
+      }),
+      new Paragraph({
+        text: architecture.summary || `${architecture.title} (${architecture.provider.toUpperCase()})`,
+        spacing: { after: 200 },
+      })
+    );
+
+    try {
+      const customIcons = await listCustomIcons();
+      const svg = renderArchitectureSvg(architecture, customIcons, 'light');
+      const png = await svgToPngBytes(svg, 2);
+      const maxDocWidth = 600;
+      const scale = Math.min(1, maxDocWidth / Math.max(1, png.width));
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 200 },
+          children: [
+            new ImageRun({
+              type: 'png',
+              data: png.bytes,
+              transformation: {
+                width: Math.round(png.width * scale),
+                height: Math.round(png.height * scale),
+              },
+            }),
+          ],
+        })
+      );
+    } catch {
+      // If browser canvas rasterization fails, still include the component table cleanly.
+    }
+
+    children.push(createArchitectureTable(architecture));
   }
 
   if (sowRaid.length > 0) {
@@ -213,6 +267,32 @@ function createMilestonesTable(milestones: PaymentMilestone[], totalSell: number
           new TableCell({ children: [new Paragraph(`${m.percentage}%`)] }),
           new TableCell({ children: [new Paragraph(amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))] }),
           new TableCell({ children: [new Paragraph(m.deliverable || m.phase || '—')] }),
+        ],
+      })
+    );
+  });
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows,
+  });
+}
+
+function createArchitectureTable(arch: ArchitectureDiagram) {
+  const rows = [
+    new TableRow({
+      children: [headerCell('Zone'), headerCell('Component'), headerCell('Details'), headerCell('Category')],
+    }),
+  ];
+
+  arch.nodes.forEach(n => {
+    rows.push(
+      new TableRow({
+        children: [
+          new TableCell({ children: [new Paragraph(ARCH_ZONE_MAP[n.zone]?.label ?? n.zone)] }),
+          new TableCell({ children: [new Paragraph(n.label)] }),
+          new TableCell({ children: [new Paragraph(n.subtitle || n.notes || '—')] }),
+          new TableCell({ children: [new Paragraph(ARCH_CATEGORY_MAP[n.category]?.label ?? n.category)] }),
         ],
       })
     );

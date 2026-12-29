@@ -10,6 +10,7 @@ import type {
   WBSElement,
 } from './database.types';
 import { useEngagementStore } from '../store/engagementStore';
+import { ARCHITECTURE_TEMPLATES } from './architecture';
 
 export const DEMO_USERNAME = 'Demo';
 export const DEMO_PASSWORD = 'demo';
@@ -17,7 +18,7 @@ export const DEMO_EMAIL = 'demo@s3t-demo.com';
 
 const SANDBOX_STORAGE_KEY = 's3t-demo-sandbox-v2';
 const DEMO_ENGAGEMENT_SEED_KEY = 's3t-demo-engagement-seed-version';
-const DEMO_ENGAGEMENT_SEED_VERSION = 's3t-demo-engagement-v6';
+const DEMO_ENGAGEMENT_SEED_VERSION = 's3t-demo-engagement-v7';
 const DEMO_SEED_TIME = '2026-06-01T08:00:00.000Z';
 
 export function isDemoCredentials(identifier: string, password: string): boolean {
@@ -2762,6 +2763,66 @@ Payment Milestone 3: 30% upon Executive Readout (Month 3)`;
         note: 'Capped T&M boundaries and token FinOps circuit breakers confirmed.',
       },
     ]);
+  }
+
+  // ── Solution Architecture Diagrams (Demo Projects 1–5) ──
+  const archSeeds: Record<string, () => ReturnType<typeof ARCHITECTURE_TEMPLATES[number]['build']>> = {
+    'demo-proj-1': () => ({
+      ...ARCHITECTURE_TEMPLATES.find(t => t.id === 'data-lakehouse')!.build('AFG 3-Year Data Migration'),
+      provider: 'aws',
+      summary: 'Multi-wave CDC migration from Core Banking & ERP into AWS S3 Bronze/Silver/Gold lakehouse and Redshift Serverless with KMS encryption and automated DQ checks.',
+      updated_at: DEMO_SEED_TIME,
+    }),
+    'demo-proj-2': () => ({
+      ...ARCHITECTURE_TEMPLATES.find(t => t.id === 'data-lakehouse')!.build('Azure ML Churn Platform'),
+      provider: 'azure',
+      summary: 'Customer analytics & churn prediction platform on Azure Synapse, Data Factory, and Managed ML serving real-time retention scores to CRM.',
+      nodes: [
+        { id: 'crm-users', label: 'Marketing & Retention', subtitle: 'Power BI / CRM Portal', zone: 'users', category: 'users' },
+        { id: 'apim', label: 'API Management & WAF', subtitle: 'OAuth2 · Rate Limits', zone: 'edge_security', category: 'waf_gateway' },
+        { id: 'adf', label: 'Data Factory Pipelines', subtitle: 'Daily & Streaming ETL', zone: 'app_compute', category: 'integration' },
+        { id: 'adls', label: 'Data Lake Gen2', subtitle: 'Curated Feature Store', zone: 'data_ai', category: 'storage' },
+        { id: 'synapse', label: 'Synapse Analytics', subtitle: 'SQL & Spark Pools', zone: 'data_ai', category: 'data_warehouse' },
+        { id: 'azure-ml', label: 'Azure ML Churn Engine', subtitle: 'Training · MLOps · API', zone: 'data_ai', category: 'ai_ml' },
+        { id: 'crm-src', label: 'CRM & Billing Systems', subtitle: 'Dynamics / Core DB', zone: 'integration', category: 'external' },
+        { id: 'entra', label: 'Entra ID & Key Vault', subtitle: 'RBAC · Secrets', zone: 'ops_governance', category: 'identity' },
+        { id: 'az-mon', label: 'Azure Monitor & Drift', subtitle: 'Model Drift · Alerts', zone: 'ops_governance', category: 'monitoring' },
+      ],
+      edges: [
+        { id: 'm1', source: 'crm-src', target: 'adf', protocol: 'PrivateLink', label: 'Extract' },
+        { id: 'm2', source: 'adf', target: 'adls', protocol: 'Parquet', label: 'Stage' },
+        { id: 'm3', source: 'adls', target: 'synapse', protocol: 'Delta', label: 'Transform' },
+        { id: 'm4', source: 'adls', target: 'azure-ml', protocol: 'Features', label: 'Train' },
+        { id: 'm5', source: 'crm-users', target: 'apim', protocol: 'HTTPS', label: 'Score API' },
+        { id: 'm6', source: 'apim', target: 'azure-ml', protocol: 'REST', label: 'Infer' },
+        { id: 'm7', source: 'entra', target: 'azure-ml', protocol: 'OIDC', style: 'dashed', label: 'Auth' },
+        { id: 'm8', source: 'azure-ml', target: 'az-mon', protocol: 'Metrics', style: 'dashed', label: 'Drift' },
+      ],
+      updated_at: DEMO_SEED_TIME,
+    }),
+    'demo-proj-3': () => ({
+      ...ARCHITECTURE_TEMPLATES.find(t => t.id === 'genai-rag')!.build('GenAI Knowledge Pilot'),
+      provider: 'gcp',
+      summary: '3-month grounded RAG pilot on Vertex AI / Gemini with Cloud Armor DLP guardrails, vector retrieval, and FinOps token circuit breakers.',
+      updated_at: DEMO_SEED_TIME,
+    }),
+    'demo-proj-4': () => ({
+      ...ARCHITECTURE_TEMPLATES.find(t => t.id === 'hybrid-zero-trust')!.build('Enterprise Data Governance'),
+      provider: 'hybrid',
+      summary: 'Hybrid enterprise data governance, lineage catalog, and zero-trust API integration connecting on-prem core systems to cloud analytics.',
+      updated_at: DEMO_SEED_TIME,
+    }),
+    'demo-proj-5': () => ({
+      ...ARCHITECTURE_TEMPLATES.find(t => t.id === 'genai-rag')!.build('Agentic AI Operations'),
+      provider: 'aws',
+      summary: 'Multi-agent operations assistant on Amazon Bedrock with guardrails, workflow tool connectors, human-in-the-loop approvals, and strict token budgets.',
+      updated_at: DEMO_SEED_TIME,
+    }),
+  };
+  for (const [projId, factory] of Object.entries(archSeeds)) {
+    if (shouldForce || !eng.architectures[projId]) {
+      eng.setArchitecture(projId, factory());
+    }
   }
 
   if (canUseStorage() && shouldForce) {

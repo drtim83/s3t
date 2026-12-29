@@ -39,7 +39,7 @@ export function SummaryPage() {
   const {
     getResources, getRateCard, getConfig, getExpenses,
     getRaidItems, getMilestones, getSnapshots, setSnapshots,
-    secondaryCurrency, forex,
+    getArchitecture, secondaryCurrency, forex,
   } = useEngagementStore();
 
   const pid = activeProject?.id ?? '';
@@ -183,7 +183,17 @@ export function SummaryPage() {
             onClick={async () => {
               try {
                 const m = await import('../../lib/exportDocx');
-                await m.generateSOW(activeProject, wbsData?.flat ?? [], calcResources, totals, config, sellFxRate, raidItems, milestones);
+                await m.generateSOW(
+                  activeProject,
+                  wbsData?.flat ?? [],
+                  calcResources,
+                  totals,
+                  config,
+                  sellFxRate,
+                  raidItems,
+                  milestones,
+                  getArchitecture(pid)
+                );
               } catch (err) {
                 error('SOW export failed', err instanceof Error ? err.message : 'Unable to generate Word document.');
               }

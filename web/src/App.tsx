@@ -35,6 +35,7 @@ const BillingPage = lazy(() => import('./components/billing/BillingPage').then(m
 const HelpPage = lazy(() => import('./components/help/HelpPage').then(m => ({ default: m.HelpPage })));
 const DocumentsPage = lazy(() => import('./components/documents/DocumentsPage').then(m => ({ default: m.DocumentsPage })));
 const CompliancePage = lazy(() => import('./components/compliance/CompliancePage').then(m => ({ default: m.CompliancePage })));
+const ArchitecturePage = lazy(() => import('./components/architecture/ArchitecturePage').then(m => ({ default: m.ArchitecturePage })));
 const AISOWParserPage = lazy(() => import('./components/ai/AISOWParserPage').then(m => ({ default: m.AISOWParserPage })));
 const UserManagementPage = lazy(() => import('./components/users/UserManagementPage').then(m => ({ default: m.UserManagementPage })));
 const NotFoundPage = lazy(() => import('./pages/PlaceholderPages').then(m => ({ default: m.NotFoundPage })));
@@ -123,6 +124,7 @@ export default function App() {
                   {/* Utility tools */}
                   <Route path="/documents" element={<DocumentsPage />} />
                   <Route path="/compliance" element={<CompliancePage />} />
+                  <Route path="/architecture" element={<ArchitecturePage />} />
                   <Route path="/wbs" element={<WBSEditorPage />} />
                   <Route path="/gantt" element={<GanttPage />} />
                   <Route path="/wbs-analytics" element={<WBSAnalyticsPage />} />
