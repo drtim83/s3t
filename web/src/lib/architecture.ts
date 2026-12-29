@@ -328,7 +328,7 @@ const NODE_GAP_Y = 20;
 const ZONE_PAD_X = 18;
 const ZONE_PAD_TOP = 38;
 const ZONE_PAD_BOTTOM = 18;
-const ZONE_GAP = 34;
+const ZONE_GAP = 64;
 const OUTER_PAD = 28;
 const HEADER_SPACE = 64;
 
@@ -698,7 +698,8 @@ export function renderArchitectureSvg(
     );
   }
 
-  // Edges behind node labels
+  // Edge lines (behind nodes so connectors attach cleanly)
+  const edgeLabelParts: string[] = [];
   for (const e of diagram.edges) {
     const src = layout.nodeById[e.source];
     const tgt = layout.nodeById[e.target];
@@ -709,7 +710,7 @@ export function renderArchitectureSvg(
     const labelText = [e.label, e.protocol].filter(Boolean).join(' · ');
     if (labelText) {
       const tw = Math.min(130, labelText.length * 5.6 + 10);
-      parts.push(
+      edgeLabelParts.push(
         `<rect x="${lx - tw / 2}" y="${ly - 8}" width="${tw}" height="15" rx="4" fill="${pillBg}" stroke="${isDark ? '#334155' : '#cbd5e1'}" stroke-width="0.8"/>`,
         `<text x="${lx}" y="${ly + 2.5}" text-anchor="middle" font-size="8.5" font-weight="600" fill="${subColor}">${escapeXml(labelText.slice(0, 24))}</text>`
       );
@@ -744,6 +745,9 @@ export function renderArchitectureSvg(
     }
     parts.push(`</g>`);
   }
+
+  // Edge label pills above nodes/zones so they never get clipped
+  parts.push(...edgeLabelParts);
 
   parts.push(`</svg>`);
   return parts.join('\n');

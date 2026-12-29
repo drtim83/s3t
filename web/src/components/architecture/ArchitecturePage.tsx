@@ -662,13 +662,11 @@ export function ArchitecturePage() {
 
               {/* Tab 1: Interactive SVG Canvas */}
               {mainTab === 'canvas' && (
-                <div className="p-4 overflow-auto min-h-[440px] max-h-[680px] bg-slate-50/70 dark:bg-[#080d18]">
-                  <div style={{ width: `${Math.round(layout.width * zoom)}px` }} className="mx-auto">
+                <div className="p-4 overflow-auto min-h-[380px] max-h-[680px] bg-slate-50/70 dark:bg-[#080d18]">
+                  <div style={{ width: zoom === 1 ? '100%' : `${Math.round(zoom * 100)}%` }} className="mx-auto">
                     <svg
                       viewBox={`0 0 ${Math.round(layout.width)} ${Math.round(layout.height)}`}
-                      width={Math.round(layout.width * zoom)}
-                      height={Math.round(layout.height * zoom)}
-                      className="block rounded-xl border border-border shadow-sm"
+                      className="block w-full h-auto rounded-xl border border-border shadow-sm"
                     >
                       <rect
                         width="100%"
@@ -718,7 +716,7 @@ export function ArchitecturePage() {
                         </g>
                       ))}
 
-                      {/* Edges */}
+                      {/* Edge lines (behind nodes) */}
                       {diagram.edges.map(e => {
                         const src = layout.nodeById[e.source];
                         const tgt = layout.nodeById[e.target];
@@ -729,28 +727,20 @@ export function ArchitecturePage() {
                         const ty = tgt.y + tgt.h / 2;
                         const horiz = Math.abs(sx - tx) > Math.abs(sy - ty) || (diagram.direction === 'LR' && src.x !== tgt.x);
                         let d: string;
-                        let lx: number;
-                        let ly: number;
                         if (horiz) {
                           const goRight = tx >= sx;
                           const x1 = goRight ? src.x + src.w : src.x;
                           const x2 = goRight ? tgt.x : tgt.x + tgt.w;
                           const midX = (x1 + x2) / 2;
                           d = `M ${x1} ${sy} L ${midX} ${sy} L ${midX} ${ty} L ${x2} ${ty}`;
-                          lx = midX;
-                          ly = (sy + ty) / 2;
                         } else {
                           const goDown = ty >= sy;
                           const y1 = goDown ? src.y + src.h : src.y;
                           const y2 = goDown ? tgt.y : tgt.y + tgt.h;
                           const midY = (y1 + y2) / 2;
                           d = `M ${sx} ${y1} L ${sx} ${midY} L ${tx} ${midY} L ${tx} ${y2}`;
-                          lx = (sx + tx) / 2;
-                          ly = midY;
                         }
                         const isSel = selectedEdgeId === e.id;
-                        const label = [e.label, e.protocol].filter(Boolean).join(' · ');
-                        const tw = Math.min(130, label.length * 5.6 + 10);
                         return (
                           <g
                             key={e.id}
@@ -770,30 +760,6 @@ export function ArchitecturePage() {
                               strokeDasharray={e.style === 'dashed' ? '5 4' : undefined}
                               markerEnd={isSel ? 'url(#ui-arch-arrow-sel)' : 'url(#ui-arch-arrow)'}
                             />
-                            {label && (
-                              <>
-                                <rect
-                                  x={lx - tw / 2}
-                                  y={ly - 8}
-                                  width={tw}
-                                  height="15"
-                                  rx="4"
-                                  fill={isDark ? '#0f172a' : '#f8fafc'}
-                                  stroke={isSel ? '#6366f1' : isDark ? '#334155' : '#cbd5e1'}
-                                  strokeWidth="0.9"
-                                />
-                                <text
-                                  x={lx}
-                                  y={ly + 2.5}
-                                  textAnchor="middle"
-                                  fontSize="8.5"
-                                  fontWeight="600"
-                                  fill={isSel ? '#6366f1' : isDark ? '#cbd5e1' : '#334155'}
-                                >
-                                  {label.slice(0, 24)}
-                                </text>
-                              </>
-                            )}
                           </g>
                         );
                       })}
@@ -894,6 +860,69 @@ export function ArchitecturePage() {
                                 {subShort}
                               </text>
                             )}
+                          </g>
+                        );
+                      })}
+
+                      {/* Edge labels above nodes so text is never obscured */}
+                      {diagram.edges.map(e => {
+                        const label = [e.label, e.protocol].filter(Boolean).join(' · ');
+                        if (!label) return null;
+                        const src = layout.nodeById[e.source];
+                        const tgt = layout.nodeById[e.target];
+                        if (!src || !tgt) return null;
+                        const sx = src.x + src.w / 2;
+                        const sy = src.y + src.h / 2;
+                        const tx = tgt.x + tgt.w / 2;
+                        const ty = tgt.y + tgt.h / 2;
+                        const horiz = Math.abs(sx - tx) > Math.abs(sy - ty) || (diagram.direction === 'LR' && src.x !== tgt.x);
+                        let lx: number;
+                        let ly: number;
+                        if (horiz) {
+                          const goRight = tx >= sx;
+                          const x1 = goRight ? src.x + src.w : src.x;
+                          const x2 = goRight ? tgt.x : tgt.x + tgt.w;
+                          lx = (x1 + x2) / 2;
+                          ly = (sy + ty) / 2;
+                        } else {
+                          const goDown = ty >= sy;
+                          const y1 = goDown ? src.y + src.h : src.y;
+                          const y2 = goDown ? tgt.y : tgt.y + tgt.h;
+                          lx = (sx + tx) / 2;
+                          ly = (y1 + y2) / 2;
+                        }
+                        const isSel = selectedEdgeId === e.id;
+                        const tw = Math.min(130, label.length * 5.6 + 10);
+                        return (
+                          <g
+                            key={`lbl-${e.id}`}
+                            className="cursor-pointer"
+                            onClick={() => {
+                              setSelectedEdgeId(e.id);
+                              setSelectedNodeId(null);
+                              setInspectorTab('inspector');
+                            }}
+                          >
+                            <rect
+                              x={lx - tw / 2}
+                              y={ly - 8}
+                              width={tw}
+                              height="15"
+                              rx="4"
+                              fill={isDark ? '#0f172a' : '#f8fafc'}
+                              stroke={isSel ? '#6366f1' : isDark ? '#334155' : '#cbd5e1'}
+                              strokeWidth="0.9"
+                            />
+                            <text
+                              x={lx}
+                              y={ly + 2.5}
+                              textAnchor="middle"
+                              fontSize="8.5"
+                              fontWeight="600"
+                              fill={isSel ? '#6366f1' : isDark ? '#cbd5e1' : '#334155'}
+                            >
+                              {label.slice(0, 24)}
+                            </text>
                           </g>
                         );
                       })}
@@ -1277,7 +1306,7 @@ export function ArchitecturePage() {
                       <label className="label text-xs" htmlFor="arch-summary">Architecture Summary (SOW)</label>
                       <textarea
                         id="arch-summary"
-                        rows={2}
+                        rows={4}
                         value={diagram.summary}
                         onChange={e => persistDiagram({ ...diagram, summary: e.target.value })}
                         className="input text-xs w-full resize-none"
