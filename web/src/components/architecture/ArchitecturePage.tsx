@@ -20,6 +20,7 @@ import {
   ARCH_ZONE_MAP,
   ARCHITECTURE_TEMPLATES,
   computeArchitectureLayout,
+  computeEdgeLabelPositions,
   generateArchitectureLocally,
   generateDrawioXml,
   generateMermaidCode,
@@ -135,8 +136,15 @@ export function ArchitecturePage() {
   );
 
   const handleGenerate = useCallback(
-    async (providerHint?: CloudProvider) => {
+    async (providerHint?: CloudProvider, skipConfirm = false) => {
       if (!activeProject || !pid) return;
+      if (!skipConfirm && diagram && diagram.nodes.length > 0) {
+        const ok = window.confirm(
+          'Replace your existing Solution Architecture diagram with a newly generated blueprint?'
+        );
+        if (!ok) return;
+      }
+      const effectiveProvider = providerHint ?? diagram?.provider;
       setGenerating(true);
       try {
         const docs = getDocuments(pid);
@@ -164,7 +172,7 @@ export function ArchitecturePage() {
                 rfpText,
                 wbsNames,
                 boqNames,
-                provider: providerHint,
+                provider: effectiveProvider,
               }),
             });
             const body = (await res.json().catch(() => ({}))) as {
@@ -190,7 +198,7 @@ export function ArchitecturePage() {
             rfpText,
             wbsNames,
             boqNames,
-            providerHint
+            effectiveProvider
           );
         }
 
@@ -207,7 +215,7 @@ export function ArchitecturePage() {
         setGenerating(false);
       }
     },
-    [activeProject, pid, getDocuments, getExpenses, wbsData, entitlement, isDemoMode, persistDiagram, success, toastError, info]
+    [activeProject, pid, diagram, getDocuments, getExpenses, wbsData, entitlement, isDemoMode, persistDiagram, success, toastError, info]
   );
 
   // Support /architecture?generate=1 shortcut from AI Parser
@@ -217,9 +225,9 @@ export function ArchitecturePage() {
       const next = new URLSearchParams(searchParams);
       next.delete('generate');
       setSearchParams(next, { replace: true });
-      void handleGenerate();
+      void handleGenerate(diagram?.provider);
     }
-  }, [searchParams, setSearchParams, activeProject, pid, handleGenerate]);
+  }, [searchParams, setSearchParams, activeProject, pid, diagram?.provider, handleGenerate]);
 
   const mermaidCode = useMemo(() => (diagram ? generateMermaidCode(diagram) : ''), [diagram]);
 
@@ -864,68 +872,47 @@ export function ArchitecturePage() {
                         );
                       })}
 
-                      {/* Edge labels above nodes so text is never obscured */}
-                      {diagram.edges.map(e => {
-                        const label = [e.label, e.protocol].filter(Boolean).join(' · ');
-                        if (!label) return null;
-                        const src = layout.nodeById[e.source];
-                        const tgt = layout.nodeById[e.target];
-                        if (!src || !tgt) return null;
-                        const sx = src.x + src.w / 2;
-                        const sy = src.y + src.h / 2;
-                        const tx = tgt.x + tgt.w / 2;
-                        const ty = tgt.y + tgt.h / 2;
-                        const horiz = Math.abs(sx - tx) > Math.abs(sy - ty) || (diagram.direction === 'LR' && src.x !== tgt.x);
-                        let lx: number;
-                        let ly: number;
-                        if (horiz) {
-                          const goRight = tx >= sx;
-                          const x1 = goRight ? src.x + src.w : src.x;
-                          const x2 = goRight ? tgt.x : tgt.x + tgt.w;
-                          lx = (x1 + x2) / 2;
-                          ly = (sy + ty) / 2;
-                        } else {
-                          const goDown = ty >= sy;
-                          const y1 = goDown ? src.y + src.h : src.y;
-                          const y2 = goDown ? tgt.y : tgt.y + tgt.h;
-                          lx = (sx + tx) / 2;
-                          ly = (y1 + y2) / 2;
-                        }
-                        const isSel = selectedEdgeId === e.id;
-                        const tw = Math.min(130, label.length * 5.6 + 10);
-                        return (
-                          <g
-                            key={`lbl-${e.id}`}
-                            className="cursor-pointer"
-                            onClick={() => {
-                              setSelectedEdgeId(e.id);
-                              setSelectedNodeId(null);
-                              setInspectorTab('inspector');
-                            }}
-                          >
-                            <rect
-                              x={lx - tw / 2}
-                              y={ly - 8}
-                              width={tw}
-                              height="15"
-                              rx="4"
-                              fill={isDark ? '#0f172a' : '#f8fafc'}
-                              stroke={isSel ? '#6366f1' : isDark ? '#334155' : '#cbd5e1'}
-                              strokeWidth="0.9"
-                            />
-                            <text
-                              x={lx}
-                              y={ly + 2.5}
-                              textAnchor="middle"
-                              fontSize="8.5"
-                              fontWeight="600"
-                              fill={isSel ? '#6366f1' : isDark ? '#cbd5e1' : '#334155'}
+                      {/* Edge labels above nodes with collision avoidance */}
+                      {(() => {
+                        const labelPositions = computeEdgeLabelPositions(layout, diagram.edges, diagram.direction);
+                        return diagram.edges.map(e => {
+                          const lp = labelPositions[e.id];
+                          if (!lp) return null;
+                          const isSel = selectedEdgeId === e.id;
+                          return (
+                            <g
+                              key={`lbl-${e.id}`}
+                              className="cursor-pointer"
+                              onClick={() => {
+                                setSelectedEdgeId(e.id);
+                                setSelectedNodeId(null);
+                                setInspectorTab('inspector');
+                              }}
                             >
-                              {label.slice(0, 24)}
-                            </text>
-                          </g>
-                        );
-                      })}
+                              <rect
+                                x={lp.lx - lp.tw / 2}
+                                y={lp.ly - 8}
+                                width={lp.tw}
+                                height="15"
+                                rx="4"
+                                fill={isDark ? '#0f172a' : '#f8fafc'}
+                                stroke={isSel ? '#6366f1' : isDark ? '#334155' : '#cbd5e1'}
+                                strokeWidth="0.9"
+                              />
+                              <text
+                                x={lp.lx}
+                                y={lp.ly + 2.5}
+                                textAnchor="middle"
+                                fontSize="8.5"
+                                fontWeight="600"
+                                fill={isSel ? '#6366f1' : isDark ? '#cbd5e1' : '#334155'}
+                              >
+                                {lp.text}
+                              </text>
+                            </g>
+                          );
+                        });
+                      })()}
                     </svg>
                   </div>
                   {diagram.summary && (

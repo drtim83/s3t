@@ -192,19 +192,19 @@ export function RaidPage() {
       {/* Table */}
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="table">
+          <table className="table w-full [&_th]:px-2 [&_th]:py-2.5 [&_td]:px-2 [&_td]:py-2">
             <thead>
               <tr>
-                <th>Type</th>
-                <th className="min-w-[220px]">Item &amp; Description</th>
-                <th>Owner</th>
-                <th className="text-right">Prob %</th>
-                <th className="text-right">Impact (MYR)</th>
-                <th className="text-right">EMV (MYR)</th>
-                <th className="min-w-[180px]">Mitigation / Notes</th>
-                <th>Status</th>
-                <th className="text-center">In SOW</th>
-                <th className="w-9"></th>
+                <th className="w-24">Type</th>
+                <th className="min-w-[165px]">Item &amp; Description</th>
+                <th className="w-24">Owner</th>
+                <th className="text-right w-16 whitespace-nowrap">Prob %</th>
+                <th className="text-right w-24 whitespace-nowrap">Impact</th>
+                <th className="text-right w-24 whitespace-nowrap">EMV</th>
+                <th className="min-w-[130px]">Mitigation</th>
+                <th className="w-24">Status</th>
+                <th className="text-center w-14 whitespace-nowrap">In SOW</th>
+                <th className="w-8"></th>
               </tr>
             </thead>
             <tbody>
@@ -230,12 +230,14 @@ export function RaidPage() {
                       </td>
                       <td>
                         <input
-                          className="bg-transparent outline-none text-foreground font-medium w-full text-xs"
+                          title={item.title}
+                          className="bg-transparent outline-none text-foreground font-medium w-full text-xs truncate"
                           value={item.title}
                           onChange={e => updateItem(item.id, { title: e.target.value })}
                         />
                         <input
-                          className="bg-transparent outline-none text-muted-foreground w-full text-[11px] mt-0.5"
+                          title={item.description}
+                          className="bg-transparent outline-none text-muted-foreground w-full text-[11px] mt-0.5 truncate"
                           placeholder="Add detail…"
                           value={item.description}
                           onChange={e => updateItem(item.id, { description: e.target.value })}
@@ -243,7 +245,8 @@ export function RaidPage() {
                       </td>
                       <td>
                         <input
-                          className="bg-transparent outline-none text-muted-foreground w-24 text-xs"
+                          title={item.owner}
+                          className="bg-transparent outline-none text-muted-foreground w-20 text-xs truncate"
                           value={item.owner}
                           onChange={e => updateItem(item.id, { owner: e.target.value })}
                         />
@@ -254,7 +257,7 @@ export function RaidPage() {
                             type="number"
                             min={0}
                             max={100}
-                            className="bg-secondary border border-input rounded px-1.5 py-0.5 w-14 text-right text-xs tabular-nums"
+                            className="bg-secondary border border-input rounded px-1 py-0.5 w-12 text-right text-xs tabular-nums"
                             value={item.probability}
                             onChange={e => updateItem(item.id, { probability: Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)) })}
                           />
@@ -268,7 +271,7 @@ export function RaidPage() {
                             type="number"
                             min={0}
                             step={5000}
-                            className="bg-secondary border border-input rounded px-1.5 py-0.5 w-24 text-right text-xs tabular-nums"
+                            className="bg-secondary border border-input rounded px-1 py-0.5 w-20 text-right text-xs tabular-nums"
                             value={item.cost_impact}
                             onChange={e => updateItem(item.id, { cost_impact: Math.max(0, parseFloat(e.target.value) || 0) })}
                           />
@@ -276,12 +279,13 @@ export function RaidPage() {
                           <span className="text-muted-foreground/50 text-xs">—</span>
                         )}
                       </td>
-                      <td className="text-right tabular-nums font-bold text-amber-400 text-xs">
+                      <td className="text-right tabular-nums font-bold text-amber-400 text-xs whitespace-nowrap">
                         {item.type === 'Risk' && item.status !== 'Closed' ? `RM ${formatCurrency(emv)}` : '—'}
                       </td>
                       <td>
                         <input
-                          className="bg-transparent outline-none text-muted-foreground w-full text-xs"
+                          title={item.mitigation}
+                          className="bg-transparent outline-none text-muted-foreground w-full text-xs truncate"
                           placeholder="Mitigation plan…"
                           value={item.mitigation}
                           onChange={e => updateItem(item.id, { mitigation: e.target.value })}

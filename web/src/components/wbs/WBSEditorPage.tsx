@@ -203,7 +203,7 @@ function WBSForm({ initial, parentId, projectId, onClose }: WBSFormProps) {
 // ─── Main WBS Page ────────────────────────────────────────────────────────────
 export function WBSEditorPage() {
   const { activeProject } = useUIStore();
-  const { getResources, getConfig } = useEngagementStore();
+  const { getResources, getConfig, getRateCard } = useEngagementStore();
   const { data, isLoading } = useWBSElements(activeProject?.id ?? null);
   const deleteEl = useDeleteWBSElement();
   const { success, error: toastError } = useToast();
@@ -231,10 +231,13 @@ export function WBSEditorPage() {
   const wbsLeafMD = getLeafWBSHours(flat) / 8;
   const engConfig = getConfig(pid);
   const engResources = getResources(pid);
-  const effortPlanMD = (engResources.reduce(
-    (s, r) => s + (r.effort ?? []).reduce<number>((ss, v) => ss + (v ?? 0), 0),
-    0
-  ) * (engConfig.hours_per_month ?? 146)) / 8;
+  const validCodes = new Set(getRateCard(pid).map(rc => rc.code));
+  const effortPlanMD = (engResources
+    .filter(r => r.code && validCodes.has(r.code))
+    .reduce(
+      (s, r) => s + (r.effort ?? []).reduce<number>((ss, v) => ss + (v ?? 0), 0),
+      0
+    ) * (engConfig.hours_per_month ?? 146)) / 8;
   const mdVariance = effortPlanMD - wbsLeafMD;
   const roundedMdVar = Math.round(mdVariance) === 0 ? 0 : Math.round(mdVariance);
   const variancePct = wbsLeafMD > 0 ? Math.abs(mdVariance) / wbsLeafMD : 0;

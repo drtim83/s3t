@@ -119,47 +119,117 @@ function parseNumber(val: unknown): number {
   return 0;
 }
 
-export async function parseBoQSpreadsheet(
-  file: File
-): Promise<Omit<ExpenseItem, 'id' | 'project_id'>[]> {
-  const XLSX = await import('xlsx');
-  const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: 'array' });
-  const sheetName = wb.SheetNames[0];
-  if (!sheetName) return [];
-  const ws = wb.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
+function inferCategoryFromSheet(sheetName: string): ExpenseItem['category'] {
+  const s = sheetName.toLowerCase();
+  if (/perisian|software|license|licence/.test(s)) return 'Software';
+  if (/perkhidmatan|service|subcon|implement/.test(s)) return '3rd Party';
+  if (/big data|cloud|analytics|infra|hosting/.test(s)) return 'Cloud';
+  if (/hardware|server|perkakasan|storage|appliance/.test(s)) return '3rd Party';
+  return 'Other';
+}
 
-  const today = new Date().toISOString().split('T')[0];
+function parseSheetBoQRows(
+  rows2d: unknown[][],
+  sheetName: string,
+  today: string
+): Omit<ExpenseItem, 'id' | 'project_id'>[] {
+  // Scan first 21 rows to find the real column header row (skips title banners)
+  let headerIdx = -1;
+  let headers: string[] = [];
+  for (let r = 0; r < Math.min(21, rows2d.length); r++) {
+    const raw = (rows2d[r] ?? []).map(c => String(c ?? '').trim().toLowerCase());
+    const hasDesc = raw.some(
+      h =>
+        /(description|perkara|item|service|product|deliverable|scope|spec)/.test(h) &&
+        !/^(item\s*no\.?|bil\.?|no\.?|s\/n|#)$/.test(h)
+    );
+    const hasMoney = raw.some(h =>
+      /(cost|sell|price|harga|jumlah|kos|amount|revenue|tcv|quoted)/.test(h)
+    );
+    if (hasDesc && hasMoney) {
+      headerIdx = r;
+      headers = raw;
+      break;
+    }
+  }
+  if (headerIdx === -1) return [];
+
+  // Match description (strictly skipping Item No / Bil columns)
+  const descIdx = headers.findIndex(
+    h =>
+      /(description|perkara|service|product|deliverable|scope|spec)/.test(h) ||
+      (/\bitem\b/.test(h) && !/no\.?$|#/.test(h))
+  );
+  if (descIdx === -1) return [];
+
+  const catIdx = headers.findIndex(h => /(category|type|group|kategori)/.test(h));
+  const qtyIdx = headers.findIndex(h => /(^qty$|quantity|kuantiti)/.test(h));
+  const dateIdx = headers.findIndex(h => /(date|month|tarikh)/.test(h));
+
+  // Match cost FIRST (prefer specific phrases so "Cost Price" never collides with Sell)
+  let costIdx = headers.findIndex(h =>
+    /(unit\s*cost|cost\s*price|\bbuy\b|cogs|expense|\bkos\b)/.test(h)
+  );
+  if (costIdx === -1) {
+    costIdx = headers.findIndex(h => /\bcost\b/.test(h));
+  }
+
+  // Match sell STRICTLY skipping costIdx
+  let sellIdx = headers.findIndex(
+    (h, i) =>
+      i !== costIdx &&
+      /(sell\s*price|\bsell\b|revenue|quoted|\btcv\b|jumlah|amount|total)/.test(h)
+  );
+  if (sellIdx === -1) {
+    sellIdx = headers.findIndex(
+      (h, i) => i !== costIdx && /(harga\s*seunit|unit\s*price|\bprice\b|harga)/.test(h)
+    );
+  }
+  const unitPriceIdx = headers.findIndex(
+    (h, i) => i !== costIdx && i !== sellIdx && /(harga\s*seunit|unit\s*price)/.test(h)
+  );
+
+  if (costIdx === -1 && sellIdx === -1) return [];
+
+  const fallbackCat = inferCategoryFromSheet(sheetName);
   const items: Omit<ExpenseItem, 'id' | 'project_id'>[] = [];
 
-  for (const row of rows) {
-    const entries = Object.entries(row).map(([k, v]) => [k.trim().toLowerCase(), v] as const);
-    const findVal = (patterns: string[]) =>
-      entries.find(([k]) => patterns.some(p => k.includes(p)))?.[1];
-
-    const descRaw = findVal(['description', 'item', 'name', 'service', 'product', 'deliverable']);
-    const description = String(descRaw ?? '').trim();
+  for (let r = headerIdx + 1; r < rows2d.length; r++) {
+    const row = rows2d[r] ?? [];
+    const description = String(row[descIdx] ?? '').trim();
     if (!description) continue;
-    // Skip summary/total rows
-    if (/^(total|grand total|subtotal|combined)/i.test(description)) continue;
+    // Skip unit sub-header rows like "(RM)" or summary/total/SST rows
+    if (/^\(?\s*rm\s*\)?$/i.test(description)) continue;
+    if (/^(total|grand total|subtotal|combined|jumlah|nilai\s+\d+%?\s+cukai)/i.test(description)) continue;
 
-    const catRaw = String(findVal(['category', 'type', 'group']) ?? 'Other');
-    const costRaw = findVal(['cost', 'unit cost', 'buy', 'cogs', 'expense']);
-    const sellRaw = findVal(['sell', 'price', 'revenue', 'quoted', 'amount', 'tcv']);
+    const qtyRaw = qtyIdx !== -1 ? parseNumber(row[qtyIdx]) : 1;
+    const qty = qtyRaw > 0 ? qtyRaw : 1;
 
-    const cost = parseNumber(costRaw);
-    const explicitSell = parseNumber(sellRaw);
-    const sell = explicitSell > 0 ? explicitSell : Math.round(cost * 1.25);
+    const rawCost = costIdx !== -1 ? parseNumber(row[costIdx]) : 0;
+    const rawSell = sellIdx !== -1 ? parseNumber(row[sellIdx]) : 0;
+    const rawUnitPrice = unitPriceIdx !== -1 ? parseNumber(row[unitPriceIdx]) : 0;
+
+    let cost = rawCost;
+    let sell: number;
+
+    if (costIdx === -1 && sellIdx !== -1) {
+      sell = rawSell > 0 ? rawSell : rawUnitPrice > 0 ? rawUnitPrice * qty : 0;
+      cost = sell > 0 ? Math.round(sell * 0.8) : 0;
+    } else {
+      sell = rawSell > 0 ? rawSell : rawCost > 0 ? Math.round(rawCost * 1.25) : 0;
+    }
 
     if (cost <= 0 && sell <= 0) continue;
 
-    const dateRaw = String(findVal(['date', 'month']) ?? '').trim();
+    const catRaw = catIdx !== -1 ? String(row[catIdx] ?? '').trim() : '';
+    const category = catRaw ? mapBoQCategory(catRaw) : fallbackCat;
+
+    const dateRaw = dateIdx !== -1 ? String(row[dateIdx] ?? '').trim() : '';
     const date = /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : today;
 
     items.push({
       description,
-      category: mapBoQCategory(catRaw),
+      category,
       cost: Math.round(cost),
       sell: Math.round(sell),
       date,
@@ -167,4 +237,37 @@ export async function parseBoQSpreadsheet(
   }
 
   return items;
+}
+
+export async function parseBoQSpreadsheet(
+  file: File
+): Promise<Omit<ExpenseItem, 'id' | 'project_id'>[]> {
+  const XLSX = await import('xlsx');
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array' });
+  const today = new Date().toISOString().split('T')[0];
+
+  const isSummarySheet = (name: string) =>
+    /(ringkasan|summary|jadual\s+pembayaran|payment\s+schedule)/i.test(name);
+
+  const detailSheets = wb.SheetNames.filter(n => !isSummarySheet(n));
+  const summarySheets = wb.SheetNames.filter(n => isSummarySheet(n));
+
+  const detailItems: Omit<ExpenseItem, 'id' | 'project_id'>[] = [];
+  for (const name of detailSheets) {
+    const ws = wb.Sheets[name];
+    if (!ws) continue;
+    const rows2d = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '' });
+    detailItems.push(...parseSheetBoQRows(rows2d, name, today));
+  }
+  if (detailItems.length > 0) return detailItems;
+
+  const summaryItems: Omit<ExpenseItem, 'id' | 'project_id'>[] = [];
+  for (const name of summarySheets) {
+    const ws = wb.Sheets[name];
+    if (!ws) continue;
+    const rows2d = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '' });
+    summaryItems.push(...parseSheetBoQRows(rows2d, name, today));
+  }
+  return summaryItems;
 }

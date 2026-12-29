@@ -15,7 +15,7 @@ function pickDisplayMonths(durationMonths?: number): number {
 
 export function EffortPage() {
   const { activeProject } = useUIStore();
-  const { success } = useToast();
+  const { success, warning } = useToast();
   const { getResources, setResources, getRateCard, getConfig } = useEngagementStore();
 
   const pid = activeProject?.id ?? '';
@@ -31,10 +31,18 @@ export function EffortPage() {
   const numMonths = monthOverride?.pid === pid ? monthOverride.months : defaultMonths;
   const setNumMonths = (months: number) => setMonthOverride({ pid, months });
 
-  const effortPlanHours = resources.reduce((s, r) =>
+  const validCodes = new Set(rateCard.map(rc => rc.code));
+  const codedResources = resources.filter(r => r.code && validCodes.has(r.code));
+  const uncodedResources = resources.filter(r => !r.code || !validCodes.has(r.code));
+
+  const effortPlanHours = codedResources.reduce((s, r) =>
+    s + (r.effort as (number | null)[]).reduce((ss: number, v) => ss + (v ?? 0), 0), 0
+  ) * hoursPerMonth;
+  const uncodedHours = uncodedResources.reduce((s, r) =>
     s + (r.effort as (number | null)[]).reduce((ss: number, v) => ss + (v ?? 0), 0), 0
   ) * hoursPerMonth;
   const effortPlanMD = effortPlanHours / 8;
+  const uncodedMD = uncodedHours / 8;
   const mdVariance = effortPlanMD - wbsLeafMD;
   const roundedMdVar = Math.round(mdVariance) === 0 ? 0 : Math.round(mdVariance);
   const variancePct = wbsLeafMD > 0 ? Math.abs(mdVariance) / wbsLeafMD : 0;
@@ -42,8 +50,8 @@ export function EffortPage() {
   const syncEffortToWBS = () => {
     if (!pid || wbsLeafHours <= 0) return;
     const targetPM = wbsLeafHours / hoursPerMonth;
+    const months = Math.max(1, Math.min(60, Math.round(config.duration_months ?? 12)));
     if (resources.length === 0) {
-      const months = Math.max(1, Math.min(60, Math.round(config.duration_months ?? 12)));
       const perMonth = Number((targetPM / months).toFixed(2));
       setResources(pid, [{
         id: crypto.randomUUID(),
@@ -52,14 +60,26 @@ export function EffortPage() {
         code: rateCard[0]?.code ?? '00S36I',
         effort: Array.from({ length: 60 }, (_, i) => i < months ? perMonth : null),
       }]);
-    } else if (effortPlanHours > 0) {
+      success('Effort Plan created from WBS', `Created Blended Delivery Team matching ${Math.round(wbsLeafMD).toLocaleString()} MD.`);
+    } else if (codedResources.length === 0) {
+      warning('Assign a Job Code first', 'Add or assign a valid Rate Card code before syncing Effort with WBS.');
+    } else if (effortPlanHours <= 0) {
+      const perCell = Number((targetPM / codedResources.length / months).toFixed(2));
+      setResources(pid, resources.map(r =>
+        r.code && validCodes.has(r.code)
+          ? { ...r, effort: Array.from({ length: 60 }, (_, i) => i < months ? perCell : null) }
+          : r
+      ));
+      success('Effort Plan populated from WBS', `Distributed ${Math.round(wbsLeafMD).toLocaleString()} MD across ${codedResources.length} coded resource(s).`);
+    } else {
       const scale = wbsLeafHours / effortPlanHours;
-      setResources(pid, resources.map(r => ({
-        ...r,
-        effort: r.effort.map(v => v !== null && v > 0 ? Number((v * scale).toFixed(2)) : v),
-      })));
+      setResources(pid, resources.map(r =>
+        r.code && validCodes.has(r.code)
+          ? { ...r, effort: r.effort.map(v => v !== null && v > 0 ? Number((v * scale).toFixed(2)) : v) }
+          : r
+      ));
+      success('Effort Plan synced to WBS', `Scaled coded resource allocations to match ${Math.round(wbsLeafMD).toLocaleString()} MD.`);
     }
-    success('Effort Plan synced to WBS', `Scaled resource allocations to match ${Math.round(wbsLeafMD).toLocaleString()} MD.`);
   };
 
   const updateResource = (idx: number, updates: Partial<EngagementResource>) => {
@@ -164,6 +184,11 @@ export function EffortPage() {
               <span className={`font-mono font-bold ${variancePct <= 0.02 ? 'text-emerald-400' : 'text-amber-400'}`}>
                 {roundedMdVar > 0 ? '+' : ''}{roundedMdVar.toLocaleString()} MD ({(variancePct * 100).toFixed(1)}%)
               </span>
+              {uncodedMD > 0 && (
+                <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 font-medium">
+                  +{Math.round(uncodedMD).toLocaleString()} MD uncoded (excluded from P&amp;L)
+                </span>
+              )}
             </span>
           </div>
           {variancePct > 0.02 && (
@@ -228,6 +253,9 @@ export function EffortPage() {
                         onChange={e => updateResource(idx, { code: e.target.value })}
                       >
                         <option value="">— select —</option>
+                        {res.code && !validCodes.has(res.code) && (
+                          <option value={res.code}>{res.code} — (Deleted role)</option>
+                        )}
                         {rateCard.map(rc => (
                           <option key={rc.code} value={rc.code}>{rc.code} — {rc.title}</option>
                         ))}
@@ -281,7 +309,8 @@ export function EffortPage() {
             {/* Footer totals */}
             <tfoot className="sticky bottom-0 z-30">
               <tr className="bg-secondary border-t border-input text-foreground/80 font-bold">
-                <td colSpan={7} className="px-4 py-2.5 text-right text-[10px] uppercase tracking-widest text-muted-foreground/80 sticky left-0 z-30 bg-secondary shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]">Month Totals</td>
+                <td colSpan={3} className="px-4 py-2.5 text-right text-[10px] uppercase tracking-widest text-muted-foreground/80 sticky left-0 z-30 bg-secondary border-r border-border shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]">Month Totals</td>
+                <td colSpan={4} className="bg-secondary border-r border-border" />
                 {monthTotals.map((total, i) => (
                   <td key={i} className="px-2 py-2.5 text-center tabular-nums border-r border-border text-brand-300">
                     {total > 0 ? total.toFixed(1) : <span className="text-gray-600">—</span>}

@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, Briefcase, Calculator,
   TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText,
   CalendarDays, BarChart2, Workflow, HelpCircle, Sparkles,
-  Wallet, ShieldAlert, FolderUp, Layers, CreditCard, ClipboardCheck, Network,
+  Wallet, ShieldAlert, FolderUp, Layers, CreditCard, ClipboardCheck, Network, X,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -55,7 +55,41 @@ const utilNav = [
   { to: '/help', icon: HelpCircle, label: 'Help & Guide' },
 ];
 
-export function Sidebar() {
+function NavItem({
+  to,
+  icon: Icon,
+  label,
+  sidebarOpen,
+  onNavigate,
+}: {
+  to: string;
+  icon: LucideIcon;
+  label: string;
+  sidebarOpen: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <NavLink
+      to={to}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(isActive ? 'nav-item-active' : 'nav-item', !sidebarOpen && 'justify-center px-0')
+      }
+      title={!sidebarOpen ? label : undefined}
+    >
+      <Icon className="w-4 h-4 shrink-0" />
+      {sidebarOpen && <span className="truncate animate-fade-in text-sm">{label}</span>}
+    </NavLink>
+  );
+}
+
+export function Sidebar({
+  mobileOpen = false,
+  onCloseMobile,
+}: {
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}) {
   const { sidebarOpen, sidebarWidth, toggleSidebar, setSidebarWidth } = useUIStore();
   const { user, isDemoMode, signOut } = useAuth();
   const navigate = useNavigate();
@@ -122,61 +156,71 @@ export function Sidebar() {
 
   async function handleSignOut() {
     await signOut();
+    onCloseMobile?.();
     navigate('/auth/login');
   }
 
-  const NavItem = ({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) => (
-    <NavLink
-      to={to}
-      className={({ isActive }) =>
-        cn(isActive ? 'nav-item-active' : 'nav-item', !sidebarOpen && 'justify-center px-0')
-      }
-      title={!sidebarOpen ? label : undefined}
-    >
-      <Icon className="w-4 h-4 shrink-0" />
-      {sidebarOpen && <span className="truncate animate-fade-in text-sm">{label}</span>}
-    </NavLink>
-  );
-
-  return (
-    <aside
-      style={{ width: sidebarOpen ? `${sidebarWidth}px` : `${SIDEBAR_COLLAPSED_WIDTH}px` }}
-      className={cn(
-        'relative flex flex-col h-screen bg-card border-r border-border shrink-0',
-        isResizing ? 'transition-none' : 'transition-[width] duration-200'
-      )}
-    >
+  const renderSidebarBody = (expanded: boolean, isMobileDrawer: boolean) => (
+    <>
       {/* Logo */}
-      <div className={cn('flex items-center gap-3 px-4 py-4 border-b border-border', !sidebarOpen && 'justify-center px-0')}>
+      <div className={cn('flex items-center gap-3 px-4 py-4 border-b border-border', !expanded && 'justify-center px-0')}>
         <S3TLogoMark size="sm" />
-        {sidebarOpen && (
-          <div className="animate-fade-in min-w-0">
+        {expanded && (
+          <div className="animate-fade-in min-w-0 flex-1">
             <p className="text-foreground font-bold text-sm leading-tight truncate">S3T</p>
             <p className="text-muted-foreground/80 text-[10px] leading-snug">Solutioning, Sizing and Scoping Tool</p>
           </div>
         )}
+        {isMobileDrawer && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Org Switcher */}
-      <OrgSwitcher collapsed={!sidebarOpen} />
+      <OrgSwitcher collapsed={!expanded} />
 
       {/* Project Switcher */}
-      <ProjectSwitcher collapsed={!sidebarOpen} />
+      <ProjectSwitcher collapsed={!expanded} />
 
       {/* Nav */}
       <nav className="flex-1 px-2 py-3 flex flex-col gap-0.5 overflow-y-auto">
         {/* Core S3T tools */}
-        {coreNav.map(item => <NavItem key={item.to} {...item} />)}
+        {coreNav.map(item => (
+          <NavItem
+            key={item.to}
+            {...item}
+            sidebarOpen={expanded}
+            onNavigate={isMobileDrawer ? onCloseMobile : undefined}
+          />
+        ))}
 
         {/* Divider */}
-        <div className={cn('my-2 border-t border-border', !sidebarOpen && 'mx-2')} />
+        <div className={cn('my-2 border-t border-border', !expanded && 'mx-2')} />
 
         {/* Utility tools */}
-        {utilItems.map(item => <NavItem key={item.to} {...item} />)}
+        {utilItems.map(item => (
+          <NavItem
+            key={item.to}
+            {...item}
+            sidebarOpen={expanded}
+            onNavigate={isMobileDrawer ? onCloseMobile : undefined}
+          />
+        ))}
       </nav>
 
-      {showCreditMeter && (
-        <NavLink to="/billing" className="mx-2 mb-2 p-2.5 rounded-lg border border-border bg-secondary/40 hover:bg-secondary/70 transition-colors block">
+      {showCreditMeter && expanded && (
+        <NavLink
+          to="/billing"
+          onClick={isMobileDrawer ? onCloseMobile : undefined}
+          className="mx-2 mb-2 p-2.5 rounded-lg border border-border bg-secondary/40 hover:bg-secondary/70 transition-colors block"
+        >
           <div className="flex items-center justify-between text-[10px] text-muted-foreground">
             <span className="font-semibold text-foreground">AI credits</span>
             <span className="tabular-nums">{Math.round(entitlement.creditsRemaining).toLocaleString()} left</span>
@@ -188,11 +232,11 @@ export function Sidebar() {
       )}
 
       {/* User */}
-      <div className={cn('px-2 py-3 border-t border-border flex flex-col gap-2', !sidebarOpen && 'px-1')}>
-        <ThemeToggle collapsed={!sidebarOpen} />
-        <div className={cn('flex items-center gap-2.5', !sidebarOpen && 'justify-center')}>
+      <div className={cn('px-2 py-3 border-t border-border flex flex-col gap-2', !expanded && 'px-1')}>
+        <ThemeToggle collapsed={!expanded} />
+        <div className={cn('flex items-center gap-2.5', !expanded && 'justify-center')}>
           <Avatar name={user?.full_name} src={user?.avatar_url} size="sm" className="shrink-0" />
-          {sidebarOpen && (
+          {expanded && (
             <div className="flex-1 min-w-0 animate-fade-in">
               <div className="flex items-center gap-1.5 min-w-0">
                 <p className="text-xs font-semibold text-foreground truncate">{user?.full_name ?? 'User'}</p>
@@ -205,7 +249,7 @@ export function Sidebar() {
               <p className="text-[10px] text-muted-foreground/80 truncate">{user?.job_title ?? 'Member'}</p>
             </div>
           )}
-          {sidebarOpen && (
+          {expanded && (
             <button onClick={handleSignOut} className="text-muted-foreground/80 hover:text-red-400 transition-colors" title="Sign out">
               <LogOut className="w-3.5 h-3.5" />
             </button>
@@ -214,49 +258,74 @@ export function Sidebar() {
       </div>
 
       {/* Footer attribution */}
-      {sidebarOpen && (
+      {expanded && (
         <div className="px-3 pb-3">
           <p className="text-[9px] text-gray-600 text-center leading-relaxed">
             S3T v1.0 · Dr Ming Chan Tok<br />© 1 May 2026
           </p>
         </div>
       )}
+    </>
+  );
 
-      {/* Resize handle */}
-      {sidebarOpen && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize left sidebar"
-          aria-valuemin={SIDEBAR_MIN_WIDTH}
-          aria-valuemax={SIDEBAR_MAX_WIDTH}
-          aria-valuenow={sidebarWidth}
-          tabIndex={0}
-          title="Drag to resize sidebar (double-click to reset)"
-          onPointerDown={handleResizePointerDown}
-          onDoubleClick={() => setSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
-          onKeyDown={handleResizeKeyDown}
-          className="group/resize absolute top-0 right-0 bottom-0 w-2 translate-x-1/2 cursor-col-resize z-20 flex justify-center select-none touch-none focus:outline-none"
+  return (
+    <>
+      {/* Desktop sidebar */}
+      <aside
+        style={{ width: sidebarOpen ? `${sidebarWidth}px` : `${SIDEBAR_COLLAPSED_WIDTH}px` }}
+        className={cn(
+          'hidden md:flex relative flex-col h-screen bg-card border-r border-border shrink-0',
+          isResizing ? 'transition-none' : 'transition-[width] duration-200'
+        )}
+      >
+        {renderSidebarBody(sidebarOpen, false)}
+
+        {/* Resize handle */}
+        {sidebarOpen && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize left sidebar"
+            aria-valuemin={SIDEBAR_MIN_WIDTH}
+            aria-valuemax={SIDEBAR_MAX_WIDTH}
+            aria-valuenow={sidebarWidth}
+            tabIndex={0}
+            title="Drag to resize sidebar (double-click to reset)"
+            onPointerDown={handleResizePointerDown}
+            onDoubleClick={() => setSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
+            onKeyDown={handleResizeKeyDown}
+            className="group/resize absolute top-0 right-0 bottom-0 w-2 translate-x-1/2 cursor-col-resize z-20 flex justify-center select-none touch-none focus:outline-none"
+          >
+            <span
+              className={cn(
+                'w-[3px] h-full rounded-full transition-colors',
+                isResizing
+                  ? 'bg-primary'
+                  : 'bg-transparent group-hover/resize:bg-primary/60 group-focus-visible/resize:bg-primary/60'
+              )}
+            />
+          </div>
+        )}
+
+        {/* Collapse toggle */}
+        <button
+          onClick={toggleSidebar}
+          aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+          className="absolute -right-3 top-16 w-6 h-6 rounded-full bg-secondary/50 border border-input flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-brand-600 transition-all duration-200 z-30"
         >
-          <span
-            className={cn(
-              'w-[3px] h-full rounded-full transition-colors',
-              isResizing
-                ? 'bg-primary'
-                : 'bg-transparent group-hover/resize:bg-primary/60 group-focus-visible/resize:bg-primary/60'
-            )}
-          />
+          {sidebarOpen ? <ChevronLeft className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+        </button>
+      </aside>
+
+      {/* Mobile slide-over drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div className="fixed inset-0 bg-black/50" onClick={onCloseMobile} />
+          <aside className="relative z-10 flex flex-col w-[260px] max-w-[85vw] h-full bg-card border-r border-border shadow-2xl">
+            {renderSidebarBody(true, true)}
+          </aside>
         </div>
       )}
-
-      {/* Collapse toggle */}
-      <button
-        onClick={toggleSidebar}
-        aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-        className="absolute -right-3 top-16 w-6 h-6 rounded-full bg-secondary/50 border border-input flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-brand-600 transition-all duration-200 z-30"
-      >
-        {sidebarOpen ? <ChevronLeft className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-      </button>
-    </aside>
+    </>
   );
 }

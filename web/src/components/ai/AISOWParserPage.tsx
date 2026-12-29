@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Sparkles, CheckCircle2, AlertCircle, ChevronRight, Loader2, Trash2,
@@ -8,7 +8,7 @@ import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useBillingStore } from '../../store/billingStore';
 import { aiRequestHeaders, getByok } from '../../lib/billing';
 import { useEngagementStore } from '../../store/engagementStore';
-import { useCreateWBSElement } from '../../hooks/useWBS';
+import { useCreateWBSElement, useWBSElements } from '../../hooks/useWBS';
 import { extractDocumentText } from '../../lib/documentTextExtractor';
 import type {
   PaymentMilestone,
@@ -222,12 +222,21 @@ async function parseDocumentWithAI(
   let phaseCount = 0;
   let taskCount = 0;
 
-  for (const rawLine of lines.slice(0, 120)) {
+function estimateDeterministicHours(text: string): number {
+  const lower = text.toLowerCase();
+  if (/\b(migrat|architect|integrat|build|develop|implement|platform|etl|cdc)\b/.test(lower)) return 48;
+  if (/\b(design|configur|deploy|test|cutover|pipeline|automate|security)\b/.test(lower)) return 40;
+  if (/\b(review|analy[sz]e|setup|install|support|train|deliver|establish)\b/.test(lower)) return 32;
+  return 24;
+}
+
+  for (const rawLine of lines.slice(0, 2500)) {
+    if (wbsItems.length >= 60 && raidItems.length >= 25 && milestones.length >= 12) break;
     const clean = rawLine.replace(/^[\d.\-*#•]+\s*/, '').trim();
     if (clean.length < 8) continue;
 
     // 1. Payment milestones
-    if (milestoneKw.test(clean) && clean.includes('%')) {
+    if (milestones.length < 12 && milestoneKw.test(clean) && clean.includes('%')) {
       const pctMatch = clean.match(/(\d+(?:\.\d+)?)\s*%/);
       const monthMatch = clean.match(/month\s*(\d+)/i);
       const pct = pctMatch ? parseFloat(pctMatch[1]) : 0;
@@ -249,7 +258,7 @@ async function parseDocumentWithAI(
     }
 
     // 2. RAID items
-    if (raidRiskKw.test(clean) && !phaseKeywords.test(rawLine) && !clean.endsWith(':')) {
+    if (raidItems.length < 25 && raidRiskKw.test(clean) && !phaseKeywords.test(rawLine) && !clean.endsWith(':')) {
       raidItems.push({
         type: 'Risk',
         title: clean.replace(/^risk[:\s-]*/i, '').slice(0, 90),
@@ -299,7 +308,7 @@ async function parseDocumentWithAI(
     }
 
     // 3. WBS Phases & Tasks
-    if (phaseKeywords.test(clean) || (clean.endsWith(':') && clean.length < 70)) {
+    if (wbsItems.length < 60 && (phaseKeywords.test(clean) || (clean.endsWith(':') && clean.length < 70))) {
       if (/^(assumptions|risks|payment|commercial|exclusions|governance)/i.test(clean)) continue;
       phaseCount++;
       taskCount = 0;
@@ -313,7 +322,7 @@ async function parseDocumentWithAI(
         effort_hours: explicitHrs ?? 0,
         status: 'not_started',
       });
-    } else if (taskKeywords.test(clean) || /^\d+\.\d+/.test(rawLine)) {
+    } else if (wbsItems.length < 60 && (taskKeywords.test(clean) || /^\d+\.\d+/.test(rawLine))) {
       if (phaseCount === 0) {
         phaseCount = 1;
         wbsItems.push({
@@ -334,7 +343,7 @@ async function parseDocumentWithAI(
         name: clean.slice(0, 90),
         description: clean,
         phase: `Phase ${phaseCount}`,
-        effort_hours: explicitHrs ?? Math.round((Math.random() * 48 + 24) / 8) * 8,
+        effort_hours: explicitHrs ?? estimateDeterministicHours(clean),
         status: 'not_started',
       });
     }
@@ -379,10 +388,11 @@ export function AISOWParserPage() {
   } = useEngagementStore();
   const { success, error: toastError } = useToast();
   const createWBS = useCreateWBSElement();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const pid = activeProject?.id ?? '';
+  const { data: existingWbsData } = useWBSElements(pid || null);
   const projectDocs = useMemo(() => (pid ? getDocuments(pid) : []), [pid, getDocuments]);
 
   const initialQueryDoc = useMemo(() => {
@@ -420,6 +430,33 @@ export function AISOWParserPage() {
     () => projectDocs.find(d => d.category === 'RFP' && d.id !== sourceDocId) ?? null,
     [projectDocs, sourceDocId]
   );
+
+  // Reset parser state when active project changes so previous-project docs never leak across projects
+  const prevPidRef = useRef(pid);
+  useEffect(() => {
+    if (prevPidRef.current && prevPidRef.current !== pid) {
+      prevPidRef.current = pid;
+      setStep('input');
+      setSowText('');
+      setSourceDocId(null);
+      setSourceDocName('');
+      setDraftWBS([]);
+      setSelectedWBS(new Set());
+      setDraftRaid([]);
+      setSelectedRaid(new Set());
+      setDraftMilestones([]);
+      setSelectedMilestones(new Set());
+      setCoverageChecks([]);
+      setLastEngine('none');
+      if (searchParams.has('docId')) {
+        const next = new URLSearchParams(searchParams);
+        next.delete('docId');
+        setSearchParams(next, { replace: true });
+      }
+    } else {
+      prevPidRef.current = pid;
+    }
+  }, [pid, searchParams, setSearchParams]);
 
   function loadDocumentIntoParser(doc: ProjectDocument) {
     setSourceDocId(doc.id);
@@ -548,31 +585,57 @@ export function AISOWParserPage() {
     let lastParentId: string | null = null;
 
     try {
-      // 1. WBS
+      // 1. WBS — preserve original L1 parent mapping & offset sort_order past existing items
+      const origParentIdxByDraft = new Map<number, number | null>();
+      let currentL1Idx: number | null = null;
+      for (let i = 0; i < draftWBS.length; i++) {
+        if (draftWBS[i].level === 1) {
+          currentL1Idx = i;
+          origParentIdxByDraft.set(i, null);
+        } else {
+          origParentIdxByDraft.set(i, currentL1Idx);
+        }
+      }
+      const existingMaxSort = (existingWbsData?.flat ?? []).reduce(
+        (mx, el) => Math.max(mx, el.sort_order ?? 0),
+        0
+      );
+      const createdIdByDraftIdx = new Map<number, string>();
       const sortedIndices = Array.from(selectedWBS).sort((a, b) => a - b);
       for (let pos = 0; pos < sortedIndices.length; pos++) {
-        const item = draftWBS[sortedIndices[pos]];
+        const draftIdx = sortedIndices[pos];
+        const item = draftWBS[draftIdx];
+        const origParentIdx = origParentIdxByDraft.get(draftIdx) ?? null;
+        const resolvedParentId =
+          item.level > 1 && origParentIdx !== null
+            ? (createdIdByDraftIdx.get(origParentIdx) ?? null)
+            : null;
         const createdEl = await createWBS.mutateAsync({
           project_id: activeProject.id,
-          parent_id: item.level > 1 ? lastParentId : null,
+          parent_id: resolvedParentId,
           wbs_code: item.wbs_code,
-          level: item.level,
+          level: resolvedParentId ? item.level : 1,
           name: item.name,
           description: item.description || null,
           phase: item.phase || null,
           effort_hours: item.effort_hours || 0,
-          sort_order: (pos + 1) * 10,
+          sort_order: existingMaxSort + (pos + 1) * 10,
           status: item.status,
         });
+        createdIdByDraftIdx.set(draftIdx, createdEl.id);
         if (item.level === 1) lastParentId = createdEl.id;
         wbsCount++;
       }
+      void lastParentId;
 
-      // 2. RAID items
+      // 2. RAID items (deduplicated against existing titles)
       if (selectedRaid.size > 0) {
-        const newRaid: RaidItem[] = Array.from(selectedRaid).map(i => {
-          const r = draftRaid[i];
-          return {
+        const existingRaid = getRaidItems(activeProject.id);
+        const existingTitles = new Set(existingRaid.map(r => r.title.trim().toLowerCase()));
+        const newRaid: RaidItem[] = Array.from(selectedRaid)
+          .map(i => draftRaid[i])
+          .filter(r => !existingTitles.has(r.title.trim().toLowerCase()))
+          .map(r => ({
             id: `raid-${crypto.randomUUID().slice(0, 6)}`,
             project_id: activeProject.id,
             type: r.type,
@@ -585,14 +648,16 @@ export function AISOWParserPage() {
             status: 'Open',
             include_in_sow: r.include_in_sow,
             source_doc: sourceDocName || undefined,
-          };
-        });
-        setRaidItems(activeProject.id, [...newRaid, ...getRaidItems(activeProject.id)]);
+          }));
+        if (newRaid.length > 0) {
+          setRaidItems(activeProject.id, [...newRaid, ...existingRaid]);
+        }
         raidCount = newRaid.length;
       }
 
-      // 3. Payment Milestones
+      // 3. Payment Milestones — guard against blindly pushing billing > 100%
       if (selectedMilestones.size > 0) {
+        const existingMs = getMilestones(activeProject.id);
         const newMs: PaymentMilestone[] = Array.from(selectedMilestones).map(i => {
           const m = draftMilestones[i];
           return {
@@ -606,8 +671,20 @@ export function AISOWParserPage() {
             deliverable: m.deliverable,
           };
         });
-        setMilestones(activeProject.id, [...getMilestones(activeProject.id), ...newMs]);
-        msCount = newMs.length;
+        const existingPct = existingMs.reduce((s, m) => s + (m.percentage || 0), 0);
+        const incomingPct = newMs.reduce((s, m) => s + (m.percentage || 0), 0);
+        if (existingMs.length > 0 && existingPct + incomingPct > 100) {
+          const replace = window.confirm(
+            `Existing milestones (${existingPct.toFixed(0)}%) + imported milestones (${incomingPct.toFixed(0)}%) exceed 100%. Click OK to replace existing milestones, or Cancel to keep existing milestones.`
+          );
+          if (replace) {
+            setMilestones(activeProject.id, newMs);
+            msCount = newMs.length;
+          }
+        } else {
+          setMilestones(activeProject.id, [...existingMs, ...newMs]);
+          msCount = newMs.length;
+        }
       }
 
       // 4. Mark source document parsed

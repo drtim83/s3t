@@ -67,7 +67,11 @@ export const useUIStore = create<UIState>()(
     }),
     {
       name: 's3t-ui-store',
-      partialize: (s) => ({ sidebarOpen: s.sidebarOpen, sidebarWidth: s.sidebarWidth }),
+      partialize: (s) => ({
+        sidebarOpen: s.sidebarOpen,
+        sidebarWidth: s.sidebarWidth,
+        activeProjectId: s.activeProjectId,
+      }),
     }
   )
 );

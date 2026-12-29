@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, FolderKanban, ChevronDown, Check, Calendar, Trash2 } from 'lucide-react';
 import { useUIStore, useAuthStore, useToast } from '../../store';
+import { useEngagementStore } from '../../store/engagementStore';
+import { DEFAULT_ENGAGEMENT_CONFIG } from '../../lib/calculations';
 import { useMyProjects, useCreateProject, useDeleteProject } from '../../hooks/useProjects';
 import { Modal } from '../ui/Modal';
 import { cn } from '../../lib/utils';
@@ -32,6 +34,29 @@ function CreateProjectModal({ orgId, onClose }: { orgId: string; onClose: () => 
         status: form.status,
         org_id: orgId || undefined,
         created_by: user?.id ?? null,
+      });
+      // Hydrate engagement config immediately from creation modal fields
+      let durationMonths = 12;
+      if (project.start_date && project.end_date) {
+        const s = new Date(project.start_date);
+        const e = new Date(project.end_date);
+        if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime()) && e >= s) {
+          durationMonths = Math.max(
+            1,
+            Math.min(
+              60,
+              (e.getFullYear() - s.getFullYear()) * 12 +
+                (e.getMonth() - s.getMonth()) +
+                (e.getDate() >= s.getDate() ? 1 : 0)
+            )
+          );
+        }
+      }
+      useEngagementStore.getState().setConfig(project.id, {
+        ...DEFAULT_ENGAGEMENT_CONFIG,
+        project_name: project.name,
+        start_date: project.start_date || new Date().toISOString().split('T')[0],
+        duration_months: durationMonths,
       });
       success('Project created', form.name);
       setActiveProject(project);
@@ -122,7 +147,7 @@ function DeleteProjectModal({ project, onClose }: { project: Project; onClose: (
 
 // ─── Project Switcher ─────────────────────────────────────────────────────────
 export function ProjectSwitcher({ collapsed }: { collapsed: boolean }) {
-  const { activeProject, setActiveProject } = useUIStore();
+  const { activeProject, activeProjectId, setActiveProject } = useUIStore();
   const { user } = useAuthStore();
   const [open, setOpen] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
@@ -131,13 +156,24 @@ export function ProjectSwitcher({ collapsed }: { collapsed: boolean }) {
   const { data: projects = [] } = useMyProjects();
   const orgId = user?.org_id ?? '';
 
+  // Restore persisted activeProjectId when project list loads
+  useEffect(() => {
+    if (!activeProjectId || projects.length === 0) return;
+    if (!activeProject || activeProject.id !== activeProjectId) {
+      const found = projects.find(p => p.id === activeProjectId);
+      if (found) setActiveProject(found);
+    }
+  }, [activeProjectId, activeProject, projects, setActiveProject]);
+
   if (collapsed) {
     return (
       <>
-        <button onClick={() => setOpen(true)} className="w-full flex justify-center py-2 text-muted-foreground hover:text-foreground transition-colors" title={activeProject?.name ?? 'Select project'}>
-          <FolderKanban className="w-5 h-5" />
-        </button>
-        {open && <ProjectDropdown projects={projects} active={activeProject} orgId={orgId} onSelect={p => { setActiveProject(p); setOpen(false); }} onClose={() => setOpen(false)} onNew={() => { setOpen(false); setShowCreate(true); }} onDelete={p => { setOpen(false); setDeleteTarget(p); }} />}
+        <div className="relative border-b border-border">
+          <button onClick={() => setOpen(true)} className="w-full flex justify-center py-2 text-muted-foreground hover:text-foreground transition-colors" title={activeProject?.name ?? 'Select project'}>
+            <FolderKanban className="w-5 h-5" />
+          </button>
+          {open && <ProjectDropdown collapsed projects={projects} active={activeProject} orgId={orgId} onSelect={p => { setActiveProject(p); setOpen(false); }} onClose={() => setOpen(false)} onNew={() => { setOpen(false); setShowCreate(true); }} onDelete={p => { setOpen(false); setDeleteTarget(p); }} />}
+        </div>
         <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New Project" size="lg">
           <CreateProjectModal orgId={orgId} onClose={() => setShowCreate(false)} />
         </Modal>
@@ -177,7 +213,8 @@ export function ProjectSwitcher({ collapsed }: { collapsed: boolean }) {
 }
 
 // ─── Dropdown ─────────────────────────────────────────────────────────────────
-function ProjectDropdown({ projects, active, onSelect, onClose, onNew, onDelete }: {
+function ProjectDropdown({ collapsed = false, projects, active, onSelect, onClose, onNew, onDelete }: {
+  collapsed?: boolean;
   projects: Project[]; active: Project | null; orgId: string;
   onSelect: (p: Project) => void; onClose: () => void;
   onNew: () => void; onDelete: (p: Project) => void;
@@ -187,7 +224,10 @@ function ProjectDropdown({ projects, active, onSelect, onClose, onNew, onDelete 
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute left-2 right-2 min-w-[220px] mt-1 z-50 bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
+      <div className={cn(
+        'absolute z-50 bg-card border border-border rounded-xl shadow-2xl overflow-hidden',
+        collapsed ? 'left-full top-0 ml-1.5 w-[240px]' : 'left-2 right-2 min-w-[220px] mt-1'
+      )}>
         <div className="max-h-64 overflow-y-auto py-1">
           {projects.length === 0 ? (
             <p className="text-xs text-muted-foreground/80 px-3 py-4 text-center">No projects yet.<br/>Click below to create one.</p>

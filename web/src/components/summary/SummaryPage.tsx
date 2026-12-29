@@ -156,6 +156,7 @@ export function SummaryPage() {
                   wbs: wbsData?.flat ?? [],
                   milestones,
                   raidItems,
+                  sellFxRate,
                 });
               } catch (err) {
                 error('Export failed', err instanceof Error ? err.message : 'Unable to generate Excel file.');
@@ -264,6 +265,26 @@ export function SummaryPage() {
                   </td>
                 </tr>
               ))}
+              {totals.baseCost > 0 && (
+                <tr className="bg-secondary/40 border-t border-border">
+                  <td colSpan={3} className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">Base Cost Subtotal (Labor + Expenses)</td>
+                  <td className="text-right tabular-nums text-muted-foreground">{formatCurrency(totals.revenue)}</td>
+                  <td className="text-right tabular-nums font-semibold text-foreground">{formatCurrency(totals.baseCost)}</td>
+                  <td className="text-right tabular-nums text-muted-foreground">
+                    {formatPercent(totals.revenue > 0 ? (totals.revenue - totals.baseCost) / totals.revenue : 0)}
+                  </td>
+                </tr>
+              )}
+              {(totals.riskBuffer > 0 || (config.risk_reserve ?? 0) > 0) && (
+                <tr className="bg-amber-500/5">
+                  <td colSpan={3} className="px-4 py-2.5 text-xs font-semibold text-amber-600 dark:text-amber-300">
+                    Risk Reserve Buffer ({((config.risk_reserve ?? 0) * 100).toFixed(1)}% Contingency)
+                  </td>
+                  <td className="text-right text-muted-foreground">—</td>
+                  <td className="text-right tabular-nums font-semibold text-amber-600 dark:text-amber-300">{formatCurrency(totals.riskBuffer)}</td>
+                  <td className="text-right text-muted-foreground">—</td>
+                </tr>
+              )}
             </tbody>
             <tfoot>
               <tr className="bg-secondary font-bold border-t border-input">

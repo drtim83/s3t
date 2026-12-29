@@ -161,10 +161,34 @@ export interface ProjectAttachment {
 
 // ─── Formatters ──────────────────────────────────────────────────────────────
 
+export function addMonthsClamped(isoDate: string, months: number): Date | null {
+  if (!isoDate) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  let y: number;
+  let mo: number;
+  let day: number;
+  if (m) {
+    y = parseInt(m[1], 10);
+    mo = parseInt(m[2], 10) - 1;
+    day = parseInt(m[3], 10);
+  } else {
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) return null;
+    y = parsed.getFullYear();
+    mo = parsed.getMonth();
+    day = parsed.getDate();
+  }
+  const totalMonths = y * 12 + mo + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  return new Date(targetYear, targetMonth, Math.min(day, maxDay));
+}
+
 export function getMonthLabel(startDate: string, offset: number): string {
   if (!startDate) return `M${offset + 1}`;
-  const d = new Date(startDate);
-  d.setMonth(d.getMonth() + offset);
+  const d = addMonthsClamped(startDate, offset);
+  if (!d) return `M${offset + 1}`;
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   return `${months[d.getMonth()]}-${String(d.getFullYear()).slice(-2)}`;
 }
@@ -439,8 +463,29 @@ export function calcCashflowSchedule(
     }
   });
 
-  // Assign expense costs to their dated month (or spread evenly across project duration)
+  // Assign expense costs using yearly_costs buckets when populated (otherwise dated month / even spread)
   expenses.forEach(exp => {
+    const hasYearly =
+      Array.isArray(exp.yearly_costs) &&
+      exp.yearly_costs.some(v => Number.isFinite(v) && v > 0);
+    if (hasYearly && exp.yearly_costs) {
+      exp.yearly_costs.forEach((raw, yIdx) => {
+        const val = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+        if (val <= 0) return;
+        const startM = yIdx * 12;
+        const endM = Math.min(horizon, (yIdx + 1) * 12);
+        if (startM < horizon && endM > startM) {
+          const slice = val / (endM - startM);
+          for (let m = startM; m < endM; m++) {
+            cashOutByMonth[m] += slice;
+          }
+        } else {
+          cashOutByMonth[horizon - 1] += val;
+        }
+      });
+      return;
+    }
+
     if (!exp.cost) return;
     let placed = false;
     if (exp.date && hasValidStart) {
@@ -814,26 +859,28 @@ export function evaluateGovernanceTier(
   marginPct: number,
   policy: MarginGovernancePolicy = DEFAULT_GOVERNANCE_POLICY
 ): GovernanceTierResult {
-  if (marginPct >= policy.standardFloorPct) {
+  const std = Math.max(policy.standardFloorPct, policy.executiveFloorPct);
+  const exec = Math.min(policy.standardFloorPct, policy.executiveFloorPct);
+  if (marginPct >= std) {
     return {
       tier: 1,
       label: 'Tier 1 — Standard',
-      description: `Margin meets or exceeds ${(policy.standardFloorPct * 100).toFixed(0)}% floor. Delivery Lead sign-off is sufficient.`,
+      description: `Margin meets or exceeds ${(std * 100).toFixed(0)}% floor. Delivery Lead sign-off is sufficient.`,
       requiredGates: 1,
     };
   }
-  if (marginPct >= policy.executiveFloorPct) {
+  if (marginPct >= exec) {
     return {
       tier: 2,
       label: 'Tier 2 — Dual Sign-Off',
-      description: `Margin is below ${(policy.standardFloorPct * 100).toFixed(0)}% standard floor. Both Delivery Lead and Commercial Ops / VP Presales sign-offs are required.`,
+      description: `Margin is below ${(std * 100).toFixed(0)}% standard floor. Both Delivery Lead and Commercial Ops / VP Presales sign-offs are required.`,
       requiredGates: 2,
     };
   }
   return {
     tier: 3,
     label: 'Tier 3 — CFO Exception',
-    description: `Margin is below ${(policy.executiveFloorPct * 100).toFixed(0)}% executive floor. Delivery Lead, Commercial Ops, and CFO / Deal-Desk Exception sign-off + justification note are required.`,
+    description: `Margin is below ${(exec * 100).toFixed(0)}% executive floor. Delivery Lead, Commercial Ops, and CFO / Deal-Desk Exception sign-off + justification note are required.`,
     requiredGates: 3,
   };
 }

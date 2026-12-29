@@ -18,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from './firebase';
 import { useAuthStore } from '../store';
+import { useEngagementStore } from '../store/engagementStore';
 import {
   demoAddMemberByEmail,
   demoCloneProjectDoc,
@@ -343,6 +344,7 @@ export async function deleteProjectDoc(id: string): Promise<string> {
   }
   const ref = doc(db, 'projects', id);
   await deleteDoc(ref);
+  useEngagementStore.getState().pruneProject(id);
   return id;
 }
 
@@ -536,8 +538,33 @@ export async function deleteWBSElementDoc(wbsId: string, projectId?: string): Pr
       resolvedProjectId = '';
     }
   }
-  const ref = doc(db, 'wbs_elements', wbsId);
-  await deleteDoc(ref);
+  // Recursively collect wbsId and all descendants so deleting a parent never orphans grandchildren
+  const toDelete = new Set<string>([wbsId]);
+  if (resolvedProjectId) {
+    try {
+      const all = await fetchWBSElements(resolvedProjectId);
+      let added = true;
+      while (added) {
+        added = false;
+        for (const el of all) {
+          if (el.parent_id && toDelete.has(el.parent_id) && !toDelete.has(el.id)) {
+            toDelete.add(el.id);
+            added = true;
+          }
+        }
+      }
+    } catch {
+      // Fallback to deleting the requested element only if listing fails
+    }
+  }
+  const ids = Array.from(toDelete);
+  for (let i = 0; i < ids.length; i += 450) {
+    const batch = writeBatch(db);
+    for (const delId of ids.slice(i, i + 450)) {
+      batch.delete(doc(db, 'wbs_elements', delId));
+    }
+    await batch.commit();
+  }
   if (resolvedProjectId) {
     try {
       const parentProject = await fetchProject(resolvedProjectId);
@@ -625,9 +652,13 @@ export async function fetchSharedProject(token: string): Promise<SharedProject> 
     const demoShared = await demoFetchSharedProject(token);
     if (demoShared) return demoShared;
   }
-  assertFirestoreConfigured();
   if (!token || token.length < 16) {
-    throw new Error('Shared proposal not found or link has expired');
+    throw new Error('Shared proposal not found or link has expired.');
+  }
+  if (!isFirebaseConfigured || !db) {
+    throw new Error(
+      'This shared proposal link is unavailable. Demo Mode share links only work in the browser where they were created.'
+    );
   }
   const snap = await getDoc(doc(db, 'shared_projects', token));
   if (!snap.exists()) {

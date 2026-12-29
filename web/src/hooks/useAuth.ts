@@ -12,6 +12,7 @@ import { auth, isFirebaseConfigured } from '../lib/firebase';
 import { ensureProfile, upsertProfile } from '../lib/firestoreService';
 import {
   DEMO_USER_PROFILE,
+  getInitialDemoProject,
   getPrimaryDemoProject,
   isDemoCredentials,
   seedDemoEngagementData,
@@ -66,7 +67,8 @@ export function useAuth() {
         setUser(DEMO_USER_PROFILE);
       }
       if (!useUIStore.getState().activeProject) {
-        useUIStore.getState().setActiveProject(getPrimaryDemoProject());
+        const savedId = useUIStore.getState().activeProjectId;
+        useUIStore.getState().setActiveProject(getInitialDemoProject(savedId));
       }
       setLoading(false);
     }

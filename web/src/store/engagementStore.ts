@@ -63,6 +63,8 @@ interface EngagementState {
   setForex: (forex: ForexRate[]) => void;
   setForexLoading: (v: boolean) => void;
   setSecondaryCurrency: (code: string) => void;
+  pruneProject: (projectId: string) => void;
+  resetAll: () => void;
 }
 
 export const useEngagementStore = create<EngagementState>()(
@@ -142,6 +144,50 @@ export const useEngagementStore = create<EngagementState>()(
       setForex: (forex) => set({ forex }),
       setForexLoading: (v) => set({ isForexLoading: v }),
       setSecondaryCurrency: (code) => set({ secondaryCurrency: code }),
+
+      pruneProject: (projectId) =>
+        set((s) => {
+          const omit = <T,>(rec: Record<string, T>): Record<string, T> => {
+            if (!(projectId in rec)) return rec;
+            const next = { ...rec };
+            delete next[projectId];
+            return next;
+          };
+          return {
+            rateCards: omit(s.rateCards),
+            resources: omit(s.resources),
+            configs: omit(s.configs),
+            expenses: omit(s.expenses),
+            attachments: omit(s.attachments),
+            milestones: omit(s.milestones),
+            raidItems: omit(s.raidItems),
+            snapshots: omit(s.snapshots),
+            documents: omit(s.documents),
+            complianceRows: omit(s.complianceRows),
+            architectures: omit(s.architectures),
+            approvalLogs: omit(s.approvalLogs),
+          };
+        }),
+
+      resetAll: () =>
+        set({
+          rateCards: {},
+          resources: {},
+          configs: {},
+          expenses: {},
+          attachments: {},
+          milestones: {},
+          raidItems: {},
+          snapshots: {},
+          documents: {},
+          complianceRows: {},
+          architectures: {},
+          approvalLogs: {},
+          governancePolicy: { ...DEFAULT_GOVERNANCE_POLICY },
+          forex: DEFAULT_FOREX.map((f) => ({ ...f })),
+          secondaryCurrency: 'USD',
+          isForexLoading: false,
+        }),
     }),
     {
       name: 's3t-engagement-store',

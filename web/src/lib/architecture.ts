@@ -265,8 +265,10 @@ export function getDrawioNodeStyle(
   customIcon?: CustomIconAsset
 ): { style: string; iconOnly: boolean } {
   if (customIcon) {
+    // Draw.io style strings delimit properties with `;`, so strip `;base64,` inside data URIs
+    const drawioImg = customIcon.dataUrl.replace(/;base64,/, ',');
     return {
-      style: `shape=image;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;verticalAlign=top;aspect=fixed;imageAspect=0;image=${customIcon.dataUrl};fontSize=11;fontColor=#0f172a;`,
+      style: `shape=image;html=1;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;verticalAlign=top;aspect=fixed;imageAspect=0;image=${drawioImg};fontSize=11;fontColor=#0f172a;`,
       iconOnly: true,
     };
   }
@@ -575,9 +577,11 @@ export function generateDrawioXml(
     const relY = parentZone ? ln.y - parentZone.y : ln.y;
     const customIcon = ln.node.customIconId ? iconMap.get(ln.node.customIconId) : undefined;
     const { style, iconOnly } = getDrawioNodeStyle(ln.node, diagram.provider, customIcon);
+    // Escape XML exactly ONCE (outer attribute); sanitize raw < > so Draw.io HTML label stays valid
+    const safeText = (s: string) => s.replace(/</g, '(').replace(/>/g, ')');
     const labelHtml = ln.node.subtitle
-      ? `${escapeXml(ln.node.label)}<br/><font style="font-size:9px;color:#475569">${escapeXml(ln.node.subtitle)}</font>`
-      : escapeXml(ln.node.label);
+      ? `${safeText(ln.node.label)}<br/><font style="font-size:9px;color:#475569">${safeText(ln.node.subtitle)}</font>`
+      : safeText(ln.node.label);
 
     if (iconOnly) {
       const iconSize = 48;
@@ -658,6 +662,82 @@ function computeEdgePath(src: LayoutNode, tgt: LayoutNode, direction: ArchDirect
   };
 }
 
+export interface PlacedEdgeLabel {
+  lx: number;
+  ly: number;
+  tw: number;
+  text: string;
+}
+
+export function computeEdgeLabelPositions(
+  layout: ArchitectureLayout,
+  edges: ArchEdge[],
+  direction: ArchDirection
+): Record<string, PlacedEdgeLabel> {
+  const placed: Record<string, PlacedEdgeLabel> = {};
+  const boxes: { x1: number; y1: number; x2: number; y2: number }[] = layout.nodes.map(n => ({
+    x1: n.x - 4,
+    y1: n.y - 4,
+    x2: n.x + n.w + 4,
+    y2: n.y + n.h + 4,
+  }));
+
+  const overlapArea = (a: { x1: number; y1: number; x2: number; y2: number }, b: { x1: number; y1: number; x2: number; y2: number }) => {
+    const ox = Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1));
+    const oy = Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
+    return ox * oy;
+  };
+
+  const pillH = 15;
+  const candidateOffsets: [number, number][] = [
+    [0, 0],
+    [0, -18], [0, 18],
+    [0, -34], [0, 34],
+    [0, -50], [0, 50],
+    [0, -66], [0, 66],
+    [-40, -18], [40, -18],
+    [-40, 18], [40, 18],
+    [-70, 0], [70, 0],
+    [0, -82], [0, 82],
+  ];
+
+  for (const e of edges) {
+    const raw = [e.label, e.protocol].filter(Boolean).join(' · ');
+    if (!raw) continue;
+    const src = layout.nodeById[e.source];
+    const tgt = layout.nodeById[e.target];
+    if (!src || !tgt) continue;
+    const text = raw.length > 24 ? `${raw.slice(0, 23)}…` : raw;
+    const tw = Math.min(134, text.length * 5.6 + 10);
+    const { lx: baseX, ly: baseY } = computeEdgePath(src, tgt, direction);
+
+    let bestX = baseX;
+    let bestY = baseY;
+    let bestScore = Number.POSITIVE_INFINITY;
+
+    for (const [dx, dy] of candidateOffsets) {
+      const cx = Math.max(tw / 2 + 8, Math.min(layout.width - tw / 2 - 8, baseX + dx));
+      const cy = Math.max(pillH / 2 + 8, Math.min(layout.height - pillH / 2 - 8, baseY + dy));
+      const cand = { x1: cx - tw / 2 - 2, y1: cy - pillH / 2 - 2, x2: cx + tw / 2 + 2, y2: cy + pillH / 2 + 2 };
+      let score = 0;
+      for (const b of boxes) score += overlapArea(cand, b);
+      // Slight preference for staying close to the original edge midpoint
+      score += (Math.abs(dx) + Math.abs(dy)) * 0.05;
+      if (score < bestScore) {
+        bestScore = score;
+        bestX = cx;
+        bestY = cy;
+        if (score < 1) break;
+      }
+    }
+
+    placed[e.id] = { lx: bestX, ly: bestY, tw, text };
+    boxes.push({ x1: bestX - tw / 2 - 2, y1: bestY - pillH / 2 - 2, x2: bestX + tw / 2 + 2, y2: bestY + pillH / 2 + 2 });
+  }
+
+  return placed;
+}
+
 export function renderArchitectureSvg(
   diagram: ArchitectureDiagram,
   customIcons: CustomIconAsset[] = [],
@@ -699,20 +779,20 @@ export function renderArchitectureSvg(
   }
 
   // Edge lines (behind nodes so connectors attach cleanly)
+  const labelPositions = computeEdgeLabelPositions(layout, diagram.edges, diagram.direction);
   const edgeLabelParts: string[] = [];
   for (const e of diagram.edges) {
     const src = layout.nodeById[e.source];
     const tgt = layout.nodeById[e.target];
     if (!src || !tgt) continue;
-    const { d, lx, ly } = computeEdgePath(src, tgt, diagram.direction);
+    const { d } = computeEdgePath(src, tgt, diagram.direction);
     const dash = e.style === 'dashed' ? ' stroke-dasharray="5 4"' : '';
     parts.push(`<path d="${d}" fill="none" stroke="${edgeStroke}" stroke-width="1.5"${dash} marker-end="url(#s3t-arrow)"/>`);
-    const labelText = [e.label, e.protocol].filter(Boolean).join(' · ');
-    if (labelText) {
-      const tw = Math.min(130, labelText.length * 5.6 + 10);
+    const lp = labelPositions[e.id];
+    if (lp) {
       edgeLabelParts.push(
-        `<rect x="${lx - tw / 2}" y="${ly - 8}" width="${tw}" height="15" rx="4" fill="${pillBg}" stroke="${isDark ? '#334155' : '#cbd5e1'}" stroke-width="0.8"/>`,
-        `<text x="${lx}" y="${ly + 2.5}" text-anchor="middle" font-size="8.5" font-weight="600" fill="${subColor}">${escapeXml(labelText.slice(0, 24))}</text>`
+        `<rect x="${lp.lx - lp.tw / 2}" y="${lp.ly - 8}" width="${lp.tw}" height="15" rx="4" fill="${pillBg}" stroke="${isDark ? '#334155' : '#cbd5e1'}" stroke-width="0.8"/>`,
+        `<text x="${lp.lx}" y="${lp.ly + 2.5}" text-anchor="middle" font-size="8.5" font-weight="600" fill="${subColor}">${escapeXml(lp.text)}</text>`
       );
     }
   }

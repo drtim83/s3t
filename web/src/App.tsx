@@ -8,6 +8,7 @@ import { useNotifStore } from './store';
 import { LoginPage } from './pages/auth/LoginPage';
 import { useAuth } from './hooks/useAuth';
 import { Spinner } from './components/ui/Spinner';
+import { ToastContainer } from './components/ui/Toast';
 
 // Route-level code-splitting for faster initial page load
 const SignupPage = lazy(() => import('./pages/auth/SignupPage').then(m => ({ default: m.SignupPage })));
@@ -142,6 +143,7 @@ export default function App() {
             </Routes>
           </Suspense>
         </AuthInitializer>
+        <ToastContainer />
       </BrowserRouter>
     </QueryClientProvider>
   );

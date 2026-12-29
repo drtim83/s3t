@@ -9,7 +9,7 @@ const CATEGORIES = ['Technology', 'Consulting', 'Development', 'Architecture', '
 
 export function RatesPage() {
   const { activeProject } = useUIStore();
-  const { getRateCard, setRateCard } = useEngagementStore();
+  const { getRateCard, setRateCard, getResources } = useEngagementStore();
   const [search, setSearch] = useState('');
 
   const pid = activeProject?.id ?? '';
@@ -44,6 +44,14 @@ export function RatesPage() {
   };
 
   const deleteRole = (code: string) => {
+    const refs = getResources(pid).filter(r => r.code === code);
+    if (refs.length > 0) {
+      const names = refs.map(r => r.name || 'Unnamed resource').slice(0, 4).join(', ');
+      const ok = window.confirm(
+        `Role "${code}" is currently assigned to ${refs.length} resource(s) (${names}). Deleting it will remove their pricing from P&L Summary. Delete anyway?`
+      );
+      if (!ok) return;
+    }
     setRateCard(pid, rateCard.filter(r => r.code !== code));
   };
 

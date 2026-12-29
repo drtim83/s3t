@@ -87,7 +87,7 @@ function ApprovalGate({ title, subtitle, approver, isApproved, required, refCode
 export function ApprovalPage() {
   const { activeProject } = useUIStore();
   const { user } = useAuthStore();
-  const { success } = useToast();
+  const { success, error: toastError } = useToast();
   const {
     getResources,
     getRateCard,
@@ -120,6 +120,13 @@ export function ApprovalPage() {
     approverName: string
   ) => {
     const nextVal = !config[field];
+    if (field === 'is_approved3' && nextVal && !config.exception_justification?.trim()) {
+      toastError(
+        'Justification required',
+        'Provide a CFO Exception Justification before signing Tier 3.'
+      );
+      return;
+    }
     updateConfig(pid, { [field]: nextVal });
     appendApprovalLog(pid, {
       id: `audit-${crypto.randomUUID().slice(0, 8)}`,
@@ -141,6 +148,12 @@ export function ApprovalPage() {
   const handlePolicyChange = (key: 'standardFloorPct' | 'executiveFloorPct', pctValue: number) => {
     const decimal = Math.max(0, Math.min(0.8, pctValue / 100));
     const next = { ...governancePolicy, [key]: decimal };
+    // Enforce invariant: standardFloorPct >= executiveFloorPct
+    if (key === 'standardFloorPct' && next.executiveFloorPct > next.standardFloorPct) {
+      next.executiveFloorPct = next.standardFloorPct;
+    } else if (key === 'executiveFloorPct' && next.standardFloorPct < next.executiveFloorPct) {
+      next.standardFloorPct = next.executiveFloorPct;
+    }
     setGovernancePolicy(next);
     if (pid) {
       appendApprovalLog(pid, {

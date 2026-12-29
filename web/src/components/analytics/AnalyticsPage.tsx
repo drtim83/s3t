@@ -9,7 +9,7 @@ import {
 
 export function AnalyticsPage() {
   const { activeProject } = useUIStore();
-  const { getResources, getRateCard, getConfig, getExpenses } = useEngagementStore();
+  const { getResources, getRateCard, getConfig, getExpenses, forex } = useEngagementStore();
   const [filterCategory, setFilterCategory] = useState('All');
 
   const pid = activeProject?.id ?? '';
@@ -17,6 +17,9 @@ export function AnalyticsPage() {
   const rateCard = getRateCard(pid);
   const config = getConfig(pid);
   const expenses = getExpenses(pid);
+  const sellCurrency = config.sell_currency || 'MYR';
+  const curSymbol = sellCurrency === 'MYR' ? 'RM' : sellCurrency;
+  const sellFxRate = sellCurrency === 'MYR' ? 1 : (forex.find(f => f.code === sellCurrency)?.rate ?? 1);
 
   const allCalc = useMemo(() =>
     resources.filter(r => r.code).map(r => calcResource(r, config, rateCard)),
@@ -28,24 +31,29 @@ export function AnalyticsPage() {
     return ['All', ...Array.from(cats).sort()];
   }, [allCalc]);
 
+  const activeFilter = categories.includes(filterCategory) ? filterCategory : 'All';
+
   const filtered = useMemo(() =>
-    filterCategory === 'All' ? allCalc : allCalc.filter(r => r.category === filterCategory),
-    [allCalc, filterCategory]
+    activeFilter === 'All' ? allCalc : allCalc.filter(r => r.category === activeFilter),
+    [allCalc, activeFilter]
   );
 
   const totals = useMemo(
     () => calcTotals(allCalc, expenses, config.risk_reserve ?? 0),
     [allCalc, expenses, config.risk_reserve]
   );
+  const totalLaborRevenue = allCalc.reduce((s, r) => s + r.revenue, 0);
   const catRevenue = filtered.reduce((s, r) => s + r.revenue, 0);
   const catCost = filtered.reduce((s, r) => s + r.costTotal, 0);
   const catMarginPct = catRevenue > 0 ? (catRevenue - catCost) / catRevenue : 0;
+  const laborSharePct = totalLaborRevenue > 0 ? Math.round((catRevenue / totalLaborRevenue) * 100) : 0;
+  const totalDealSharePct = totals.revenue > 0 ? Math.round((catRevenue / totals.revenue) * 100) : 0;
 
   const barData = filtered.map(r => ({
     name: r.name.length > 16 ? r.name.slice(0, 14) + '…' : r.name,
-    Revenue: Math.round(r.revenue),
-    Cost: Math.round(r.costTotal),
-    Margin: Math.round(r.margin),
+    Revenue: Math.round(r.revenue * sellFxRate),
+    Cost: Math.round(r.costTotal * sellFxRate),
+    Margin: Math.round(r.margin * sellFxRate),
     marginPct: parseFloat((r.marginPct * 100).toFixed(1)),
   }));
 
@@ -66,7 +74,7 @@ export function AnalyticsPage() {
       for (const r of activeRes) {
         const rate = rateCard.find(rc => rc.code === r.code);
         if (!rate) continue;
-        if (filterCategory !== 'All' && rate.category !== filterCategory) continue;
+        if (activeFilter !== 'All' && rate.category !== activeFilter) continue;
         const pm = r.effort[m] ?? 0;
         if (!pm) continue;
         const hrs = pm * hpm;
@@ -76,12 +84,12 @@ export function AnalyticsPage() {
       }
       return {
         month: getMonthLabel(config.start_date ?? '', m),
-        Revenue: Math.round(rev),
-        Cost: Math.round(cost),
-        Margin: Math.round(rev - cost),
+        Revenue: Math.round(rev * sellFxRate),
+        Cost: Math.round(cost * sellFxRate),
+        Margin: Math.round((rev - cost) * sellFxRate),
       };
     });
-  }, [resources, rateCard, config, filterCategory]);
+  }, [resources, rateCard, config, activeFilter, sellFxRate]);
 
   const TOOLTIP = {
     backgroundColor: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)',
@@ -110,7 +118,7 @@ export function AnalyticsPage() {
           {categories.map(cat => (
             <button key={cat} onClick={() => setFilterCategory(cat)}
               className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                filterCategory === cat ? 'bg-brand-600 text-foreground' : 'bg-secondary text-muted-foreground hover:bg-secondary/50'
+                activeFilter === cat ? 'bg-brand-600 text-white' : 'bg-secondary text-muted-foreground hover:bg-secondary/50'
               }`}>
               {cat}
             </button>
@@ -127,7 +135,7 @@ export function AnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.04)" />
                 <XAxis dataKey="name" angle={-40} textAnchor="end" interval={0} fontSize={9} tick={{ fill: '#6b7280' }} />
                 <YAxis fontSize={9} tick={{ fill: '#6b7280' }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
-                <Tooltip contentStyle={TOOLTIP} formatter={(v: unknown) => `RM ${Number(v).toLocaleString()}`} />
+                <Tooltip contentStyle={TOOLTIP} formatter={(v: unknown) => `${curSymbol} ${Number(v).toLocaleString()}`} />
                 <Bar dataKey="Revenue" fill="#6366f1" radius={[4,4,0,0]} />
                 <Bar dataKey="Cost" fill="#4b5563" radius={[4,4,0,0]} />
                 <Bar dataKey="Margin" fill="#10b981" radius={[4,4,0,0]} />
@@ -144,7 +152,7 @@ export function AnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.04)" />
                 <XAxis dataKey="month" fontSize={10} tick={{ fill: '#6b7280' }} />
                 <YAxis fontSize={9} tick={{ fill: '#6b7280' }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
-                <Tooltip contentStyle={TOOLTIP} formatter={(v: unknown) => `RM ${Number(v).toLocaleString()}`} />
+                <Tooltip contentStyle={TOOLTIP} formatter={(v: unknown) => `${curSymbol} ${Number(v).toLocaleString()}`} />
                 <Legend wrapperStyle={{ fontSize: '11px', color: '#9ca3af' }} />
                 <Line type="monotone" dataKey="Revenue" stroke="#6366f1" strokeWidth={2.5} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="Cost" stroke="#6b7280" strokeWidth={2} strokeDasharray="5 5" dot={false} />
@@ -157,12 +165,12 @@ export function AnalyticsPage() {
         <div className="glass p-8 flex flex-col justify-center space-y-5">
           <div>
             <p className="text-xs text-muted-foreground/80 uppercase tracking-widest font-bold mb-1">Target Category</p>
-            <p className="text-3xl font-black text-foreground">{filterCategory}</p>
+            <p className="text-3xl font-black text-foreground">{activeFilter}</p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-white/5 rounded-xl p-4 border border-white/5">
               <p className="text-[10px] text-muted-foreground/80 uppercase font-bold mb-1">Category Revenue</p>
-              <p className="text-xl font-black text-foreground">RM {catRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
+              <p className="text-xl font-black text-foreground">{curSymbol} {Math.round(catRevenue * sellFxRate).toLocaleString()}</p>
             </div>
             <div className="bg-white/5 rounded-xl p-4 border border-white/5">
               <p className="text-[10px] text-muted-foreground/80 uppercase font-bold mb-1">Category Margin</p>
@@ -170,16 +178,21 @@ export function AnalyticsPage() {
             </div>
           </div>
           <div className="bg-white/5 rounded-xl p-4 border border-white/5">
-            <p className="text-[10px] text-muted-foreground/80 uppercase font-bold mb-2">Revenue Share</p>
+            <p className="text-[10px] text-muted-foreground/80 uppercase font-bold mb-2">Labor Revenue Share</p>
             <div className="flex items-center gap-3">
               <div className="flex-1 bg-white/10 h-2 rounded-full overflow-hidden">
                 <div className="h-full bg-brand-500 rounded-full transition-all duration-500"
-                  style={{ width: `${totals.revenue > 0 ? Math.round((catRevenue / totals.revenue) * 100) : 0}%` }} />
+                  style={{ width: `${laborSharePct}%` }} />
               </div>
               <span className="text-sm font-bold text-foreground tabular-nums">
-                {totals.revenue > 0 ? Math.round((catRevenue / totals.revenue) * 100) : 0}%
+                {laborSharePct}%
               </span>
             </div>
+            {totals.expenseRevenue > 0 && (
+              <p className="text-[10px] text-muted-foreground mt-1.5">
+                {totalDealSharePct}% of total deal revenue incl. procurement
+              </p>
+            )}
           </div>
         </div>
 

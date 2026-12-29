@@ -58,7 +58,7 @@ export function DashboardPage() {
   const totalHours = leafItems.reduce((s, el) => s + (el.effort_hours ?? 0), 0);
   const completedHours = leafItems.filter(e => e.status === 'completed').reduce((s, e) => s + (e.effort_hours ?? 0), 0);
   const completionPct = totalHours > 0 ? Math.round((completedHours / totalHours) * 100) : 0;
-  const overdue = flat.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed').length;
+  const overdue = flat.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed' && e.status !== 'cancelled').length;
 
   // S3T financial metrics
   const resources = getResources(pid);

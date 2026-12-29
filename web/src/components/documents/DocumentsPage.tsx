@@ -97,13 +97,27 @@ export function DocumentsPage() {
 
   async function processFiles(files: FileList | File[]) {
     if (!pid) return;
-    const list = Array.from(files);
-    if (list.length === 0) return;
+    const rawList = Array.from(files);
+    if (rawList.length === 0) return;
+
+    const ALLOWED_EXT = /\.(pdf|docx|xlsx|xls|csv|txt|md)$/i;
+    const valid = rawList.filter(f => ALLOWED_EXT.test(f.name));
+    const rejected = rawList.filter(f => !ALLOWED_EXT.test(f.name));
+    if (rejected.length > 0) {
+      toastError(
+        'Unsupported file type',
+        `Rejected: ${rejected.map(f => f.name).join(', ')}. Allowed: PDF, DOCX, XLSX, XLS, CSV, TXT, MD.`
+      );
+    }
+    if (valid.length === 0) {
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
 
     setUploading(true);
     try {
       const added: ProjectDocument[] = [];
-      for (const file of list) {
+      for (const file of valid) {
         const extractedText = await extractDocumentText(file);
         let dataUrl: string | undefined;
         if (file.size <= 1.5 * 1024 * 1024) {

@@ -1,9 +1,9 @@
 import { Outlet, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { FlaskConical, RotateCcw, LogOut, Video } from 'lucide-react';
+import { FlaskConical, RotateCcw, LogOut, Video, Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
-import { ToastContainer } from '../ui/Toast';
+import { S3TLogoMark } from '../ui/S3TLogo';
 import { OnboardingModal } from '../onboarding/OnboardingModal';
 import { useAuthStore, useUIStore, useToast } from '../../store';
 import { useAuth } from '../../hooks/useAuth';
@@ -14,11 +14,12 @@ const ONBOARDING_KEY = 's3t-onboarding-seen';
 export function AppLayout() {
   const { user, isDemoMode } = useAuthStore();
   const { signOut } = useAuth();
-  const { setActiveProject } = useUIStore();
+  const { setActiveProject, activeProject } = useUIStore();
   const { success } = useToast();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [dismissed, setDismissed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const showOnboarding = Boolean(
     !isDemoMode &&
@@ -52,17 +53,34 @@ export function AppLayout() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <Sidebar />
-      <main className="flex-1 overflow-y-auto">
+      <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
+      <main className="flex-1 min-w-0 overflow-y-auto">
+        {/* Mobile header with drawer trigger */}
+        <div className="flex md:hidden items-center justify-between gap-3 px-4 py-2.5 bg-card border-b border-border sticky top-0 z-30">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="p-1.5 rounded-lg border border-border text-foreground hover:bg-secondary shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <S3TLogoMark size="sm" />
+            <span className="text-xs font-bold text-foreground truncate">
+              {activeProject?.name ?? 'S3T'}
+            </span>
+          </div>
+        </div>
         {isDemoMode && (
-          <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-6 py-2.5 bg-amber-500/15 border-b border-amber-500/30 backdrop-blur-sm">
+          <div className="sticky top-[49px] md:top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2.5 bg-amber-500/15 border-b border-amber-500/30 backdrop-blur-sm">
             <div className="flex items-center gap-2 text-xs text-foreground">
               <FlaskConical className="w-4 h-4 text-amber-500 shrink-0" />
               <span>
                 <strong className="font-semibold">Sandbox Demo Mode</strong> (Demo / demo) — All edits stay in your browser and never modify Firestore.
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => navigate('/help')}
@@ -94,7 +112,6 @@ export function AppLayout() {
           <Outlet />
         </div>
       </main>
-      <ToastContainer />
       <OnboardingModal
         open={showOnboarding}
         onClose={handleCloseOnboarding}

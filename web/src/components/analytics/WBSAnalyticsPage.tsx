@@ -84,7 +84,7 @@ export function WBSAnalyticsPage() {
   // WBS: Elements by completion (leaf nodes only)
   const totalHours = leafItems.reduce((s, e) => s + (e.effort_hours ?? 0), 0);
   const completedHours = leafItems.filter(e => e.status === 'completed').reduce((s, e) => s + (e.effort_hours ?? 0), 0);
-  const overdue = flat.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed').length;
+  const overdue = flat.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed' && e.status !== 'cancelled').length;
 
   if (!activeProject) {
     return (

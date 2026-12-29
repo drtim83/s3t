@@ -97,7 +97,10 @@ export function ProcurementPage() {
 
   const updateYearlyCost = (exp: ExpenseItem, yearIdx: number, rawVal: number) => {
     const safeVal = Number.isFinite(rawVal) ? Math.max(0, rawVal) : 0;
-    const nextYears = getExpenseYearlyCosts(exp, numYears, startDate);
+    const baseLen = Math.max(numYears, exp.yearly_costs?.length ?? 0);
+    const nextYears = Array.isArray(exp.yearly_costs) && exp.yearly_costs.length > 0
+      ? Array.from({ length: baseLen }, (_, i) => (Number.isFinite(exp.yearly_costs![i]) ? Math.max(0, exp.yearly_costs![i]) : 0))
+      : getExpenseYearlyCosts(exp, baseLen, startDate);
     nextYears[yearIdx] = safeVal;
     const nextCost = nextYears.reduce((s, v) => s + v, 0);
     const currentMarginRatio =
@@ -277,6 +280,14 @@ export function ProcurementPage() {
               <tbody>
                 {expenses.map(exp => {
                   const yCosts = getExpenseYearlyCosts(exp, numYears, startDate);
+                  const displayYearCosts = Array.from({ length: numYears }, (_, i) =>
+                    Array.isArray(exp.yearly_costs) && exp.yearly_costs.length > 0
+                      ? (Number.isFinite(exp.yearly_costs[i]) ? Math.max(0, exp.yearly_costs[i]) : 0)
+                      : yCosts[i]
+                  );
+                  const hiddenFutureCost = Array.isArray(exp.yearly_costs) && exp.yearly_costs.length > numYears
+                    ? exp.yearly_costs.slice(numYears).reduce((s, v) => s + (Number.isFinite(v) ? Math.max(0, v) : 0), 0)
+                    : 0;
                   const rowMargin = exp.sell - exp.cost;
                   const rowMarginPct = exp.sell > 0 ? (rowMargin / exp.sell) * 100 : (exp.margin_pct ?? 0);
                   const marginColor = rowMarginPct >= 20 ? 'text-emerald-400' : rowMarginPct >= 0 ? 'text-amber-400' : 'text-red-400';
@@ -301,7 +312,7 @@ export function ProcurementPage() {
                           {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                         </select>
                       </td>
-                      {yCosts.map((yc, yIdx) => (
+                      {displayYearCosts.map((yc, yIdx) => (
                         <td key={yIdx} className="text-right">
                           <input
                             type="number"
@@ -314,6 +325,11 @@ export function ProcurementPage() {
                       ))}
                       <td className="text-right font-semibold tabular-nums text-foreground whitespace-nowrap text-xs sm:text-sm">
                         {formatCurrency(exp.cost)}
+                        {hiddenFutureCost > 0 && (
+                          <span className="block text-[9px] font-normal text-amber-500">
+                            +{formatCurrency(hiddenFutureCost)} in Y{numYears + 1}+
+                          </span>
+                        )}
                       </td>
                       <td className="text-right">
                         <div className="inline-flex items-center justify-end gap-0.5">

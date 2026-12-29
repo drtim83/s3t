@@ -114,11 +114,18 @@ export function ForexPage() {
                       <input
                         type="number"
                         step="0.0001"
-                        className="bg-secondary border border-border rounded px-2 py-1 text-xs text-right text-foreground outline-none focus:border-brand-500 w-28 tabular-nums"
+                        min="0.0001"
+                        disabled={fx.code === 'MYR'}
+                        readOnly={fx.code === 'MYR'}
+                        title={fx.code === 'MYR' ? 'Base currency MYR is locked to 1.0000' : undefined}
+                        className={`bg-secondary border border-border rounded px-2 py-1 text-xs text-right text-foreground outline-none focus:border-brand-500 w-28 tabular-nums ${fx.code === 'MYR' ? 'opacity-60 cursor-not-allowed' : ''}`}
                         value={fx.rate}
                         onChange={e => {
+                          if (fx.code === 'MYR') return;
+                          const parsed = parseFloat(e.target.value);
+                          const safeRate = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
                           const next = [...forex];
-                          next[idx] = { ...next[idx], rate: parseFloat(e.target.value) || 0, is_auto: false };
+                          next[idx] = { ...next[idx], rate: safeRate, is_auto: false };
                           setForex(next);
                         }}
                       />

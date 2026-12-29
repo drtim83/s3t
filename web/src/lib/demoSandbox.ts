@@ -1534,13 +1534,16 @@ function makeTextAttachment(text: string): { data: string; size: number } {
 }
 
 export function seedDemoEngagementData(force = false): void {
-  const eng = useEngagementStore.getState();
   let versionMismatch = false;
   if (canUseStorage()) {
     versionMismatch =
       window.localStorage.getItem(DEMO_ENGAGEMENT_SEED_KEY) !== DEMO_ENGAGEMENT_SEED_VERSION;
   }
   const shouldForce = force || versionMismatch;
+  if (shouldForce) {
+    useEngagementStore.getState().resetAll();
+  }
+  const eng = useEngagementStore.getState();
 
   // ── Project 1: 3-Year Enterprise Data Migration Delivery (223.7 PM / 4,474 MD / 35,792 hrs) ──
   if (shouldForce || !eng.configs['demo-proj-1']) {
@@ -1568,7 +1571,7 @@ export function seedDemoEngagementData(force = false): void {
     });
   }
 
-  if (shouldForce || !eng.resources['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.resources)) {
     eng.setResources('demo-proj-1', [
       {
         id: 'demo-dm-res-1',
@@ -1643,7 +1646,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.expenses['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.expenses)) {
     eng.setExpenses('demo-proj-1', [
       {
         id: 'demo-dm-exp-1',
@@ -1692,7 +1695,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.attachments['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.attachments)) {
     const sample = makeTextAttachment(
       'S3T Demo Sizing Summary — 3-Year Enterprise Data Migration\nCustomer: Asean Financial Group Bhd\nDuration: 36 Months (Jul 2026 – Jun 2029) | 160 hrs/PM (20 MD/PM)\nTotal Effort: 223.7 PM | 4,474 Man-Days | 35,792 hrs\nContract: Fixed Price | Discount: 8% | Allowance: 8.66% | Risk Reserve: 8%\nNon-Labor Cost: MYR 920,000 | Sell: MYR 1,177,000\nPrepared in S3T Interactive Demo Sandbox.'
     );
@@ -1734,7 +1737,7 @@ export function seedDemoEngagementData(force = false): void {
     });
   }
 
-  if (shouldForce || !eng.resources['demo-proj-2']?.length) {
+  if (shouldForce || !('demo-proj-2' in eng.resources)) {
     eng.setResources('demo-proj-2', [
       {
         id: 'demo-ml-res-1',
@@ -1774,7 +1777,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.expenses['demo-proj-2']?.length) {
+  if (shouldForce || !('demo-proj-2' in eng.expenses)) {
     eng.setExpenses('demo-proj-2', [
       {
         id: 'demo-ml-exp-1',
@@ -1806,7 +1809,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.attachments['demo-proj-2']?.length) {
+  if (shouldForce || !('demo-proj-2' in eng.attachments)) {
     const sample = makeTextAttachment(
       'S3T Demo Sizing Summary — 12-Month Enterprise ML Platform\nCustomer: Nusantara Telco & Digital Bhd\nDuration: 12 Months (Jul 2026 – Jun 2027) | 160 hrs/PM (20 MD/PM)\nTotal Effort: 40.9 PM | 818 Man-Days | 6,544 hrs\nContract: Time & Materials | Discount: 5% | Allowance: 8.66% | Risk Reserve: 6%\nNon-Labor Cost: MYR 294,000 | Sell: MYR 376,000\nPrepared in S3T Interactive Demo Sandbox.'
     );
@@ -1848,7 +1851,7 @@ export function seedDemoEngagementData(force = false): void {
     });
   }
 
-  if (shouldForce || !eng.resources['demo-proj-3']?.length) {
+  if (shouldForce || !('demo-proj-3' in eng.resources)) {
     eng.setResources('demo-proj-3', [
       {
         id: 'demo-genai-res-1',
@@ -1881,7 +1884,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.expenses['demo-proj-3']?.length) {
+  if (shouldForce || !('demo-proj-3' in eng.expenses)) {
     eng.setExpenses('demo-proj-3', [
       {
         id: 'demo-genai-exp-1',
@@ -1913,7 +1916,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.attachments['demo-proj-3']?.length) {
+  if (shouldForce || !('demo-proj-3' in eng.attachments)) {
     const sample = makeTextAttachment(
       'S3T Demo Sizing Brief — 3-Month Generative AI Pilot\nCustomer: Straits Commercial Bank\nDuration: 3 Months (Jul 2026 – Sep 2026) | 160 hrs/PM (20 MD/PM)\nTotal Effort: 10.0 PM | 200 Man-Days | 1,600 hrs\nContract: Fixed Price | Discount: 0% | Allowance: 8.66% | Risk Reserve: 10%\nNon-Labor Cost: MYR 86,000 | Sell: MYR 116,000\nPrepared in S3T Interactive Demo Sandbox.'
     );
@@ -1955,7 +1958,7 @@ export function seedDemoEngagementData(force = false): void {
     });
   }
 
-  if (shouldForce || !eng.resources['demo-proj-4']?.length) {
+  if (shouldForce || !('demo-proj-4' in eng.resources)) {
     eng.setResources('demo-proj-4', [
       {
         id: 'demo-dg-res-1',
@@ -2010,7 +2013,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.expenses['demo-proj-4']?.length) {
+  if (shouldForce || !('demo-proj-4' in eng.expenses)) {
     eng.setExpenses('demo-proj-4', [
       {
         id: 'demo-dg-exp-1',
@@ -2074,7 +2077,7 @@ export function seedDemoEngagementData(force = false): void {
     });
   }
 
-  if (shouldForce || !eng.resources['demo-proj-5']?.length) {
+  if (shouldForce || !('demo-proj-5' in eng.resources)) {
     eng.setResources('demo-proj-5', [
       {
         id: 'demo-ag-res-1',
@@ -2114,7 +2117,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.expenses['demo-proj-5']?.length) {
+  if (shouldForce || !('demo-proj-5' in eng.expenses)) {
     eng.setExpenses('demo-proj-5', [
       {
         id: 'demo-ag-exp-1',
@@ -2146,7 +2149,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.attachments['demo-proj-5']?.length) {
+  if (shouldForce || !('demo-proj-5' in eng.attachments)) {
     const sample = makeTextAttachment(
       'Agentic AI Operations Risk & Margin Stress-Test Brief\nCustomer: Pacific Logistics & Ports Bhd\nDuration: 9 Months | 31.8 PM | 636 Man-Days | 5,088 hrs\nDiscount: 12% | Allowance: 5% | Risk Reserve: 8%\nBlocker: Waiting for ERP/WMS sandbox MCP credentials (WBS 1.2).\nUse S3T Simulator presets to test scope-creep & offshore margin recovery.'
     );
@@ -2163,7 +2166,7 @@ export function seedDemoEngagementData(force = false): void {
   }
 
   // ── Milestones, RAID Log, Pricing Snapshots & RFP Document Vault (v3) ──
-  if (shouldForce || !eng.milestones['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.milestones)) {
     eng.setMilestones('demo-proj-1', [
       { id: 'demo-dm-ms-1', project_id: 'demo-proj-1', name: 'Program Mobilization & Charter', phase: 'Year 1', billing_month: 1, percentage: 15, status: 'paid', deliverable: 'Signed Charter & Governance Plan' },
       { id: 'demo-dm-ms-2', project_id: 'demo-proj-1', name: 'Landing Zone & Architecture Sign-Off', phase: 'Year 1', billing_month: 6, percentage: 15, status: 'invoiced', deliverable: 'Approved Cloud Landing Zone' },
@@ -2173,7 +2176,7 @@ export function seedDemoEngagementData(force = false): void {
       { id: 'demo-dm-ms-6', project_id: 'demo-proj-1', name: 'Final Decommission & Hypercare', phase: 'Year 3', billing_month: 36, percentage: 15, status: 'planned', deliverable: 'BAU Handover Certificate' },
     ]);
   }
-  if (shouldForce || !eng.milestones['demo-proj-2']?.length) {
+  if (shouldForce || !('demo-proj-2' in eng.milestones)) {
     eng.setMilestones('demo-proj-2', [
       { id: 'demo-ml-ms-1', project_id: 'demo-proj-2', name: 'Discovery & Feature Store Kickoff', phase: 'Phase 1', billing_month: 1, percentage: 20, status: 'paid', deliverable: 'KPI & Data Readiness Report' },
       { id: 'demo-ml-ms-2', project_id: 'demo-proj-2', name: 'Feature Pipelines & Model Baseline', phase: 'Phase 2', billing_month: 4, percentage: 25, status: 'planned', deliverable: 'Feature Store & Backtest Report' },
@@ -2181,14 +2184,14 @@ export function seedDemoEngagementData(force = false): void {
       { id: 'demo-ml-ms-4', project_id: 'demo-proj-2', name: 'Production Cutover & Drift Ops', phase: 'Phase 4', billing_month: 12, percentage: 25, status: 'planned', deliverable: 'Retraining Runbooks & Handover' },
     ]);
   }
-  if (shouldForce || !eng.milestones['demo-proj-3']?.length) {
+  if (shouldForce || !('demo-proj-3' in eng.milestones)) {
     eng.setMilestones('demo-proj-3', [
       { id: 'demo-ga-ms-1', project_id: 'demo-proj-3', name: 'Pilot Kickoff & Corpus Setup', phase: 'Month 1', billing_month: 1, percentage: 40, status: 'paid', deliverable: 'RAG Prototype & Guardrails' },
       { id: 'demo-ga-ms-2', project_id: 'demo-proj-3', name: 'Eval Harness & User UAT', phase: 'Month 2', billing_month: 2, percentage: 30, status: 'planned', deliverable: 'Red-Team & UAT Sign-Off' },
       { id: 'demo-ga-ms-3', project_id: 'demo-proj-3', name: 'Executive Readout & Business Case', phase: 'Month 3', billing_month: 3, percentage: 30, status: 'planned', deliverable: 'ROI & Production Roadmap' },
     ]);
   }
-  if (shouldForce || !eng.milestones['demo-proj-4']?.length) {
+  if (shouldForce || !('demo-proj-4' in eng.milestones)) {
     eng.setMilestones('demo-proj-4', [
       { id: 'demo-dg-ms-1', project_id: 'demo-proj-4', name: 'Governance Charter & RACI', phase: 'Phase 1', billing_month: 1, percentage: 20, status: 'planned', deliverable: 'Signed Governance Operating Model' },
       { id: 'demo-dg-ms-2', project_id: 'demo-proj-4', name: 'Catalog & Lineage Rollout', phase: 'Phase 2', billing_month: 8, percentage: 30, status: 'planned', deliverable: 'Automated PII Lineage' },
@@ -2196,7 +2199,7 @@ export function seedDemoEngagementData(force = false): void {
       { id: 'demo-dg-ms-4', project_id: 'demo-proj-4', name: 'Mock Audit Closure', phase: 'Phase 3', billing_month: 18, percentage: 20, status: 'planned', deliverable: 'PDPA / BNM RMiT Readiness' },
     ]);
   }
-  if (shouldForce || !eng.milestones['demo-proj-5']?.length) {
+  if (shouldForce || !('demo-proj-5' in eng.milestones)) {
     eng.setMilestones('demo-proj-5', [
       { id: 'demo-ag-ms-1', project_id: 'demo-proj-5', name: 'Agent Design & MCP Build', phase: 'Phase 1', billing_month: 1, percentage: 25, status: 'invoiced', deliverable: 'Permission Matrix & Connectors' },
       { id: 'demo-ag-ms-2', project_id: 'demo-proj-5', name: 'Multi-Agent HITL & Safety Suite', phase: 'Phase 2', billing_month: 5, percentage: 40, status: 'planned', deliverable: 'Red-Team & Escalation Queues' },
@@ -2204,7 +2207,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.raidItems['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.raidItems)) {
     eng.setRaidItems('demo-proj-1', [
       { id: 'demo-dm-r1', project_id: 'demo-proj-1', type: 'Risk', title: 'Legacy mainframe schema drift delays Wave 2 factory', description: 'Undocumented COBOL copybooks and batch jobs could add mapping rework.', owner: 'Lead Migration Architect', probability: 45, cost_impact: 420000, mitigation: 'Run automated profiling in Wave 1 and freeze schema 6 weeks before cutover.', status: 'Open', include_in_sow: true, source_doc: 'AFG_3Yr_Data_Migration_RFP_v1.2.txt' },
       { id: 'demo-dm-r2', project_id: 'demo-proj-1', type: 'Risk', title: 'Extended dual-run window increases cloud staging spend', description: 'Regulatory sign-off delays could extend parallel infrastructure by 2–3 months.', owner: 'Program Director', probability: 35, cost_impact: 360000, mitigation: 'Set automated staging shutdown schedules and cap dual-run SLA.', status: 'Open', include_in_sow: true },
@@ -2213,31 +2216,31 @@ export function seedDemoEngagementData(force = false): void {
       { id: 'demo-dm-r5', project_id: 'demo-proj-1', type: 'Dependency', title: 'InfoSec firewall & KMS approvals prior to Month 2', description: 'Network peering must be cleared before CDC pipelines can deploy.', owner: 'Client InfoSec', probability: 0, cost_impact: 0, mitigation: 'Submit change tickets 3 weeks ahead of sprint start.', status: 'Open', include_in_sow: true },
     ]);
   }
-  if (shouldForce || !eng.raidItems['demo-proj-2']?.length) {
+  if (shouldForce || !('demo-proj-2' in eng.raidItems)) {
     eng.setRaidItems('demo-proj-2', [
       { id: 'demo-ml-r1', project_id: 'demo-proj-2', type: 'Risk', title: 'Label leakage or seasonal drift degrades churn accuracy', description: 'Incomplete historical campaign logs could inflate offline AUC.', owner: 'Senior Data Scientist', probability: 35, cost_impact: 140000, mitigation: 'Time-based backtesting & champion-challenger shadow evaluation.', status: 'Open', include_in_sow: true },
       { id: 'demo-ml-r2', project_id: 'demo-proj-2', type: 'Assumption', title: 'GPU quota approved in target cloud region before Month 2', description: 'Training pipelines assume reserved A10/L4 capacity.', owner: 'Client Cloud Ops', probability: 0, cost_impact: 0, mitigation: 'Fallback to spot training clusters with checkpointing.', status: 'Open', include_in_sow: true },
     ]);
   }
-  if (shouldForce || !eng.raidItems['demo-proj-3']?.length) {
+  if (shouldForce || !('demo-proj-3' in eng.raidItems)) {
     eng.setRaidItems('demo-proj-3', [
       { id: 'demo-ga-r1', project_id: 'demo-proj-3', type: 'Risk', title: 'Hallucinations on conflicting legacy policy PDFs', description: 'Outdated circulars in corpus may lower citation faithfulness.', owner: 'GenAI Architect', probability: 40, cost_impact: 60000, mitigation: 'Enforce curated golden corpus, metadata dates, and eval harness gates.', status: 'Open', include_in_sow: true },
       { id: 'demo-ga-r2', project_id: 'demo-proj-3', type: 'Assumption', title: 'Pilot limited to 50 internal users & non-PII policy corpus', description: 'Production customer-facing rollout is scoped as Phase 2.', owner: 'Straits Risk Lead', probability: 0, cost_impact: 0, mitigation: 'Document explicitly as SOW boundary.', status: 'Open', include_in_sow: true },
     ]);
   }
-  if (shouldForce || !eng.raidItems['demo-proj-4']?.length) {
+  if (shouldForce || !('demo-proj-4' in eng.raidItems)) {
     eng.setRaidItems('demo-proj-4', [
       { id: 'demo-dg-r1', project_id: 'demo-proj-4', type: 'Risk', title: 'Low business unit adoption of stewardship workflows', description: 'Data owners without KPI incentives may delay DQ remediation.', owner: 'Governance Principal', probability: 45, cost_impact: 180000, mitigation: 'Tie stewardship scorecards to executive steering governance.', status: 'Open', include_in_sow: true },
     ]);
   }
-  if (shouldForce || !eng.raidItems['demo-proj-5']?.length) {
+  if (shouldForce || !('demo-proj-5' in eng.raidItems)) {
     eng.setRaidItems('demo-proj-5', [
       { id: 'demo-ag-r1', project_id: 'demo-proj-5', type: 'Risk', title: 'Unbounded agent loop inflates LLM token spend', description: 'Multi-step retries under complex ERP errors may exceed FinOps budget.', owner: 'Agentic Architect', probability: 40, cost_impact: 110000, mitigation: 'Hard max-step limits, semantic caching, and per-task token circuit breakers.', status: 'Open', include_in_sow: true },
       { id: 'demo-ag-r2', project_id: 'demo-proj-5', type: 'Issue', title: 'Waiting for ERP/WMS sandbox MCP credentials', description: 'Blocks connector integration tests in WBS 1.2.', owner: 'Client IT Security', probability: 0, cost_impact: 0, mitigation: 'Run mock contract tests while escalating sandbox access.', status: 'Open', include_in_sow: false },
     ]);
   }
 
-  if (shouldForce || !eng.snapshots['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.snapshots)) {
     eng.setSnapshots('demo-proj-1', [
       {
         id: 'demo-dm-snap-2',
@@ -2291,7 +2294,7 @@ export function seedDemoEngagementData(force = false): void {
       },
     ]);
   }
-  if (shouldForce || !eng.snapshots['demo-proj-5']?.length) {
+  if (shouldForce || !('demo-proj-5' in eng.snapshots)) {
     eng.setSnapshots('demo-proj-5', [
       {
         id: 'demo-ag-snap-1',
@@ -2321,7 +2324,7 @@ export function seedDemoEngagementData(force = false): void {
     ]);
   }
 
-  if (shouldForce || !eng.documents['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.documents)) {
     const rfpText = `RFP Ref: AFG-RFP-2026-DM01 — Enterprise Data Migration & Lakehouse Modernization
 
 Section 1: Background & Objectives
@@ -2407,7 +2410,7 @@ Milestone 6: 15% upon Final Decommission & Hypercare (Month 36)`;
       },
     ]);
   }
-  if (shouldForce || !eng.documents['demo-proj-2']?.length) {
+  if (shouldForce || !('demo-proj-2' in eng.documents)) {
     const mlRfp = `RFP Ref: NTD-RFP-2026-ML — Enterprise ML Platform & Predictive Suite (12 Months)
 
 Phase 1: Discovery & Feature Store (200 man-days)
@@ -2442,7 +2445,7 @@ Payment Milestone 4: 25% upon Production Cutover (Month 12)`;
       },
     ]);
   }
-  if (shouldForce || !eng.documents['demo-proj-3']?.length) {
+  if (shouldForce || !('demo-proj-3' in eng.documents)) {
     const gaRfp = `RFP Ref: SCB-RFP-2026-GENAI — Generative AI Enterprise Knowledge Pilot (3 Months)
 
 Section 1: Pilot Scope
@@ -2496,7 +2499,7 @@ Payment Milestone 3: 30% upon Executive Readout (Month 3)`;
     ]);
   }
 
-  if (shouldForce || !eng.complianceRows['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.complianceRows)) {
     eng.setComplianceRows('demo-proj-1', [
       {
         id: 'demo-cmp-h1',
@@ -2712,7 +2715,7 @@ Payment Milestone 3: 30% upon Executive Readout (Month 3)`;
     ]);
   }
 
-  if (shouldForce || !eng.approvalLogs['demo-proj-1']?.length) {
+  if (shouldForce || !('demo-proj-1' in eng.approvalLogs)) {
     eng.setApprovalLogs('demo-proj-1', [
       {
         id: 'demo-dm-audit-2',
@@ -2738,7 +2741,7 @@ Payment Milestone 3: 30% upon Executive Readout (Month 3)`;
       },
     ]);
   }
-  if (shouldForce || !eng.approvalLogs['demo-proj-5']?.length) {
+  if (shouldForce || !('demo-proj-5' in eng.approvalLogs)) {
     eng.setApprovalLogs('demo-proj-5', [
       {
         id: 'demo-ag-audit-2',
@@ -2835,7 +2838,31 @@ export function getPrimaryDemoProject(): Project {
   return data.projects.find((p) => p.id === 'demo-proj-1') ?? data.projects[0];
 }
 
+export function getInitialDemoProject(preferredId?: string | null): Project {
+  const data = loadSandbox();
+  if (preferredId) {
+    const match = data.projects.find((p) => p.id === preferredId);
+    if (match) return match;
+  }
+  return data.projects.find((p) => p.id === 'demo-proj-1') ?? data.projects[0];
+}
+
+function clearDemoWorkflowKeys(): void {
+  if (!canUseStorage()) return;
+  const toRemove: string[] = [];
+  for (let i = 0; i < window.localStorage.length; i++) {
+    const key = window.localStorage.key(i);
+    if (key && key.startsWith('s3t-workflow-rules-')) {
+      toRemove.push(key);
+    }
+  }
+  for (const key of toRemove) {
+    window.localStorage.removeItem(key);
+  }
+}
+
 export function resetDemoSandbox(): Project {
+  clearDemoWorkflowKeys();
   const fresh = makeSeedData();
   saveSandbox(fresh);
   seedDemoEngagementData(true);
@@ -2973,6 +3000,10 @@ export async function demoDeleteProjectDoc(id: string): Promise<string> {
   data.discussions = data.discussions.filter((d) => !removedWbsIds.has(d.wbs_element_id));
   delete data.members[id];
   saveSandbox(data);
+  useEngagementStore.getState().pruneProject(id);
+  if (canUseStorage()) {
+    window.localStorage.removeItem(`s3t-workflow-rules-${id}`);
+  }
   return id;
 }
 
@@ -2997,9 +3028,9 @@ export async function demoCloneProjectDoc(
 
   const data = loadSandbox();
   const sourceWBS = data.wbs_elements.filter((w) => w.project_id === sourceId);
+  const now = new Date().toISOString();
+  const idMap = new Map<string, string>();
   if (sourceWBS.length > 0) {
-    const now = new Date().toISOString();
-    const idMap = new Map<string, string>();
     for (const item of sourceWBS) {
       idMap.set(item.id, makeId('demo-wbs'));
     }
@@ -3014,8 +3045,40 @@ export async function demoCloneProjectDoc(
         updated_at: now,
       });
     }
-    saveSandbox(data);
+    // Clone discussions tied to cloned WBS elements (preserving parent replies)
+    const srcDiscs = data.discussions.filter((d) => idMap.has(d.wbs_element_id));
+    const discIdMap = new Map<string, string>();
+    for (const d of srcDiscs) {
+      discIdMap.set(d.id, makeId('demo-disc'));
+    }
+    for (const d of srcDiscs) {
+      data.discussions.push({
+        ...d,
+        id: discIdMap.get(d.id)!,
+        project_id: newProject.id,
+        wbs_element_id: idMap.get(d.wbs_element_id)!,
+        parent_comment_id: d.parent_comment_id ? (discIdMap.get(d.parent_comment_id) ?? null) : null,
+      });
+    }
   }
+  // Clone project members (deduplicating creator so creator remains Admin)
+  const srcMembers = data.members[sourceId] ?? [];
+  if (srcMembers.length > 0) {
+    const existing = data.members[newProject.id] ?? [];
+    const seen = new Set(existing.map((m) => m.user_id));
+    for (const m of srcMembers) {
+      if (!seen.has(m.user_id)) {
+        existing.push({ ...m, profiles: m.profiles ? { ...m.profiles } : null });
+        seen.add(m.user_id);
+      }
+    }
+    data.members[newProject.id] = existing;
+    const pIdx = data.projects.findIndex((p) => p.id === newProject.id);
+    if (pIdx !== -1) {
+      data.projects[pIdx] = { ...data.projects[pIdx], member_ids: Array.from(seen) };
+    }
+  }
+  saveSandbox(data);
   return newProject.id;
 }
 
@@ -3099,8 +3162,19 @@ export async function demoDeleteWBSElementDoc(
   const data = loadSandbox();
   const existing = data.wbs_elements.find((w) => w.id === wbsId);
   const resolvedProjectId = projectId || existing?.project_id || '';
-  data.wbs_elements = data.wbs_elements.filter((w) => w.id !== wbsId && w.parent_id !== wbsId);
-  data.discussions = data.discussions.filter((d) => d.wbs_element_id !== wbsId);
+  const toDelete = new Set<string>([wbsId]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const w of data.wbs_elements) {
+      if (w.parent_id && toDelete.has(w.parent_id) && !toDelete.has(w.id)) {
+        toDelete.add(w.id);
+        added = true;
+      }
+    }
+  }
+  data.wbs_elements = data.wbs_elements.filter((w) => !toDelete.has(w.id));
+  data.discussions = data.discussions.filter((d) => !toDelete.has(d.wbs_element_id));
   saveSandbox(data);
   return { id: wbsId, projectId: resolvedProjectId };
 }
@@ -3276,7 +3350,13 @@ export async function demoAddMemberByEmail(
   }
   const profile = data.profiles[userId];
   const list = data.members[projectId] ?? [];
-  const filtered = list.filter((m) => m.user_id !== userId);
+  if (list.some((m) => m.user_id === userId)) {
+    if (userId === DEMO_USER_PROFILE.id) {
+      throw new Error('You cannot change your own role via Add Member.');
+    }
+    throw new Error('This user is already a project member. Update their role directly in the list.');
+  }
+  const filtered = [...list];
   filtered.push({
     user_id: userId,
     role,

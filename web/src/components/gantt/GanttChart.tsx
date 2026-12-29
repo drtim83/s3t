@@ -44,6 +44,7 @@ const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct
 export function GanttChart({ elements, projectStart, projectEnd }: GanttChartProps) {
   const [tooltip, setTooltip] = useState<{ task: GanttTask; x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // Filter elements that have dates
   const tasks: GanttTask[] = useMemo(() => {
@@ -148,7 +149,7 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
   }
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <div className="overflow-x-auto">
         <svg
           ref={svgRef}
@@ -277,8 +278,16 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
             return (
               <g key={task.id}
                 onMouseEnter={e => {
-                  const rect = svgRef.current?.getBoundingClientRect();
-                  if (rect) setTooltip({ task, x: e.clientX - rect.left, y: e.clientY - rect.top });
+                  const rect = containerRef.current?.getBoundingClientRect();
+                  if (rect) {
+                    const maxLeft = Math.max(8, rect.width - 210);
+                    const rawX = e.clientX - rect.left + 12;
+                    setTooltip({
+                      task,
+                      x: Math.max(8, Math.min(rawX, maxLeft)),
+                      y: Math.max(8, e.clientY - rect.top - 10),
+                    });
+                  }
                 }}
                 onMouseLeave={() => setTooltip(null)}
               >
@@ -334,8 +343,8 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
       {/* Tooltip */}
       {tooltip && (
         <div
-          className="absolute z-50 pointer-events-none bg-card border border-border rounded-xl shadow-xl p-3 text-xs min-w-[180px]"
-          style={{ left: tooltip.x + 12, top: tooltip.y - 10 }}
+          className="absolute z-50 pointer-events-none bg-card border border-border rounded-xl shadow-xl p-3 text-xs min-w-[180px] max-w-[260px]"
+          style={{ left: tooltip.x, top: tooltip.y }}
         >
           <p className="font-bold text-foreground mb-1">{tooltip.task.name}</p>
           <div className="space-y-0.5 text-muted-foreground">

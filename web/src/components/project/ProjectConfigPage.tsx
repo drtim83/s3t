@@ -2,24 +2,24 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Copy, Save, Share2, Check } from 'lucide-react';
 import { useEntitlement } from '../../hooks/useEntitlement';
-import { useUIStore, useToast } from '../../store';
+import { useUIStore, useAuthStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
-import { CONTRACT_TYPES, type ProjectEngagementConfig } from '../../lib/calculations';
+import { addMonthsClamped, CONTRACT_TYPES, type ProjectEngagementConfig } from '../../lib/calculations';
 import { useCloneProject, useUpdateProject } from '../../hooks/useProjects';
 
 function errMsg(err: unknown) {
   return err instanceof Error ? err.message : String(err);
 }
 
-function Field({ label, value, onChange, type = 'text', step, readOnly, tooltip }: {
+function Field({ label, value, onChange, type = 'text', step, min, max, readOnly, tooltip }: {
   label: string; value: string | number | null | undefined; onChange?: (v: string) => void;
-  type?: string; step?: string; readOnly?: boolean; tooltip?: string;
+  type?: string; step?: string; min?: number; max?: number; readOnly?: boolean; tooltip?: string;
 }) {
   return (
     <div className="space-y-1.5">
       <label className="label">{label}</label>
       <input
-        type={type} step={step} value={value ?? ''} readOnly={readOnly}
+        type={type} step={step} min={min} max={max} value={value ?? ''} readOnly={readOnly}
         onChange={e => onChange?.(e.target.value)}
         className={`input ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}`}
         title={tooltip}
@@ -31,8 +31,22 @@ function Field({ label, value, onChange, type = 'text', step, readOnly, tooltip 
 export function ProjectConfigPage() {
   const navigate = useNavigate();
   const entitlement = useEntitlement();
+  const isDemoMode = useAuthStore(s => s.isDemoMode);
   const { activeProject, setActiveProject } = useUIStore();
-  const { getConfig, updateConfig, setConfig, getRateCard, setRateCard, getResources, setResources, getExpenses, setExpenses, forex } = useEngagementStore();
+  const {
+    configs,
+    getConfig, updateConfig, setConfig,
+    getRateCard, setRateCard,
+    getResources, setResources,
+    getExpenses, setExpenses,
+    getMilestones, setMilestones,
+    getRaidItems, setRaidItems,
+    getComplianceRows, setComplianceRows,
+    getDocuments, setDocuments,
+    getAttachments, setAttachments,
+    getArchitecture, setArchitecture,
+    forex,
+  } = useEngagementStore();
   const clone = useCloneProject();
   const updateProject = useUpdateProject();
   const { success, error: toastError } = useToast();
@@ -42,13 +56,20 @@ export function ProjectConfigPage() {
   const [copiedLink, setCopiedLink] = useState(false);
 
   const pid = activeProject?.id ?? '';
-  const config = getConfig(pid);
+  const rawConfig = getConfig(pid);
+  const hasStoredConfig = Boolean(pid && pid in configs);
+  const config: ProjectEngagementConfig = hasStoredConfig
+    ? rawConfig
+    : {
+        ...rawConfig,
+        project_name: rawConfig.project_name || activeProject?.name || '',
+        start_date: activeProject?.start_date || rawConfig.start_date,
+      };
 
   const endDate = useMemo(() => {
     if (!config.start_date || !config.duration_months) return '—';
-    const d = new Date(config.start_date);
-    if (isNaN(d.getTime())) return '—';
-    d.setMonth(d.getMonth() + (config.duration_months ?? 0));
+    const d = addMonthsClamped(config.start_date, config.duration_months);
+    if (!d) return '—';
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }, [config.start_date, config.duration_months]);
 
@@ -65,15 +86,18 @@ export function ProjectConfigPage() {
     updateConfig(pid, { [field]: value } as Partial<ProjectEngagementConfig>);
 
   const updInt = (field: 'duration_months' | 'hours_per_month', raw: string) => {
-    if (raw === '') { upd(field, 0); return; }
+    const minVal = 1;
+    const maxVal = field === 'duration_months' ? 60 : 744;
+    if (raw === '') { upd(field, minVal); return; }
     const n = parseInt(raw, 10);
-    if (Number.isFinite(n)) upd(field, Math.max(0, n));
+    if (Number.isFinite(n)) upd(field, Math.min(maxVal, Math.max(minVal, n)));
   };
 
   const updPct = (field: 'risk_reserve' | 'global_discount' | 'global_allowance', raw: string) => {
+    const maxPct = field === 'risk_reserve' ? 50 : 100;
     if (raw === '') { upd(field, 0); return; }
     const n = parseFloat(raw);
-    if (Number.isFinite(n)) upd(field, Math.max(0, n) / 100);
+    if (Number.isFinite(n)) upd(field, Math.min(maxPct, Math.max(0, n)) / 100);
   };
 
   const fmtPctInput = (val?: number) => Math.round(((val ?? 0) * 1000)) / 10;
@@ -82,20 +106,57 @@ export function ProjectConfigPage() {
     if (!activeProject) return;
     setCloning(true);
     try {
+      const srcId = activeProject.id;
       const newName = isTemplate ? `${activeProject.name} (Template)` : `${activeProject.name} (Scenario B)`;
       const newProjectId = await clone.mutateAsync({
-        sourceId: activeProject.id,
+        sourceId: srcId,
         newName,
         isTemplate
       });
-      // Copy engagement-level financial data to the cloned project
-      const srcRateCard = getRateCard(activeProject.id).map(r => ({ ...r, project_id: newProjectId }));
-      const srcResources = getResources(activeProject.id).map(r => ({ ...r, project_id: newProjectId, effort: [...r.effort] }));
-      const srcExpenses = getExpenses(activeProject.id).map(e => ({ ...e, project_id: newProjectId }));
+      // Deep-copy all engagement-level modules to the cloned project
+      const srcRateCard = getRateCard(srcId).map(r => ({ ...r, project_id: newProjectId }));
+      const srcResources = getResources(srcId).map(r => ({ ...r, id: crypto.randomUUID(), project_id: newProjectId, effort: [...r.effort] }));
+      const srcExpenses = getExpenses(srcId).map(e => ({
+        ...e,
+        id: crypto.randomUUID(),
+        project_id: newProjectId,
+        yearly_costs: e.yearly_costs ? [...e.yearly_costs] : undefined,
+      }));
+      const srcMilestones = getMilestones(srcId).map(m => ({ ...m, id: `ms-${crypto.randomUUID().slice(0, 6)}`, project_id: newProjectId }));
+      const srcRaid = getRaidItems(srcId).map(r => ({ ...r, id: `raid-${crypto.randomUUID().slice(0, 6)}`, project_id: newProjectId }));
+      const srcCompliance = getComplianceRows(srcId).map(c => ({ ...c, id: `cmp-${crypto.randomUUID().slice(0, 6)}` }));
+      const srcDocs = getDocuments(srcId).map(d => ({ ...d, id: `doc-${crypto.randomUUID().slice(0, 8)}`, project_id: newProjectId }));
+      const srcAttachments = getAttachments(srcId).map(a => ({ ...a, id: crypto.randomUUID() }));
+      const srcArch = getArchitecture(srcId);
+
       setRateCard(newProjectId, srcRateCard);
       setResources(newProjectId, srcResources);
       setExpenses(newProjectId, srcExpenses);
-      setConfig(newProjectId, { ...config, project_name: newName });
+      setMilestones(newProjectId, srcMilestones);
+      setRaidItems(newProjectId, srcRaid);
+      setComplianceRows(newProjectId, srcCompliance);
+      setDocuments(newProjectId, srcDocs);
+      setAttachments(newProjectId, srcAttachments);
+      if (srcArch) {
+        setArchitecture(newProjectId, {
+          ...srcArch,
+          nodes: srcArch.nodes.map(n => ({ ...n })),
+          edges: srcArch.edges.map(e => ({ ...e })),
+          updated_at: new Date().toISOString(),
+        });
+      }
+      // Reset approval flags on new draft clones/templates
+      setConfig(newProjectId, {
+        ...config,
+        project_name: newName,
+        is_approved1: false,
+        is_approved2: false,
+        is_approved3: false,
+        approver1: '',
+        approver2: '',
+        approver3: '',
+        exception_justification: '',
+      });
       success(isTemplate ? 'Template created' : 'Scenario duplicated', newName);
     } catch (err: unknown) {
       toastError('Failed to duplicate', errMsg(err));
@@ -127,7 +188,12 @@ export function ProjectConfigPage() {
       const url = `${window.location.origin}/share/${project.share_token}`;
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
-      success('Link copied', 'Client share link copied to clipboard');
+      success(
+        'Link copied',
+        isDemoMode
+          ? 'Sandbox Demo share links work in this browser session only.'
+          : 'Client share link copied to clipboard'
+      );
       setTimeout(() => setCopiedLink(false), 2000);
     } catch (err: unknown) {
       toastError('Could not create share link', errMsg(err));
@@ -182,8 +248,8 @@ export function ProjectConfigPage() {
         <div className="card p-6 space-y-4">
           <h3 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Timeline & Effort</h3>
           <Field label="Start Date" type="date" value={config.start_date} onChange={v => upd('start_date', v)} />
-          <Field label="Duration (Months)" type="number" value={config.duration_months ?? 0} onChange={v => updInt('duration_months', v)} />
-          <Field label="Hours per Month" type="number" value={config.hours_per_month ?? 0} onChange={v => updInt('hours_per_month', v)} />
+          <Field label="Duration (Months)" type="number" min={1} max={60} value={config.duration_months ?? 12} onChange={v => updInt('duration_months', v)} />
+          <Field label="Hours per Month" type="number" min={1} max={744} value={config.hours_per_month ?? 146} onChange={v => updInt('hours_per_month', v)} />
           <div className="flex justify-between items-center pt-2 border-t border-border">
             <span className="text-sm text-muted-foreground/80">End Date (Calc)</span>
             <span className="text-sm font-bold text-foreground">{endDate}</span>
@@ -194,22 +260,22 @@ export function ProjectConfigPage() {
         <div className="card p-6 space-y-4">
           <h3 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Commercial Terms</h3>
           <Field
-            label="Risk Reserve (%)" type="number" step="0.1"
+            label="Risk Reserve (%)" type="number" step="0.1" min={0} max={50}
             value={fmtPctInput(config.risk_reserve)}
             onChange={v => updPct('risk_reserve', v)}
-            tooltip="Contingency buffer for unforeseen delivery risks."
+            tooltip="Contingency buffer for unforeseen delivery risks (0–50%)."
           />
           <Field
-            label="Global Discount (%)" type="number" step="0.1"
+            label="Global Discount (%)" type="number" step="0.1" min={0} max={100}
             value={fmtPctInput(config.global_discount)}
             onChange={v => updPct('global_discount', v)}
-            tooltip="Negotiated reduction applied across all resource list prices."
+            tooltip="Negotiated reduction applied across all resource list prices (0–100%)."
           />
           <Field
-            label="Global Allowance (%)" type="number" step="0.1"
+            label="Global Allowance (%)" type="number" step="0.1" min={0} max={100}
             value={fmtPctInput(config.global_allowance)}
             onChange={v => updPct('global_allowance', v)}
-            tooltip="Contractual uplift for travel, overheads, or management fees."
+            tooltip="Contractual uplift for travel, overheads, or management fees (0–100%)."
           />
           <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">
             <div className="space-y-1.5">

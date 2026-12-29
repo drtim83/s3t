@@ -22,6 +22,7 @@ export async function exportProjectWorkbookExcel(params: {
   wbs: WBSElement[];
   milestones: PaymentMilestone[];
   raidItems: RaidItem[];
+  sellFxRate?: number;
 }): Promise<void> {
   const {
     project,
@@ -34,6 +35,7 @@ export async function exportProjectWorkbookExcel(params: {
     wbs,
     milestones,
     raidItems,
+    sellFxRate,
   } = params;
 
   const XLSX = await import('xlsx');
@@ -41,6 +43,9 @@ export async function exportProjectWorkbookExcel(params: {
   const marginPct = totals.revenue > 0 ? (totals.margin / totals.revenue) * 100 : 0;
   const durationMonths = Math.max(1, Math.min(60, Math.round(config.duration_months ?? 12)));
   const startDate = config.start_date || new Date().toISOString().split('T')[0];
+  const cur = config.sell_currency || 'MYR';
+  const fx = cur === 'MYR' ? 1 : (sellFxRate && sellFxRate > 0 ? sellFxRate : 1);
+  const cv = (n: number) => (cur === 'MYR' ? Math.round(n * fx) : Number((n * fx).toFixed(2)));
 
   // 1. P&L Summary
   const summaryRows: (string | number)[][] = [
@@ -60,14 +65,14 @@ export async function exportProjectWorkbookExcel(params: {
     ['Total Person-Months (PM)', Number(totals.pm.toFixed(1))],
     ['Total Man-Days (MD @ 8h)', Math.round(totals.hours / 8)],
     ['Total Hours', Math.round(totals.hours)],
-    ['Total Revenue (MYR)', Math.round(totals.revenue)],
-    ['Base Cost (MYR)', Math.round(totals.baseCost)],
-    ['Risk Reserve Buffer (MYR)', Math.round(totals.riskBuffer)],
-    ['Total Cost incl. Risk (MYR)', Math.round(totals.cost)],
-    ['Net Margin (MYR)', Math.round(totals.margin)],
+    [`Total Revenue (${cur})`, cv(totals.revenue)],
+    [`Base Cost (${cur})`, cv(totals.baseCost)],
+    [`Risk Reserve Buffer (${cur})`, cv(totals.riskBuffer)],
+    [`Total Cost incl. Risk (${cur})`, cv(totals.cost)],
+    [`Net Margin (${cur})`, cv(totals.margin)],
     ['Net Margin %', Number(marginPct.toFixed(2))],
     [],
-    ['Resource', 'Code', 'Title', 'PM', 'Man-Days', 'Hours', 'Sell Rate/Day (MYR)', 'Revenue (MYR)', 'Cost (MYR)', 'Margin (MYR)', 'Margin %'],
+    ['Resource', 'Code', 'Title', 'PM', 'Man-Days', 'Hours', `Sell Rate/Day (${cur})`, `Revenue (${cur})`, `Cost (${cur})`, `Margin (${cur})`, 'Margin %'],
     ...calcResources.map(r => [
       r.name,
       r.code,
@@ -75,10 +80,10 @@ export async function exportProjectWorkbookExcel(params: {
       Number(r.totalPM.toFixed(1)),
       Math.round(r.totalHours / 8),
       Math.round(r.totalHours),
-      Math.round(r.sell * 8),
-      Math.round(r.revenue),
-      Math.round(r.costTotal),
-      Math.round(r.margin),
+      cv(r.sell * 8),
+      cv(r.revenue),
+      cv(r.costTotal),
+      cv(r.margin),
       Number((r.marginPct * 100).toFixed(2)),
     ]),
   ];
@@ -115,10 +120,10 @@ export async function exportProjectWorkbookExcel(params: {
     Code: r.code,
     Title: r.title,
     Category: r.category,
-    'List Price (MYR/hr)': r.list_price,
-    'Cost Price (MYR/hr)': r.cost_price,
-    'Day List (8h)': Number((r.list_price * 8).toFixed(2)),
-    'Day Cost (8h)': Number((r.cost_price * 8).toFixed(2)),
+    [`List Price (${cur}/hr)`]: Number((r.list_price * fx).toFixed(2)),
+    [`Cost Price (${cur}/hr)`]: Number((r.cost_price * fx).toFixed(2)),
+    'Day List (8h)': Number((r.list_price * 8 * fx).toFixed(2)),
+    'Day Cost (8h)': Number((r.cost_price * 8 * fx).toFixed(2)),
     'Gross Margin %': r.list_price > 0 ? Number((((r.list_price - r.cost_price) / r.list_price) * 100).toFixed(2)) : 0,
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rateRows), 'Rate Card');
@@ -129,16 +134,16 @@ export async function exportProjectWorkbookExcel(params: {
     const yCosts = getExpenseYearlyCosts(e, numYears, startDate);
     const yearCols: Record<string, number> = {};
     yCosts.forEach((v, i) => {
-      yearCols[`Y${i + 1} Cost (MYR)`] = Math.round(v);
+      yearCols[`Y${i + 1} Cost (${cur})`] = cv(v);
     });
     return {
       Description: e.description,
       Category: e.category,
       ...yearCols,
-      'Total Cost (MYR)': e.cost,
+      [`Total Cost (${cur})`]: cv(e.cost),
       'Margin %': e.sell > 0 ? Number((((e.sell - e.cost) / e.sell) * 100).toFixed(2)) : 0,
-      'Margin (MYR)': e.sell - e.cost,
-      'Sell (MYR)': e.sell,
+      [`Margin (${cur})`]: cv(e.sell - e.cost),
+      [`Sell (${cur})`]: cv(e.sell),
       Date: e.date || '',
     };
   });
@@ -165,7 +170,7 @@ export async function exportProjectWorkbookExcel(params: {
     Phase: m.phase,
     'Billing Month': `M${m.billing_month} (${getMonthLabel(startDate, Math.max(0, m.billing_month - 1))})`,
     'Percentage %': m.percentage,
-    'Amount (MYR)': Math.round((m.percentage / 100) * totals.revenue),
+    [`Amount (${cur})`]: cv((m.percentage / 100) * totals.revenue),
     Status: m.status,
     Deliverable: m.deliverable || '',
   }));
@@ -177,8 +182,8 @@ export async function exportProjectWorkbookExcel(params: {
     Title: item.title,
     Owner: item.owner,
     'Probability %': item.type === 'Risk' ? item.probability : '',
-    'Cost Impact (MYR)': item.type === 'Risk' ? item.cost_impact : '',
-    'EMV (MYR)': item.type === 'Risk' ? Math.round((item.probability / 100) * item.cost_impact) : '',
+    [`Cost Impact (${cur})`]: item.type === 'Risk' ? cv(item.cost_impact) : '',
+    [`EMV (${cur})`]: item.type === 'Risk' && item.status !== 'Closed' ? cv((item.probability / 100) * item.cost_impact) : '',
     Status: item.status,
     'Include in SOW': item.include_in_sow ? 'Yes' : 'No',
     Mitigation: item.mitigation,
