@@ -4,11 +4,11 @@ import { json, verifyFirebaseUser } from '../lib/auth.mts';
 export default async (req: Request) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
 
-  const stripe = getStripe();
-  if (!stripe) return json({ ok: false, code: 'BILLING_NOT_CONFIGURED' }, 503);
-
   const user = await verifyFirebaseUser(req);
   if (!user) return json({ ok: false, code: 'AUTH_REQUIRED' }, 401);
+
+  const stripe = getStripe();
+  if (!stripe) return json({ ok: false, code: 'BILLING_NOT_CONFIGURED' }, 503);
 
   try {
     const customer = await findCustomerId(stripe, user.uid);
@@ -27,5 +27,4 @@ export default async (req: Request) => {
 
 export const config = {
   path: '/api/billing/portal',
-  method: ['POST'],
 };

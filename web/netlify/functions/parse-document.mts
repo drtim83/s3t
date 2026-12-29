@@ -23,6 +23,7 @@ interface ModelResult {
 
 const MAX_DOC_CHARS = 60000;
 const MODEL_ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
+const VALID_MODES = new Set(['sow', 'rfp', 'rfp_response']);
 
 function buildPrompt(text: string, mode: string, referenceRfpText: string): string {
   const refSection =
@@ -102,17 +103,32 @@ async function callOpenAI(apiKey: string, model: string, prompt: string): Promis
 export default async (req: Request) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
 
-  let body: RequestBody;
+  let parsed: unknown;
   try {
-    body = (await req.json()) as RequestBody;
+    parsed = await req.json();
   } catch {
-    return json({ ok: false, error: 'Invalid JSON body' }, 400);
+    return json({ ok: false, code: 'INVALID_BODY', error: 'Invalid JSON body' }, 400);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return json({ ok: false, code: 'INVALID_BODY', error: 'Invalid JSON body' }, 400);
   }
 
-  const text = (body.text ?? '').trim();
-  const mode = body.mode ?? 'sow';
-  const referenceRfpText = body.referenceRfpText ?? '';
+  const body = parsed as RequestBody;
+  if (typeof body.text !== 'string') {
+    return json({ ok: false, code: 'INVALID_TEXT', error: 'Document text must be a string' }, 400);
+  }
+  const text = body.text.trim();
   if (text.length < 20) return json({ ok: false, error: 'Document text is too short' }, 400);
+
+  if (body.mode !== undefined && (typeof body.mode !== 'string' || !VALID_MODES.has(body.mode))) {
+    return json({ ok: false, code: 'INVALID_MODE', error: 'Mode must be sow, rfp, or rfp_response' }, 400);
+  }
+  const mode = body.mode ?? 'sow';
+
+  if (body.referenceRfpText !== undefined && typeof body.referenceRfpText !== 'string') {
+    return json({ ok: false, code: 'INVALID_REF', error: 'referenceRfpText must be a string' }, 400);
+  }
+  const referenceRfpText = body.referenceRfpText ?? '';
 
   // BYOK headers are read once and never logged or persisted.
   const byokKey = req.headers.get('x-user-ai-key')?.trim() ?? '';
@@ -120,7 +136,22 @@ export default async (req: Request) => {
   const byokModel = req.headers.get('x-user-ai-model')?.trim() ?? '';
   const useByok = byokKey.length > 0;
 
+  const user = await verifyFirebaseUser(req);
+  if (!user) {
+    return json(
+      {
+        ok: false,
+        code: 'AUTH_REQUIRED',
+        message: useByok ? 'Sign in to use your own API key.' : 'Sign in to use managed AI.',
+      },
+      401
+    );
+  }
+
   if (useByok) {
+    if (byokKey.length > 512) {
+      return json({ ok: false, code: 'BAD_KEY', message: 'API key is too long.' }, 400);
+    }
     if (byokProvider !== 'gemini' && byokProvider !== 'openai') {
       return json({ ok: false, code: 'BAD_PROVIDER', message: 'Provider must be gemini or openai.' }, 400);
     }
@@ -129,10 +160,9 @@ export default async (req: Request) => {
     }
   }
 
-  const user = await verifyFirebaseUser(req);
   let ent: Entitlement | null = null;
 
-  if (user && getStripe()) {
+  if (getStripe()) {
     try {
       ent = await getEntitlement(user.uid);
     } catch {
@@ -144,7 +174,6 @@ export default async (req: Request) => {
   // BYOK: unlocked on purchased Basic ($29.99/mo), or on Pro ($69.99/mo) when in credit overage (<= 0).
   // Managed AI (S3T's own key): strictly requires an active Pro plan with credits.
   if (useByok) {
-    if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use your own API key.' }, 401);
     const byokAllowed = Boolean(ent && (ent.plan === 'basic' || (ent.plan === 'pro' && ent.creditsRemaining <= 0)));
     if (!byokAllowed) {
       const msg = ent?.plan === 'pro'
@@ -153,7 +182,6 @@ export default async (req: Request) => {
       return json({ ok: false, code: 'BYOK_NOT_ALLOWED', message: msg }, 402);
     }
   } else {
-    if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use managed AI.' }, 401);
     if (!ent || ent.plan !== 'pro') {
       return json(
         { ok: false, code: 'PLAN_REQUIRED', message: 'Managed AI credits are included with the Pro plan. Subscribe to Basic ($29.99/mo) to use your own API key.' },
@@ -235,5 +263,4 @@ export default async (req: Request) => {
 
 export const config = {
   path: '/api/parse-document',
-  method: ['POST'],
 };

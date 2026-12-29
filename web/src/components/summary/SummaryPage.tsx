@@ -35,7 +35,7 @@ function StatCard({ label, value, secondary, icon: Icon, color }: {
 
 export function SummaryPage() {
   const { activeProject } = useUIStore();
-  const { success } = useToast();
+  const { success, error } = useToast();
   const {
     getResources, getRateCard, getConfig, getExpenses,
     getRaidItems, getMilestones, getSnapshots, setSnapshots,
@@ -143,32 +143,51 @@ export function SummaryPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => void exportProjectWorkbookExcel({
-              project: activeProject,
-              config,
-              rateCard,
-              resources,
-              calcResources,
-              expenses,
-              totals,
-              wbs: wbsData?.flat ?? [],
-              milestones,
-              raidItems,
-            })}
+            onClick={async () => {
+              try {
+                await exportProjectWorkbookExcel({
+                  project: activeProject,
+                  config,
+                  rateCard,
+                  resources,
+                  calcResources,
+                  expenses,
+                  totals,
+                  wbs: wbsData?.flat ?? [],
+                  milestones,
+                  raidItems,
+                });
+              } catch (err) {
+                error('Export failed', err instanceof Error ? err.message : 'Unable to generate Excel file.');
+              }
+            }}
             className="btn-secondary"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
             Export Excel (.xlsx)
           </button>
           <button
-            onClick={() => exportPLSummaryPDF(activeProject.name, calcResources, expenses, totals, config)}
+            onClick={async () => {
+              try {
+                await exportPLSummaryPDF(activeProject.name, calcResources, expenses, totals, config);
+              } catch (err) {
+                error('PDF export failed', err instanceof Error ? err.message : 'Unable to generate PDF file.');
+              }
+            }}
             className="btn-secondary"
           >
             <Download className="w-4 h-4" />
             Export PDF
           </button>
           <button
-            onClick={() => void import('../../lib/exportDocx').then(m => m.generateSOW(activeProject, wbsData?.flat ?? [], calcResources, totals, config, sellFxRate, raidItems, milestones))}
+            onClick={async () => {
+              try {
+                const m = await import('../../lib/exportDocx');
+                await m.generateSOW(activeProject, wbsData?.flat ?? [], calcResources, totals, config, sellFxRate, raidItems, milestones);
+              } catch (err) {
+                error('SOW export failed', err instanceof Error ? err.message : 'Unable to generate Word document.');
+              }
+            }}
             className="btn-primary bg-blue-600 hover:bg-blue-700 text-white"
           >
             <Download className="w-4 h-4" />

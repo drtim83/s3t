@@ -6,8 +6,21 @@ import type { WBSElement } from './database.types';
 // Dynamic import to avoid SSR issues
 async function getJsPDF() {
   const { default: jsPDF } = await import('jspdf');
-  const { default: autoTable } = await import('jspdf-autotable');
+  const mod = (await import('jspdf-autotable')) as unknown as Record<string, unknown>;
+  const candidate = mod.default ?? mod.autoTable ?? mod;
+  const autoTable = (
+    typeof candidate === 'function'
+      ? candidate
+      : (candidate as Record<string, unknown> | undefined)?.default
+  ) as typeof import('jspdf-autotable').default;
+  if (typeof autoTable !== 'function') {
+    throw new Error('PDF table plugin failed to initialize');
+  }
   return { jsPDF, autoTable };
+}
+
+function fmtMYR(n: number): string {
+  return `MYR ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 const BRAND = [99, 102, 241] as [number, number, number];   // indigo-500
@@ -67,7 +80,7 @@ export async function exportPLSummaryPDF(
   projectName: string,
   calcResources: CalcResourceResult[],
   expenses: ExpenseItem[],
-  totals: { revenue: number; cost: number; margin: number; pm: number; hours: number; expenseCost: number },
+  totals: { revenue: number; cost: number; margin: number; pm: number; hours: number; expenseCost: number; riskBuffer?: number },
   config: ProjectEngagementConfig
 ) {
   const { jsPDF, autoTable } = await getJsPDF();
@@ -76,26 +89,26 @@ export async function exportPLSummaryPDF(
 
   addHeader(doc, 'P&L Summary', projectName);
 
-  // KPI summary boxes
+  // KPI summary boxes (symmetric 14mm margins on 210mm A4 portrait)
   const kpis = [
-    { label: 'Total Revenue', value: `MYR ${totals.revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}` },
-    { label: 'Total Cost',    value: `MYR ${totals.cost.toLocaleString('en-MY', { minimumFractionDigits: 2 })}` },
-    { label: 'Net Margin',    value: `MYR ${totals.margin.toLocaleString('en-MY', { minimumFractionDigits: 2 })}` },
+    { label: 'Total Revenue', value: fmtMYR(totals.revenue) },
+    { label: 'Total Cost',    value: fmtMYR(totals.cost) },
+    { label: 'Net Margin',    value: fmtMYR(totals.margin) },
     { label: 'Margin %',      value: `${(marginPct * 100).toFixed(1)}%` },
     { label: 'Total Effort',  value: `${totals.pm.toFixed(2)} PM` },
     { label: 'Total Hours',   value: `${totals.hours.toLocaleString()} hrs` },
   ];
 
   kpis.forEach((kpi, i) => {
-    const boxW = 30;
-    const boxX = 14 + i * (boxW + 2);
+    const boxW = 28.5;
+    const boxX = 14 + i * (boxW + 2.2);
     doc.setFillColor(26, 26, 38);
     doc.roundedRect(boxX, 34, boxW, 18, 2, 2, 'F');
     doc.setFontSize(6.5);
     doc.setTextColor(107, 114, 128);
     doc.setFont('helvetica', 'normal');
     doc.text(kpi.label.toUpperCase(), boxX + boxW / 2, 40, { align: 'center' });
-    doc.setFontSize(8.5);
+    doc.setFontSize(8);
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.text(kpi.value, boxX + boxW / 2, 47, { align: 'center' });
@@ -115,8 +128,8 @@ export async function exportPLSummaryPDF(
     r.name,
     `${r.code} · ${r.title}`,
     r.totalPM.toFixed(2),
-    `MYR ${r.revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
-    `MYR ${r.costTotal.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
+    fmtMYR(r.revenue),
+    fmtMYR(r.costTotal),
     `${(r.marginPct * 100).toFixed(1)}%`,
   ]);
 
@@ -124,18 +137,29 @@ export async function exportPLSummaryPDF(
     e.description,
     e.category,
     '—',
-    `MYR ${e.sell.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
-    `MYR ${e.cost.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
+    fmtMYR(e.sell),
+    fmtMYR(e.cost),
     e.sell > 0 ? `${(((e.sell - e.cost) / e.sell) * 100).toFixed(1)}%` : '—',
   ]);
+
+  const riskRows = (totals.riskBuffer ?? 0) > 0
+    ? [[
+        'Risk Reserve Buffer',
+        `${((config.risk_reserve ?? 0) * 100).toFixed(1)}% Contingency`,
+        '—',
+        '—',
+        fmtMYR(totals.riskBuffer!),
+        '—',
+      ]]
+    : [];
 
   autoTable(doc, {
     startY: 62,
     head: [['Resource / Item', 'Code · Role', 'PM / Qty', 'Revenue (MYR)', 'Cost (MYR)', 'Margin %']],
-    body: [...resourceRows, ...expenseRows],
+    body: [...resourceRows, ...expenseRows, ...riskRows],
     foot: [['TOTAL', '', `${totals.pm.toFixed(2)} PM`,
-      `MYR ${totals.revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
-      `MYR ${totals.cost.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`,
+      fmtMYR(totals.revenue),
+      fmtMYR(totals.cost),
       `${(marginPct * 100).toFixed(1)}%`,
     ]],
     theme: 'grid',
@@ -150,10 +174,13 @@ export async function exportPLSummaryPDF(
       5: { halign: 'right', textColor: [16, 185, 129] },
     },
     margin: { left: 14, right: 14 },
-    didDrawPage: (data: { pageNumber: number }) => {
-      addFooter(doc, data.pageNumber, doc.getNumberOfPages());
-    },
   });
+
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    addFooter(doc, p, totalPages);
+  }
 
   doc.save(`S3T_PL_${projectName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
@@ -211,10 +238,13 @@ export async function exportWBSPDF(projectName: string, elements: WBSElement[]) 
         data.cell.styles.fontStyle = 'bold';
       }
     },
-    didDrawPage: (data: { pageNumber: number }) => {
-      addFooter(doc, data.pageNumber, doc.getNumberOfPages());
-    },
   });
+
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    addFooter(doc, p, totalPages);
+  }
 
   doc.save(`S3T_WBS_${projectName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }

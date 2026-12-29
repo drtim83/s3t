@@ -7,19 +7,23 @@ const TOPUP_CREDITS: Record<string, number> = { topup_1000: 1000, topup_3000: 30
 export default async (req: Request) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
 
-  const stripe = getStripe();
-  if (!stripe) return json({ ok: false, code: 'BILLING_NOT_CONFIGURED' }, 503);
-
   const user = await verifyFirebaseUser(req);
   if (!user) return json({ ok: false, code: 'AUTH_REQUIRED' }, 401);
 
-  let body: { plan?: string };
+  const stripe = getStripe();
+  if (!stripe) return json({ ok: false, code: 'BILLING_NOT_CONFIGURED' }, 503);
+
+  let parsed: unknown;
   try {
-    body = (await req.json()) as { plan?: string };
+    parsed = await req.json();
   } catch {
     return json({ ok: false, error: 'Invalid JSON body' }, 400);
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return json({ ok: false, error: 'Invalid JSON body' }, 400);
+  }
 
+  const body = parsed as { plan?: string };
   const plan = body.plan as CheckoutPlan | undefined;
   if (!plan || !(plan in LOOKUP_KEYS)) return json({ ok: false, error: 'Unknown plan' }, 400);
 
@@ -77,5 +81,4 @@ export default async (req: Request) => {
 
 export const config = {
   path: '/api/billing/checkout',
-  method: ['POST'],
 };

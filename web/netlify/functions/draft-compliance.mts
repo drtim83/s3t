@@ -144,15 +144,37 @@ async function callOpenAI(apiKey: string, model: string, prompt: string): Promis
 export default async (req: Request) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
 
-  let body: RequestBody;
+  let parsed: unknown;
   try {
-    body = (await req.json()) as RequestBody;
+    parsed = await req.json();
   } catch {
-    return json({ ok: false, error: 'Invalid JSON body' }, 400);
+    return json({ ok: false, code: 'INVALID_BODY', error: 'Invalid JSON body' }, 400);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return json({ ok: false, code: 'INVALID_BODY', error: 'Invalid JSON body' }, 400);
   }
 
-  const rows = Array.isArray(body.rows) ? body.rows.slice(0, MAX_BATCH_ROWS) : [];
+  const body = parsed as RequestBody;
+  if (!Array.isArray(body.rows)) {
+    return json({ ok: false, code: 'INVALID_ROWS', error: 'No compliance rows supplied' }, 400);
+  }
+  const rows = body.rows.slice(0, MAX_BATCH_ROWS);
   if (rows.length === 0) return json({ ok: false, error: 'No compliance rows supplied' }, 400);
+  for (const r of rows) {
+    if (
+      !r ||
+      typeof r !== 'object' ||
+      typeof r.id !== 'string' ||
+      r.id.trim().length === 0 ||
+      typeof r.requirement !== 'string' ||
+      r.requirement.trim().length === 0
+    ) {
+      return json({ ok: false, code: 'INVALID_ROW', error: 'Each row must include non-empty string id and requirement' }, 400);
+    }
+  }
+  if (body.referenceContext !== undefined && typeof body.referenceContext !== 'string') {
+    return json({ ok: false, code: 'INVALID_REF', error: 'referenceContext must be a string' }, 400);
+  }
   const referenceContext = (body.referenceContext ?? '').slice(0, MAX_REF_CHARS);
   const modelTier = body.modelTier === 'deep' ? 'deep' : 'standard';
   const language = body.language === 'bm' || body.language === 'en' ? body.language : 'match';
@@ -163,7 +185,22 @@ export default async (req: Request) => {
   const byokModel = req.headers.get('x-user-ai-model')?.trim() ?? '';
   const useByok = byokKey.length > 0;
 
+  const user = await verifyFirebaseUser(req);
+  if (!user) {
+    return json(
+      {
+        ok: false,
+        code: 'AUTH_REQUIRED',
+        message: useByok ? 'Sign in to use your own API key.' : 'Sign in to use managed AI.',
+      },
+      401
+    );
+  }
+
   if (useByok) {
+    if (byokKey.length > 512) {
+      return json({ ok: false, code: 'BAD_KEY', message: 'API key is too long.' }, 400);
+    }
     if (byokProvider !== 'gemini' && byokProvider !== 'openai') {
       return json({ ok: false, code: 'BAD_PROVIDER', message: 'Provider must be gemini or openai.' }, 400);
     }
@@ -172,10 +209,9 @@ export default async (req: Request) => {
     }
   }
 
-  const user = await verifyFirebaseUser(req);
   let ent: Entitlement | null = null;
 
-  if (user && getStripe()) {
+  if (getStripe()) {
     try {
       ent = await getEntitlement(user.uid);
     } catch {
@@ -185,7 +221,6 @@ export default async (req: Request) => {
 
   // BYOK: unlocked on purchased Basic ($29.99/mo), or on Pro ($69.99/mo) when in credit overage (<= 0).
   if (useByok) {
-    if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use your own API key.' }, 401);
     const byokAllowed = Boolean(ent && (ent.plan === 'basic' || (ent.plan === 'pro' && ent.creditsRemaining <= 0)));
     if (!byokAllowed) {
       const msg = ent?.plan === 'pro'
@@ -194,7 +229,6 @@ export default async (req: Request) => {
       return json({ ok: false, code: 'BYOK_NOT_ALLOWED', message: msg }, 402);
     }
   } else {
-    if (!user) return json({ ok: false, code: 'AUTH_REQUIRED', message: 'Sign in to use managed AI.' }, 401);
     if (!ent || ent.plan !== 'pro') {
       return json(
         { ok: false, code: 'PLAN_REQUIRED', message: 'Managed AI credits are included with Pro. Subscribe to Basic ($29.99/mo) to use your own API key.' },
@@ -286,5 +320,4 @@ export default async (req: Request) => {
 
 export const config = {
   path: '/api/draft-compliance',
-  method: ['POST'],
 };

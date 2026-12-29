@@ -95,8 +95,9 @@ function Slider({ label, valueLabel, value, min, max, step, color, onChange }: {
       </div>
       <input
         type="range" min={min} max={max} step={step} value={value}
+        aria-label={label}
         onChange={e => onChange(parseFloat(e.target.value))}
-        className="w-full h-2 rounded-lg appearance-none cursor-pointer"
+        className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-200 dark:bg-slate-700"
         style={{ accentColor: color }}
       />
     </div>
@@ -129,45 +130,43 @@ export function SimulatorPage() {
 
   const configKey = `${pid}|${config.global_discount ?? 0}|${config.global_allowance ?? 0}|${config.risk_reserve ?? 0}|${config.contract_type ?? ''}`;
 
-  const [simState, setSimState] = useState<SimState>(() => ({
+  const makeBaselineState = (): SimState => ({
     key: configKey,
     simConfig: { ...config },
     effortOverrunPct: 0,
     costShiftPct: 0,
     contractMode: defaultContractMode(config.contract_type),
     activePresetId: 'baseline',
-  }));
+  });
 
-  const current: SimState = simState.key === configKey
-    ? simState
-    : {
-        key: configKey,
-        simConfig: { ...config },
-        effortOverrunPct: 0,
-        costShiftPct: 0,
-        contractMode: defaultContractMode(config.contract_type),
-        activePresetId: 'baseline',
-      };
+  const [simState, setSimState] = useState<SimState>(makeBaselineState);
+
+  const current: SimState = simState.key === configKey ? simState : makeBaselineState();
 
   const { simConfig, effortOverrunPct, costShiftPct, contractMode, activePresetId } = current;
 
   const updateSim = (patch: Partial<Omit<SimState, 'key'>>) => {
-    setSimState({ ...current, ...patch, key: configKey });
+    setSimState(prev => {
+      const base = prev.key === configKey ? prev : makeBaselineState();
+      return { ...base, ...patch, key: configKey };
+    });
   };
 
   const setSimConfig = (updater: (s: ProjectEngagementConfig) => ProjectEngagementConfig) => {
-    setSimState({
-      ...current,
-      key: configKey,
-      simConfig: updater(current.simConfig),
-      activePresetId: 'custom',
+    setSimState(prev => {
+      const base = prev.key === configKey ? prev : makeBaselineState();
+      return {
+        ...base,
+        key: configKey,
+        simConfig: updater(base.simConfig),
+        activePresetId: 'custom',
+      };
     });
   };
 
   const setEffortOverrunPct = (v: number) => updateSim({ effortOverrunPct: v, activePresetId: 'custom' });
   const setCostShiftPct = (v: number) => updateSim({ costShiftPct: v, activePresetId: 'custom' });
   const setContractMode = (m: ContractMode) => updateSim({ contractMode: m, activePresetId: 'custom' });
-  const setActivePresetId = (id: string) => updateSim({ activePresetId: id });
 
   const applyPreset = (preset: ScenarioPreset) => {
     setSimState({
@@ -319,15 +318,15 @@ export function SimulatorPage() {
               <div className="inline-flex rounded-lg border border-border overflow-hidden text-[10px] font-bold">
                 <button
                   type="button"
-                  onClick={() => { setContractMode('fixed_price'); setActivePresetId('custom'); }}
-                  className={`px-2 py-1 transition-colors ${contractMode === 'fixed_price' ? 'bg-brand-600 text-foreground' : 'bg-secondary text-muted-foreground'}`}
+                  onClick={() => setContractMode('fixed_price')}
+                  className={`px-2 py-1 transition-colors ${contractMode === 'fixed_price' ? 'bg-brand-600 text-white' : 'bg-secondary text-muted-foreground'}`}
                 >
                   Fixed Price
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setContractMode('tm'); setActivePresetId('custom'); }}
-                  className={`px-2 py-1 transition-colors ${contractMode === 'tm' ? 'bg-brand-600 text-foreground' : 'bg-secondary text-muted-foreground'}`}
+                  onClick={() => setContractMode('tm')}
+                  className={`px-2 py-1 transition-colors ${contractMode === 'tm' ? 'bg-brand-600 text-white' : 'bg-secondary text-muted-foreground'}`}
                 >
                   T&amp;M
                 </button>
@@ -340,21 +339,21 @@ export function SimulatorPage() {
                 valueLabel={`${((simConfig.global_discount ?? 0) * 100).toFixed(1)}%`}
                 value={simConfig.global_discount ?? 0} min={0} max={0.5} step={0.005}
                 color="#6366f1"
-                onChange={v => { setSimConfig(s => ({ ...s, global_discount: v })); setActivePresetId('custom'); }}
+                onChange={v => setSimConfig(s => ({ ...s, global_discount: v }))}
               />
               <Slider
                 label="Global Allowance"
                 valueLabel={`${((simConfig.global_allowance ?? 0) * 100).toFixed(1)}%`}
                 value={simConfig.global_allowance ?? 0} min={0} max={0.5} step={0.005}
                 color="#10b981"
-                onChange={v => { setSimConfig(s => ({ ...s, global_allowance: v })); setActivePresetId('custom'); }}
+                onChange={v => setSimConfig(s => ({ ...s, global_allowance: v }))}
               />
               <Slider
                 label="Risk Reserve"
                 valueLabel={`${((simConfig.risk_reserve ?? 0) * 100).toFixed(1)}%`}
                 value={simConfig.risk_reserve ?? 0} min={0} max={0.3} step={0.005}
                 color="#f59e0b"
-                onChange={v => { setSimConfig(s => ({ ...s, risk_reserve: v })); setActivePresetId('custom'); }}
+                onChange={v => setSimConfig(s => ({ ...s, risk_reserve: v }))}
               />
               <div className="pt-3 border-t border-border space-y-5">
                 <Slider
@@ -362,14 +361,14 @@ export function SimulatorPage() {
                   valueLabel={`${effortOverrunPct > 0 ? '+' : ''}${effortOverrunPct}%`}
                   value={effortOverrunPct} min={-20} max={40} step={1}
                   color="#ef4444"
-                  onChange={v => { setEffortOverrunPct(v); setActivePresetId('custom'); }}
+                  onChange={v => setEffortOverrunPct(v)}
                 />
                 <Slider
                   label="Cost Rate Shift"
                   valueLabel={`${costShiftPct > 0 ? '+' : ''}${costShiftPct}%`}
                   value={costShiftPct} min={-30} max={20} step={1}
                   color="#06b6d4"
-                  onChange={v => { setCostShiftPct(v); setActivePresetId('custom'); }}
+                  onChange={v => setCostShiftPct(v)}
                 />
               </div>
             </div>

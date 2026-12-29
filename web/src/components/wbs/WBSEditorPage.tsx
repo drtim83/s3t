@@ -269,7 +269,13 @@ export function WBSEditorPage() {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => exportWBSPDF(activeProject.name, flat)}
+            onClick={async () => {
+              try {
+                await exportWBSPDF(activeProject.name, flat);
+              } catch (err) {
+                toastError('PDF export failed', err instanceof Error ? err.message : 'Unable to generate PDF file.');
+              }
+            }}
             className="btn-secondary"
             disabled={flat.length === 0}
           >

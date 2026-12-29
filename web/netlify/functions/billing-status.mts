@@ -7,7 +7,7 @@ export default async (req: Request) => {
   const configured = Boolean(getEnv('STRIPE_SECRET_KEY'));
   const user = await verifyFirebaseUser(req);
   if (!user) {
-    return json({ ok: false, code: 'AUTH_REQUIRED', configured, enforced: isBillingEnforced() }, 401);
+    return json({ ok: false, code: 'AUTH_REQUIRED' }, 401);
   }
   if (!configured) {
     return json({ ok: true, configured: false, enforced: isBillingEnforced(), entitlement: null });
@@ -25,5 +25,4 @@ export default async (req: Request) => {
 
 export const config = {
   path: '/api/billing/status',
-  method: ['GET'],
 };
