@@ -76,19 +76,20 @@ function WBSRow({ element, depth, onEdit, onDelete, onAddChild }: WBSRowProps) {
         <td className="text-foreground/80">{formatDate(element.end_date)}</td>
         <td>
           <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button onClick={() => onAddChild(element.id)} className="btn btn-ghost btn-sm" title="Add child">
+            <button onClick={() => onAddChild(element.id)} className="btn btn-ghost btn-sm" title="Add child" aria-label={`Add child to ${element.wbs_code} ${element.name}`}>
               <Plus className="w-3 h-3" />
             </button>
-            <button onClick={() => onEdit(element)} className="btn btn-ghost btn-sm" title="Edit">
+            <button onClick={() => onEdit(element)} className="btn btn-ghost btn-sm" title="Edit" aria-label={`Edit ${element.wbs_code} ${element.name}`}>
               <Pencil className="w-3 h-3" />
             </button>
-            <button onClick={() => onDelete(element)} className="btn btn-danger btn-sm" title="Delete">
+            <button onClick={() => onDelete(element)} className="btn btn-danger btn-sm" title="Delete" aria-label={`Delete ${element.wbs_code} ${element.name}`}>
               <Trash2 className="w-3 h-3" />
             </button>
             <button
               onClick={() => navigate(`/discussions?wbs=${encodeURIComponent(element.id)}`)}
               className="btn btn-ghost btn-sm"
               title="Comments"
+              aria-label={`Comments for ${element.wbs_code} ${element.name}`}
             >
               <MessageSquare className="w-3 h-3" />
             </button>
@@ -391,9 +392,9 @@ export function WBSEditorPage() {
                     <td className="text-foreground/80">{formatDate(el.start_date)}</td>
                     <td className="text-foreground/80">{formatDate(el.end_date)}</td>
                     <td>
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => openEdit(el)} className="btn btn-ghost btn-sm"><Pencil className="w-3 h-3" /></button>
-                        <button onClick={() => handleDelete(el)} className="btn btn-danger btn-sm"><Trash2 className="w-3 h-3" /></button>
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                        <button onClick={() => openEdit(el)} className="btn btn-ghost btn-sm" title="Edit" aria-label={`Edit ${el.wbs_code} ${el.name}`}><Pencil className="w-3 h-3" /></button>
+                        <button onClick={() => handleDelete(el)} className="btn btn-danger btn-sm" title="Delete" aria-label={`Delete ${el.wbs_code} ${el.name}`}><Trash2 className="w-3 h-3" /></button>
                       </div>
                     </td>
                   </tr>

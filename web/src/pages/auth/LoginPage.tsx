@@ -67,7 +67,7 @@ export function LoginPage() {
         </div>
         <div className="relative z-10 space-y-6">
           <h1 className="text-4xl font-bold text-foreground leading-tight">
-            Enterprise project<br />management,{' '}
+            Enterprise project <br />management,{' '}
             <span className="text-primary">redefined.</span>
           </h1>
           <p className="text-muted-foreground text-lg leading-relaxed">

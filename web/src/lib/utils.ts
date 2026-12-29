@@ -23,8 +23,10 @@ export function formatRelative(date: string | null | undefined): string {
 
 export function formatHours(hours: number | null | undefined): string {
   if (hours == null) return '—';
-  if (hours >= 8) return `${(hours / 8).toFixed(1)}d`;
-  return `${hours}h`;
+  if (hours >= 8) {
+    return `${(hours / 8).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}d`;
+  }
+  return `${hours.toLocaleString()}h`;
 }
 
 export function getStatusLabel(status: WBSStatus): string {

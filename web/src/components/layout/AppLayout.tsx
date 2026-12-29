@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FlaskConical, RotateCcw, LogOut, Video, Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
@@ -15,7 +15,16 @@ export function AppLayout() {
   const { user, isDemoMode } = useAuthStore();
   const { signOut } = useAuth();
   const { setActiveProject, activeProject } = useUIStore();
-  const { success } = useToast();
+  const { success, error: toastError } = useToast();
+
+  useEffect(() => {
+    const onStorageError = (ev: Event) => {
+      const msg = (ev as CustomEvent<{ message?: string }>).detail?.message;
+      toastError('Browser storage full', msg || 'Could not persist changes to localStorage.');
+    };
+    window.addEventListener('s3t-storage-error', onStorageError);
+    return () => window.removeEventListener('s3t-storage-error', onStorageError);
+  }, [toastError]);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [dismissed, setDismissed] = useState(false);
@@ -53,8 +62,14 @@ export function AppLayout() {
 
   return (
     <div className="flex h-screen overflow-hidden">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-3 focus:py-2 focus:rounded-lg focus:bg-brand-600 focus:text-white focus:text-xs focus:font-bold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
-      <main className="flex-1 min-w-0 overflow-y-auto">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 overflow-y-auto outline-none">
         {/* Mobile header with drawer trigger */}
         <div className="flex md:hidden items-center justify-between gap-3 px-4 py-2.5 bg-card border-b border-border sticky top-0 z-30">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -73,7 +88,7 @@ export function AppLayout() {
           </div>
         </div>
         {isDemoMode && (
-          <div className="sticky top-[49px] md:top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2.5 bg-amber-500/15 border-b border-amber-500/30 backdrop-blur-sm">
+          <div className="sticky top-[49px] md:top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-2.5 bg-amber-50 dark:bg-amber-950 border-b border-amber-500/40 shadow-sm">
             <div className="flex items-center gap-2 text-xs text-foreground">
               <FlaskConical className="w-4 h-4 text-amber-500 shrink-0" />
               <span>

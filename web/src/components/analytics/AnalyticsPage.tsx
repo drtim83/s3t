@@ -92,8 +92,8 @@ export function AnalyticsPage() {
   }, [resources, rateCard, config, activeFilter, sellFxRate]);
 
   const TOOLTIP = {
-    backgroundColor: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)',
-    borderRadius: '10px', color: '#e5e7eb', fontSize: '12px',
+    backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))',
+    borderRadius: '10px', color: 'hsl(var(--foreground))', fontSize: '12px',
   };
 
   if (!activeProject) return (
@@ -129,13 +129,14 @@ export function AnalyticsPage() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div className="card p-6 space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Yield by Resource</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-72 min-w-0">
+            <ResponsiveContainer width="100%" height={288} initialDimension={{ width: 600, height: 288 }}>
               <BarChart data={barData} margin={{ top: 10, right: 10, left: 0, bottom: 50 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.04)" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis dataKey="name" angle={-40} textAnchor="end" interval={0} fontSize={9} tick={{ fill: '#6b7280' }} />
                 <YAxis fontSize={9} tick={{ fill: '#6b7280' }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
                 <Tooltip contentStyle={TOOLTIP} formatter={(v: unknown) => `${curSymbol} ${Number(v).toLocaleString()}`} />
+                <Legend wrapperStyle={{ fontSize: '11px', color: '#9ca3af' }} />
                 <Bar dataKey="Revenue" fill="#6366f1" radius={[4,4,0,0]} />
                 <Bar dataKey="Cost" fill="#4b5563" radius={[4,4,0,0]} />
                 <Bar dataKey="Margin" fill="#10b981" radius={[4,4,0,0]} />
@@ -146,10 +147,10 @@ export function AnalyticsPage() {
 
         <div className="card p-6 space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Monthly Revenue, Cost & Margin Trajectory</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-72 min-w-0">
+            <ResponsiveContainer width="100%" height={288} initialDimension={{ width: 600, height: 288 }}>
               <LineChart data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.04)" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis dataKey="month" fontSize={10} tick={{ fill: '#6b7280' }} />
                 <YAxis fontSize={9} tick={{ fill: '#6b7280' }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
                 <Tooltip contentStyle={TOOLTIP} formatter={(v: unknown) => `${curSymbol} ${Number(v).toLocaleString()}`} />
@@ -198,12 +199,12 @@ export function AnalyticsPage() {
 
         <div className="card p-6 space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Margin Efficiency Ranking</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={[...barData].sort((a, b) => b.marginPct - a.marginPct)} margin={{ left: 60, right: 40 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.04)" />
+          <div className="h-72 min-w-0">
+            <ResponsiveContainer width="100%" height={288} initialDimension={{ width: 600, height: 288 }}>
+              <BarChart layout="vertical" data={[...barData].sort((a, b) => b.marginPct - a.marginPct)} margin={{ left: 20, right: 40 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                 <XAxis type="number" unit="%" fontSize={9} domain={[0, 100]} tick={{ fill: '#6b7280' }} />
-                <YAxis type="category" dataKey="name" fontSize={9} width={60} tick={{ fill: '#9ca3af' }} />
+                <YAxis type="category" dataKey="name" fontSize={9} width={105} tick={{ fill: '#9ca3af' }} />
                 <Tooltip contentStyle={TOOLTIP} formatter={(v: unknown) => `${Number(v)}%`} />
                 <Bar dataKey="marginPct" name="Margin %" fill="#10b981" radius={[0, 4, 4, 0]} />
               </BarChart>

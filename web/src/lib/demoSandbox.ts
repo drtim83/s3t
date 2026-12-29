@@ -1492,7 +1492,13 @@ function loadSandbox(): SandboxData {
       }
     }
     const seeded = makeSeedData();
-    window.localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(seeded));
+    try {
+      window.localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(seeded));
+    } catch {
+      window.dispatchEvent(new CustomEvent('s3t-storage-error', {
+        detail: { message: 'Browser storage is full while seeding Demo Sandbox.' },
+      }));
+    }
     return seeded;
   }
   if (!memoryStore) {
@@ -1503,7 +1509,14 @@ function loadSandbox(): SandboxData {
 
 function saveSandbox(data: SandboxData): void {
   if (canUseStorage()) {
-    window.localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(data));
+    try {
+      window.localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      memoryStore = data;
+      window.dispatchEvent(new CustomEvent('s3t-storage-error', {
+        detail: { message: 'Browser storage is full — changes could not be saved permanently.' },
+      }));
+    }
   } else {
     memoryStore = data;
   }
@@ -2848,7 +2861,11 @@ Payment Milestone 3: 30% upon Executive Readout (Month 3)`;
   }
 
   if (canUseStorage() && shouldForce) {
-    window.localStorage.setItem(DEMO_ENGAGEMENT_SEED_KEY, DEMO_ENGAGEMENT_SEED_VERSION);
+    try {
+      window.localStorage.setItem(DEMO_ENGAGEMENT_SEED_KEY, DEMO_ENGAGEMENT_SEED_VERSION);
+    } catch {
+      // Ignore quota errors on version flag
+    }
   }
 }
 

@@ -12,6 +12,16 @@ import type {
   ProjectDocument,
 } from '../../lib/calculations';
 import { extractDocumentText } from '../../lib/documentTextExtractor';
+import {
+  dataUrlToBlob,
+  deleteFileBlob,
+  getFileBlob,
+  INLINE_TEXT_LIMIT,
+  MAX_ATTACHMENT_BYTES,
+  saveFileBlob,
+  TEXT_PREVIEW_LIMIT,
+  triggerBlobDownload,
+} from '../../lib/fileBlobStore';
 import { Modal } from '../ui/Modal';
 
 const DOC_CATEGORIES: DocumentCategory[] = [
@@ -43,15 +53,6 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ''));
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsDataURL(file);
-  });
-}
-
 export function DocumentsPage() {
   const { activeProject } = useUIStore();
   const { user } = useAuthStore();
@@ -74,6 +75,8 @@ export function DocumentsPage() {
   const [filterCat, setFilterCat] = useState<'All' | DocumentCategory>('All');
   const [search, setSearch] = useState('');
   const [previewDoc, setPreviewDoc] = useState<ProjectDocument | null>(null);
+  const [previewFullText, setPreviewFullText] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const filteredDocs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -119,9 +122,16 @@ export function DocumentsPage() {
     setUploading(true);
     try {
       const added: ProjectDocument[] = [];
+      const existingNames = new Set(documents.map(d => d.name.toLowerCase()));
+      let duplicateCount = 0;
+
       for (const file of valid) {
         if (file.size === 0) {
           toastError('Empty file rejected', `${file.name} is 0 bytes and cannot be uploaded.`);
+          continue;
+        }
+        if (file.size > MAX_ATTACHMENT_BYTES) {
+          toastError('File too large', `${file.name} exceeds the 25 MB upload limit.`);
           continue;
         }
         if (/\.(docx|xlsx)$/i.test(file.name)) {
@@ -132,23 +142,43 @@ export function DocumentsPage() {
             continue;
           }
         }
+        if (existingNames.has(file.name.toLowerCase())) {
+          duplicateCount++;
+        }
+        existingNames.add(file.name.toLowerCase());
+
         const extractedText = await extractDocumentText(file);
-        let dataUrl: string | undefined;
-        if (file.size <= 1.5 * 1024 * 1024) {
-          try {
-            dataUrl = await readAsDataUrl(file);
-          } catch {
-            // Keep extracted text even if data URL fails
+        const docId = `doc-${crypto.randomUUID().slice(0, 8)}`;
+        const blobId = `bin-${docId}`;
+        const storedBin = await saveFileBlob({
+          id: blobId,
+          projectId: pid,
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          size: file.size,
+          blob: file,
+        });
+
+        let textBlobId: string | undefined;
+        let inlineText = extractedText;
+        if (extractedText.length > INLINE_TEXT_LIMIT) {
+          const candidateTextId = `txt-${docId}`;
+          const storedText = await saveFileBlob({
+            id: candidateTextId,
+            projectId: pid,
+            name: `${file.name}.extracted.txt`,
+            mimeType: 'text/plain;charset=utf-8',
+            size: extractedText.length,
+            text: extractedText,
+          });
+          if (storedText) {
+            textBlobId = candidateTextId;
+            inlineText = extractedText.slice(0, TEXT_PREVIEW_LIMIT);
           }
-        } else {
-          info(
-            'Large file stored as text index',
-            `${file.name} exceeds 1.5 MB — extracted text is saved for parsing & preview.`
-          );
         }
 
         added.push({
-          id: `doc-${crypto.randomUUID().slice(0, 8)}`,
+          id: docId,
           project_id: pid,
           name: file.name,
           category,
@@ -159,17 +189,25 @@ export function DocumentsPage() {
           size: file.size,
           uploaded_at: new Date().toISOString(),
           notes: notes.trim() || undefined,
-          extracted_text: extractedText,
-          data_url: dataUrl,
+          extracted_text: inlineText,
+          text_length: extractedText.length,
+          ...(textBlobId ? { text_blob_id: textBlobId } : {}),
+          ...(storedBin ? { blob_id: blobId } : {}),
         });
       }
 
       if (added.length > 0) {
         setDocuments(pid, [...added, ...documents]);
         setNotes('');
+        if (duplicateCount > 0) {
+          info(
+            'Duplicate filename uploaded',
+            `${duplicateCount} file(s) shared a name with an existing Vault document. Both versions are kept.`
+          );
+        }
         success(
           `${added.length} document${added.length > 1 ? 's' : ''} uploaded`,
-          'Text extracted and ready for AI RFP / SOW Parsing.'
+          'Stored in IndexedDB and ready for AI RFP / SOW Parsing.'
         );
       }
     } catch (err) {
@@ -185,24 +223,50 @@ export function DocumentsPage() {
   }
 
   function deleteDoc(id: string) {
+    const target = documents.find(d => d.id === id);
+    if (!target) return;
+    if (!window.confirm(`Delete "${target.name}" from the Document Vault?`)) return;
+    if (target.blob_id) void deleteFileBlob(target.blob_id);
+    if (target.text_blob_id) void deleteFileBlob(target.text_blob_id);
     setDocuments(pid, documents.filter(d => d.id !== id));
     success('Document removed');
   }
 
-  function downloadDoc(doc: ProjectDocument) {
-    const a = document.createElement('a');
-    if (doc.data_url) {
-      a.href = doc.data_url;
-      a.download = doc.name;
-      a.click();
-      return;
+  async function openPreview(doc: ProjectDocument) {
+    setPreviewDoc(doc);
+    setPreviewFullText(doc.extracted_text);
+    if (doc.text_blob_id) {
+      setPreviewLoading(true);
+      const rec = await getFileBlob(doc.text_blob_id);
+      if (rec?.text) {
+        setPreviewFullText(rec.text);
+      }
+      setPreviewLoading(false);
     }
-    const blob = new Blob([doc.extracted_text], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    a.href = url;
-    a.download = `${doc.name}.extracted.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+  }
+
+  async function downloadDoc(doc: ProjectDocument) {
+    if (doc.blob_id) {
+      const rec = await getFileBlob(doc.blob_id);
+      if (rec?.blob) {
+        triggerBlobDownload(rec.blob, doc.name);
+        return;
+      }
+    }
+    if (doc.data_url) {
+      const blob = dataUrlToBlob(doc.data_url);
+      if (blob) {
+        triggerBlobDownload(blob, doc.name);
+        return;
+      }
+    }
+    let textContent = doc.extracted_text;
+    if (doc.text_blob_id) {
+      const rec = await getFileBlob(doc.text_blob_id);
+      if (rec?.text) textContent = rec.text;
+    }
+    const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+    triggerBlobDownload(blob, `${doc.name}.extracted.txt`);
   }
 
   if (!activeProject) {
@@ -449,7 +513,7 @@ export function DocumentsPage() {
                   <p className="text-[11px] text-muted-foreground">
                     Owner: <span className="text-foreground/90 font-medium">{doc.owner}</span>
                     {' · '}{formatFileSize(doc.size)}
-                    {' · '}{doc.extracted_text.length.toLocaleString()} chars extracted
+                    {' · '}{(doc.text_length ?? doc.extracted_text.length).toLocaleString()} chars extracted
                     {' · '}{new Date(doc.uploaded_at).toLocaleDateString()}
                   </p>
                   {doc.notes && (
@@ -503,7 +567,7 @@ export function DocumentsPage() {
 
                 <button
                   type="button"
-                  onClick={() => setPreviewDoc(doc)}
+                  onClick={() => void openPreview(doc)}
                   className="btn-ghost btn-sm"
                   title="Preview extracted text"
                   aria-label={`Preview ${doc.name}`}
@@ -512,7 +576,7 @@ export function DocumentsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => downloadDoc(doc)}
+                  onClick={() => void downloadDoc(doc)}
                   className="btn-ghost btn-sm"
                   title="Download"
                   aria-label={`Download ${doc.name}`}
@@ -536,19 +600,20 @@ export function DocumentsPage() {
 
       <Modal
         open={Boolean(previewDoc)}
-        onClose={() => setPreviewDoc(null)}
+        onClose={() => { setPreviewDoc(null); setPreviewFullText(null); }}
         title={previewDoc ? `${previewDoc.name} — Extracted Text` : 'Preview'}
         size="lg"
       >
         {previewDoc && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>{previewDoc.category} · {previewDoc.version} · {previewDoc.extracted_text.length.toLocaleString()} characters</span>
+              <span>{previewDoc.category} · {previewDoc.version} · {(previewDoc.text_length ?? previewFullText?.length ?? previewDoc.extracted_text.length).toLocaleString()} characters</span>
               <button
                 type="button"
                 onClick={() => {
                   const id = previewDoc.id;
                   setPreviewDoc(null);
+                  setPreviewFullText(null);
                   navigate(`/ai-parser?docId=${encodeURIComponent(id)}`);
                 }}
                 className="btn-primary btn-sm text-xs"
@@ -558,7 +623,7 @@ export function DocumentsPage() {
               </button>
             </div>
             <pre className="bg-secondary/60 border border-border rounded-xl p-4 text-xs font-mono whitespace-pre-wrap max-h-[60vh] overflow-y-auto text-foreground/90 leading-relaxed">
-              {previewDoc.extracted_text}
+              {previewLoading ? 'Loading full text from IndexedDB…' : (previewFullText ?? previewDoc.extracted_text)}
             </pre>
           </div>
         )}

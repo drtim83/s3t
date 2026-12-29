@@ -145,12 +145,6 @@ export default async (req: Request) => {
   }
 
   const body = parsed as RequestBody;
-  if (body.projectName !== undefined && typeof body.projectName !== 'string') {
-    return json({ ok: false, code: 'INVALID_INPUT', error: 'projectName must be a string' }, 400);
-  }
-  if (body.rfpText !== undefined && typeof body.rfpText !== 'string') {
-    return json({ ok: false, code: 'INVALID_INPUT', error: 'rfpText must be a string' }, 400);
-  }
 
   const byokKey = req.headers.get('x-user-ai-key')?.trim() ?? '';
   const byokProvider = (req.headers.get('x-user-ai-provider') ?? 'gemini').toLowerCase() as Provider;
@@ -167,6 +161,13 @@ export default async (req: Request) => {
       },
       401
     );
+  }
+
+  if (body.projectName !== undefined && typeof body.projectName !== 'string') {
+    return json({ ok: false, code: 'INVALID_INPUT', error: 'projectName must be a string' }, 400);
+  }
+  if (body.rfpText !== undefined && typeof body.rfpText !== 'string') {
+    return json({ ok: false, code: 'INVALID_INPUT', error: 'rfpText must be a string' }, 400);
   }
 
   if (useByok) {

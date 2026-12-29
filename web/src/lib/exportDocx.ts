@@ -315,16 +315,30 @@ function createArchitectureTable(arch: ArchitectureDiagram) {
 function createRaidTable(items: RaidItem[]) {
   const rows = [
     new TableRow({
-      children: [headerCell('Type'), headerCell('Item'), headerCell('Mitigation / Notes')],
+      children: [
+        headerCell('Type'),
+        headerCell('Item'),
+        headerCell('Owner'),
+        headerCell('Status'),
+        headerCell('EMV (MYR)'),
+        headerCell('Mitigation / Notes'),
+      ],
     }),
   ];
 
   items.forEach(item => {
+    const emvText =
+      item.type === 'Risk' && item.status !== 'Closed' && item.status !== 'Mitigated'
+        ? Math.round((item.probability / 100) * item.cost_impact).toLocaleString()
+        : '—';
     rows.push(
       new TableRow({
         children: [
           new TableCell({ children: [new Paragraph(item.type)] }),
           new TableCell({ children: [new Paragraph(item.title)] }),
+          new TableCell({ children: [new Paragraph(item.owner || '—')] }),
+          new TableCell({ children: [new Paragraph(item.status)] }),
+          new TableCell({ children: [new Paragraph(emvText)] }),
           new TableCell({ children: [new Paragraph(item.mitigation || item.description || '—')] }),
         ],
       })

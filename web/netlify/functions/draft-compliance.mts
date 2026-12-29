@@ -155,6 +155,25 @@ export default async (req: Request) => {
   }
 
   const body = parsed as RequestBody;
+
+  // BYOK headers are read once and never logged or persisted.
+  const byokKey = req.headers.get('x-user-ai-key')?.trim() ?? '';
+  const byokProvider = (req.headers.get('x-user-ai-provider') ?? 'gemini').toLowerCase() as Provider;
+  const byokModel = req.headers.get('x-user-ai-model')?.trim() ?? '';
+  const useByok = byokKey.length > 0;
+
+  const user = await verifyFirebaseUser(req);
+  if (!user) {
+    return json(
+      {
+        ok: false,
+        code: 'AUTH_REQUIRED',
+        message: useByok ? 'Sign in to use your own API key.' : 'Sign in to use managed AI.',
+      },
+      401
+    );
+  }
+
   if (!Array.isArray(body.rows)) {
     return json({ ok: false, code: 'INVALID_ROWS', error: 'No compliance rows supplied' }, 400);
   }
@@ -178,24 +197,6 @@ export default async (req: Request) => {
   const referenceContext = (body.referenceContext ?? '').slice(0, MAX_REF_CHARS);
   const modelTier = body.modelTier === 'deep' ? 'deep' : 'standard';
   const language = body.language === 'bm' || body.language === 'en' ? body.language : 'match';
-
-  // BYOK headers are read once and never logged or persisted.
-  const byokKey = req.headers.get('x-user-ai-key')?.trim() ?? '';
-  const byokProvider = (req.headers.get('x-user-ai-provider') ?? 'gemini').toLowerCase() as Provider;
-  const byokModel = req.headers.get('x-user-ai-model')?.trim() ?? '';
-  const useByok = byokKey.length > 0;
-
-  const user = await verifyFirebaseUser(req);
-  if (!user) {
-    return json(
-      {
-        ok: false,
-        code: 'AUTH_REQUIRED',
-        message: useByok ? 'Sign in to use your own API key.' : 'Sign in to use managed AI.',
-      },
-      401
-    );
-  }
 
   if (useByok) {
     if (byokKey.length > 512) {

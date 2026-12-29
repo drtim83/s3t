@@ -476,8 +476,8 @@ export function SimulatorPage() {
           {/* Scenario Comparison Chart */}
           <div className="card p-5 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Scenario Comparison (MYR)</h3>
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-60 min-w-0">
+              <ResponsiveContainer width="100%" height={240} initialDimension={{ width: 640, height: 240 }}>
                 <BarChart data={comparisonData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="name" fontSize={10} tick={{ fill: '#9ca3af' }} />

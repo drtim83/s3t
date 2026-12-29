@@ -119,7 +119,7 @@ export function RaidPage() {
           <div>
             <h1 className="text-2xl font-bold text-foreground">RAID Log &amp; Quantified Risk Reserve</h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              {activeProject.name} · Quantify Expected Monetary Value (EMV = P × Impact) &amp; auto-insert assumptions into SOW `.docx`
+              {activeProject.name} · Quantify Expected Monetary Value (EMV = P × Impact) &amp; auto-insert assumptions into SOW Word (.docx)
             </p>
           </div>
         </div>

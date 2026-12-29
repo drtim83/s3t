@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useUIStore, useToast } from '../../store';
 import { useEngagementStore } from '../../store/engagementStore';
-import type { ExpenseItem } from '../../lib/calculations';
+import type { ExpenseItem, ProjectAttachment } from '../../lib/calculations';
 import {
   calcYearlyProcurementSummary,
   formatCurrency,
@@ -13,6 +13,14 @@ import {
   getExpenseYearlyCosts,
 } from '../../lib/calculations';
 import { parseBoQSpreadsheet } from '../../lib/documentTextExtractor';
+import {
+  dataUrlToBlob,
+  deleteFileBlob,
+  getFileBlob,
+  MAX_ATTACHMENT_BYTES,
+  saveFileBlob,
+  triggerBlobDownload,
+} from '../../lib/fileBlobStore';
 
 const EXPENSE_CATEGORIES: ExpenseItem['category'][] = ['Software', 'Cloud', '3rd Party', 'Other'];
 
@@ -136,30 +144,67 @@ export function ProcurementPage() {
     setExpenses(pid, expenses.filter(e => e.id !== id));
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      toastError('File too large', 'Maximum 4 MB for storage safety.');
+    if (fileRef.current) fileRef.current.value = '';
+    if (!file || !pid) return;
+    if (file.size === 0) {
+      toastError('Empty file rejected', `${file.name} is 0 bytes.`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const base64 = ev.target?.result as string;
-      setAttachments(pid, [...attachments, {
-        id: Date.now().toString(),
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        data: base64,
-        uploaded_at: new Date().toISOString(),
-      }]);
-    };
-    reader.readAsDataURL(file);
-    if (fileRef.current) fileRef.current.value = '';
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      toastError('File too large', 'Maximum 25 MB per attachment.');
+      return;
+    }
+    const id = `${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
+    const blobId = `att-${id}`;
+    const saved = await saveFileBlob({
+      id: blobId,
+      projectId: pid,
+      name: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      size: file.size,
+      blob: file,
+    });
+    if (!saved) {
+      toastError('Storage unavailable', 'Could not store attachment in browser IndexedDB.');
+      return;
+    }
+    setAttachments(pid, [...attachments, {
+      id,
+      blob_id: blobId,
+      name: file.name,
+      type: file.type || 'application/octet-stream',
+      size: file.size,
+      uploaded_at: new Date().toISOString(),
+    }]);
+    success('Attachment saved', `${file.name} (${(file.size / 1024).toFixed(1)} KB) stored in IndexedDB.`);
+  };
+
+  const handleDownloadAttachment = async (att: ProjectAttachment) => {
+    const key = att.blob_id ?? att.id;
+    if (key) {
+      const rec = await getFileBlob(key);
+      if (rec?.blob) {
+        triggerBlobDownload(rec.blob, att.name);
+        return;
+      }
+    }
+    if (att.data) {
+      const blob = dataUrlToBlob(att.data);
+      if (blob) {
+        triggerBlobDownload(blob, att.name);
+        return;
+      }
+    }
+    toastError('File unavailable', `Could not locate stored binary for ${att.name}.`);
   };
 
   const deleteAttachment = (id: string) => {
+    const target = attachments.find(a => a.id === id);
+    if (target?.blob_id || id) {
+      void deleteFileBlob(target?.blob_id ?? `att-${id}`);
+    }
     setAttachments(pid, attachments.filter(a => a.id !== id));
   };
 
@@ -215,9 +260,11 @@ export function ProcurementPage() {
             <p className="text-[10px] font-bold uppercase tracking-widest">Total Cost (MYR)</p>
             <Layers className="w-3.5 h-3.5 text-amber-400" />
           </div>
-          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">RM {formatCurrency(totalCost)}</p>
+          <p className="text-2xl font-black text-foreground mt-1 tabular-nums">
+            {totalCost === 0 ? 'RM 0' : `RM ${formatCurrency(totalCost)}`}
+          </p>
           <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-            Avg RM {formatCurrency(numYears > 0 ? totalCost / numYears : 0)} / yr
+            Avg {totalCost === 0 ? 'RM 0' : `RM ${formatCurrency(numYears > 0 ? totalCost / numYears : 0)}`} / yr
           </p>
         </div>
         <div className="card p-4">
@@ -225,9 +272,11 @@ export function ProcurementPage() {
             <p className="text-[10px] font-bold uppercase tracking-widest">Total Sell Price (MYR)</p>
             <DollarSign className="w-3.5 h-3.5 text-brand-400" />
           </div>
-          <p className="text-2xl font-black text-brand-600 dark:text-brand-300 mt-1 tabular-nums">RM {formatCurrency(totalSell)}</p>
+          <p className="text-2xl font-black text-brand-600 dark:text-brand-300 mt-1 tabular-nums">
+            {totalSell === 0 ? 'RM 0' : `RM ${formatCurrency(totalSell)}`}
+          </p>
           <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-            Avg RM {formatCurrency(numYears > 0 ? totalSell / numYears : 0)} / yr
+            Avg {totalSell === 0 ? 'RM 0' : `RM ${formatCurrency(numYears > 0 ? totalSell / numYears : 0)}`} / yr
           </p>
         </div>
         <div className="card p-4">
@@ -236,7 +285,7 @@ export function ProcurementPage() {
             <TrendingUp className={`w-3.5 h-3.5 ${totalMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`} />
           </div>
           <p className={`text-2xl font-black mt-1 tabular-nums ${totalMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : totalMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'}`}>
-            RM {formatCurrency(totalMargin)}
+            {totalMargin === 0 ? 'RM 0' : `RM ${formatCurrency(totalMargin)}`}
           </p>
           <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
             Blended Margin: <span className="font-semibold text-foreground">{formatPercent(totalMarginPct)}</span>
@@ -469,7 +518,7 @@ export function ProcurementPage() {
                       {formatPercent(totalMarginPct)}
                     </td>
                     <td className="text-right tabular-nums text-brand-700 dark:text-brand-300 font-black whitespace-nowrap">{formatCurrency(totalSell)}</td>
-                    <td className="text-right text-[10px] text-muted-foreground tabular-nums">100%</td>
+                    <td className="text-right text-[10px] text-muted-foreground tabular-nums">{totalCost > 0 ? '100%' : '0%'}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -510,14 +559,14 @@ export function ProcurementPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <a
-                      href={att.data}
-                      download={att.name}
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadAttachment(att)}
                       aria-label={`Download ${att.name}`}
                       className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded"
                     >
                       <Download className="w-3.5 h-3.5" />
-                    </a>
+                    </button>
                     <button
                       type="button"
                       aria-label={`Delete ${att.name}`}

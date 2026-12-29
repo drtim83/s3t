@@ -103,6 +103,7 @@ export function ArchitecturePage() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [mermaidZoom, setMermaidZoom] = useState(1);
   const [generating, setGenerating] = useState(false);
   const [copiedMermaid, setCopiedMermaid] = useState(false);
   const [mermaidSvg, setMermaidSvg] = useState('');
@@ -559,7 +560,7 @@ export function ArchitecturePage() {
               aria-label="Diagram title"
               value={diagram.title}
               onChange={e => persistDiagram({ ...diagram, title: e.target.value })}
-              className="input text-sm font-semibold flex-1 min-w-[200px]"
+              className="input text-sm font-semibold flex-[2] min-w-[280px]"
             />
 
             <select
@@ -643,8 +644,9 @@ export function ArchitecturePage() {
                     <button
                       type="button"
                       aria-label="Zoom out"
+                      disabled={zoom <= 0.6}
                       onClick={() => setZoom(z => Math.max(0.6, Math.round((z - 0.1) * 10) / 10))}
-                      className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
+                      className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <ZoomOut className="w-3.5 h-3.5" />
                     </button>
@@ -654,8 +656,9 @@ export function ArchitecturePage() {
                     <button
                       type="button"
                       aria-label="Zoom in"
+                      disabled={zoom >= 1.5}
                       onClick={() => setZoom(z => Math.min(1.5, Math.round((z + 0.1) * 10) / 10))}
-                      className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
+                      className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <ZoomIn className="w-3.5 h-3.5" />
                     </button>
@@ -663,6 +666,39 @@ export function ArchitecturePage() {
                       type="button"
                       aria-label="Reset zoom"
                       onClick={() => setZoom(1)}
+                      className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+                {mainTab === 'mermaid' && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label="Mermaid zoom out"
+                      disabled={mermaidZoom <= 0.6}
+                      onClick={() => setMermaidZoom(z => Math.max(0.6, Math.round((z - 0.2) * 10) / 10))}
+                      className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ZoomOut className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="text-[11px] tabular-nums text-muted-foreground w-11 text-center">
+                      {Math.round(mermaidZoom * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Mermaid zoom in"
+                      disabled={mermaidZoom >= 2.0}
+                      onClick={() => setMermaidZoom(z => Math.min(2.0, Math.round((z + 0.2) * 10) / 10))}
+                      className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Reset Mermaid zoom"
+                      onClick={() => setMermaidZoom(1)}
                       className="p-1.5 rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -937,7 +973,16 @@ export function ArchitecturePage() {
                     {mermaidErr ? (
                       <p className="text-xs text-red-600 dark:text-red-400">Mermaid render error: {mermaidErr}</p>
                     ) : mermaidSvg ? (
-                      <div className="w-full overflow-auto" dangerouslySetInnerHTML={{ __html: mermaidSvg }} />
+                      <div className="w-full overflow-auto">
+                        <div
+                          style={{
+                            width: `${Math.round(mermaidZoom * 100)}%`,
+                            minWidth: `${Math.round(Math.min(720, 720 * mermaidZoom))}px`,
+                          }}
+                          className="mx-auto [&_svg]:w-full [&_svg]:h-auto"
+                          dangerouslySetInnerHTML={{ __html: mermaidSvg }}
+                        />
+                      </div>
                     ) : (
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Loader2 className="w-4 h-4 animate-spin" /> Rendering Mermaid diagram…

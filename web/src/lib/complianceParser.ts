@@ -592,7 +592,7 @@ export async function exportComplianceExcel(
   ];
   XLSX.utils.book_append_sheet(wb, wsMatrix, bilingual ? 'Jadual Pematuhan' : 'Compliance Matrix');
 
-  const safeName = projectName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'S3T';
+  const safeName = projectName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 72) || 'S3T';
   XLSX.writeFile(wb, `${safeName}_Compliance_Matrix.xlsx`);
 }
 
@@ -693,7 +693,7 @@ export async function exportComplianceDocx(
   const blob = await Packer.toBlob(doc);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const safeName = projectName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'S3T';
+  const safeName = projectName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 72) || 'S3T';
   a.href = url;
   a.download = `${safeName}_Compliance_Matrix.docx`;
   a.click();

@@ -229,8 +229,8 @@ export function MilestonesPage() {
           </h3>
           <span className="text-[11px] text-muted-foreground">{cashflow.points.length} months</span>
         </div>
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="h-72 min-w-0">
+          <ResponsiveContainer width="100%" height={288} initialDimension={{ width: 800, height: 288 }}>
             <ComposedChart data={cashflow.points} margin={{ top: 10, right: 16, left: 4, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
               <XAxis dataKey="label" fontSize={10} tick={{ fill: '#9ca3af' }} interval="preserveStartEnd" />

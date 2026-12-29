@@ -271,6 +271,7 @@ export function EffortPage() {
                       <input
                         id={`res-name-${idx}`}
                         name={`res-name-${idx}`}
+                        title={res.name || undefined}
                         aria-label={`Resource ${idx + 1} name`}
                         className="bg-transparent outline-none text-foreground w-full placeholder:text-muted-foreground/60 focus:text-foreground"
                         placeholder="Resource name…"
@@ -282,6 +283,7 @@ export function EffortPage() {
                       <select
                         id={`res-code-${idx}`}
                         name={`res-code-${idx}`}
+                        title={res.code ? `${res.code} — ${rateCard.find(rc => rc.code === res.code)?.title ?? 'Deleted role'}` : undefined}
                         aria-label={`Resource ${idx + 1} job code`}
                         className="bg-transparent outline-none text-brand-400 font-mono w-full cursor-pointer"
                         value={res.code}

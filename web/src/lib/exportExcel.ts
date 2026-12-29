@@ -47,7 +47,7 @@ export async function exportProjectWorkbookExcel(params: {
   const fx = cur === 'MYR' ? 1 : (sellFxRate && sellFxRate > 0 ? sellFxRate : 1);
   const cv = (n: number) => (cur === 'MYR' ? Math.round(n * fx) : Number((n * fx).toFixed(2)));
 
-  // 1. P&L Summary
+  // 1. P&L Summary (includes Resources, Procurement expenses, Risk Reserve & live Excel formulas)
   const summaryRows: (string | number)[][] = [
     ['S3T — Solutioning, Sizing and Scoping Tool'],
     ['Project', project.name],
@@ -72,7 +72,7 @@ export async function exportProjectWorkbookExcel(params: {
     [`Net Margin (${cur})`, cv(totals.margin)],
     ['Net Margin %', Number(marginPct.toFixed(2))],
     [],
-    ['Resource', 'Code', 'Title', 'PM', 'Man-Days', 'Hours', `Sell Rate/Day (${cur})`, `Revenue (${cur})`, `Cost (${cur})`, `Margin (${cur})`, 'Margin %'],
+    ['Resource / Item', 'Code / Category', 'Title / Notes', 'PM', 'Man-Days', 'Hours', `Sell Rate/Day (${cur})`, `Revenue (${cur})`, `Cost (${cur})`, `Margin (${cur})`, 'Margin %'],
     ...calcResources.map(r => [
       r.name,
       r.code,
@@ -86,8 +86,62 @@ export async function exportProjectWorkbookExcel(params: {
       cv(r.margin),
       Number((r.marginPct * 100).toFixed(2)),
     ]),
+    ...expenses.map(e => [
+      e.description,
+      e.category,
+      'Procurement / Expense',
+      0,
+      0,
+      0,
+      0,
+      cv(e.sell),
+      cv(e.cost),
+      cv(e.sell - e.cost),
+      e.sell > 0 ? Number((((e.sell - e.cost) / e.sell) * 100).toFixed(2)) : 0,
+    ]),
+    ...(totals.riskBuffer > 0 || (config.risk_reserve ?? 0) > 0
+      ? [[
+          'Risk Reserve Buffer',
+          'Contingency',
+          `${((config.risk_reserve ?? 0) * 100).toFixed(1)}% of base cost`,
+          0,
+          0,
+          0,
+          0,
+          0,
+          cv(totals.riskBuffer),
+          cv(-totals.riskBuffer),
+          0,
+        ]]
+      : []),
   ];
+  const firstDataRow = 25; // 1-indexed Excel row where itemized rows begin
+  const lastDataRow = Math.max(firstDataRow, summaryRows.length);
+  const totalRowIdx = summaryRows.length + 1; // 1-indexed row for COMBINED TOTAL
+  summaryRows.push([
+    'COMBINED TOTAL',
+    '',
+    '',
+    Number(totals.pm.toFixed(1)),
+    Math.round(totals.hours / 8),
+    Math.round(totals.hours),
+    0,
+    cv(totals.revenue),
+    cv(totals.cost),
+    cv(totals.margin),
+    Number(marginPct.toFixed(2)),
+  ]);
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  // Attach live Excel formulas on COMBINED TOTAL row
+  if (summaryRows.length > firstDataRow) {
+    wsSummary[`D${totalRowIdx}`] = { t: 'n', f: `SUM(D${firstDataRow}:D${lastDataRow})`, v: Number(totals.pm.toFixed(1)) };
+    wsSummary[`E${totalRowIdx}`] = { t: 'n', f: `SUM(E${firstDataRow}:E${lastDataRow})`, v: Math.round(totals.hours / 8) };
+    wsSummary[`F${totalRowIdx}`] = { t: 'n', f: `SUM(F${firstDataRow}:F${lastDataRow})`, v: Math.round(totals.hours) };
+    wsSummary[`H${totalRowIdx}`] = { t: 'n', f: `SUM(H${firstDataRow}:H${lastDataRow})`, v: cv(totals.revenue) };
+    wsSummary[`I${totalRowIdx}`] = { t: 'n', f: `SUM(I${firstDataRow}:I${lastDataRow})`, v: cv(totals.cost) };
+    wsSummary[`J${totalRowIdx}`] = { t: 'n', f: `H${totalRowIdx}-I${totalRowIdx}`, v: cv(totals.margin) };
+    wsSummary[`K${totalRowIdx}`] = { t: 'n', f: `IF(H${totalRowIdx}>0,ROUND((J${totalRowIdx}/H${totalRowIdx})*100,2),0)`, v: Number(marginPct.toFixed(2)) };
+  }
   XLSX.utils.book_append_sheet(wb, wsSummary, 'P&L Summary');
 
   // 2. Effort Plan
@@ -183,7 +237,7 @@ export async function exportProjectWorkbookExcel(params: {
     Owner: item.owner,
     'Probability %': item.type === 'Risk' ? item.probability : '',
     [`Cost Impact (${cur})`]: item.type === 'Risk' ? cv(item.cost_impact) : '',
-    [`EMV (${cur})`]: item.type === 'Risk' && item.status !== 'Closed' ? cv((item.probability / 100) * item.cost_impact) : '',
+    [`EMV (${cur})`]: item.type === 'Risk' && item.status !== 'Closed' && item.status !== 'Mitigated' ? cv((item.probability / 100) * item.cost_impact) : '',
     Status: item.status,
     'Include in SOW': item.include_in_sow ? 'Yes' : 'No',
     Mitigation: item.mitigation,

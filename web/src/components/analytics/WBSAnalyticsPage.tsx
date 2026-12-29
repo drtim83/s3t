@@ -82,10 +82,11 @@ export function WBSAnalyticsPage() {
     }));
   }, [flat]);
 
-  // WBS: Elements by completion (leaf nodes only)
+  // WBS: Elements by completion (leaf nodes only for consistent denominators)
   const totalHours = leafItems.reduce((s, e) => s + (e.effort_hours ?? 0), 0);
   const completedHours = leafItems.filter(e => e.status === 'completed').reduce((s, e) => s + (e.effort_hours ?? 0), 0);
-  const overdue = flat.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed' && e.status !== 'cancelled').length;
+  const completedLeafCount = leafItems.filter(e => e.status === 'completed').length;
+  const overdue = leafItems.filter(e => e.end_date && new Date(e.end_date) < new Date() && e.status !== 'completed' && e.status !== 'cancelled').length;
 
   if (!activeProject) {
     return (
@@ -109,7 +110,7 @@ export function WBSAnalyticsPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
         {[
           { label: 'WBS Elements',   value: flat.length,                                   color: 'text-brand-400' },
-          { label: 'Completed',      value: `${flat.filter(e => e.status === 'completed').length}/${flat.length}`, color: 'text-emerald-400' },
+          { label: 'Completed',      value: `${completedLeafCount}/${leafItems.length}`, color: 'text-emerald-600 dark:text-emerald-400' },
           { label: 'Total Effort',   value: `${Math.round(totalHours)}h`,                  color: 'text-cyan-400' },
           { label: 'Overdue Items',  value: overdue,                                        color: overdue > 0 ? 'text-red-400' : 'text-emerald-400' },
           { label: 'TCV (MYR)',      value: `RM ${s3tTotals.revenue > 0 ? (s3tTotals.revenue/1000).toFixed(0) + 'k' : '—'}`, color: 'text-brand-400' },
@@ -129,8 +130,8 @@ export function WBSAnalyticsPage() {
           {effortByPhase.length === 0 ? (
             <p className="text-muted-foreground/80 text-sm py-8 text-center">No phase data. Add phases in the WBS Editor.</p>
           ) : (
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-64 min-w-0">
+              <ResponsiveContainer width="100%" height={256} initialDimension={{ width: 520, height: 256 }}>
                 <BarChart data={effortByPhase} layout="vertical" margin={{ left: 80, right: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                   <XAxis type="number" unit="h" fontSize={9} tick={{ fill: '#6b7280' }} />
@@ -149,8 +150,8 @@ export function WBSAnalyticsPage() {
           {effortByLevel.length === 0 ? (
             <p className="text-muted-foreground/80 text-sm py-8 text-center">No effort data. Set effort hours in the WBS Editor.</p>
           ) : (
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-64 min-w-0">
+              <ResponsiveContainer width="100%" height={256} initialDimension={{ width: 520, height: 256 }}>
                 <BarChart data={effortByLevel} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="name" fontSize={10} tick={{ fill: '#6b7280' }} />
@@ -166,8 +167,8 @@ export function WBSAnalyticsPage() {
         {/* Status Distribution Pie */}
         <div className="card p-6 space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Status Distribution</h3>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-64 min-w-0">
+            <ResponsiveContainer width="100%" height={256} initialDimension={{ width: 520, height: 256 }}>
               <PieChart>
                 <Pie data={statusPie} cx="50%" cy="50%" outerRadius={90} dataKey="value" label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`} labelLine={false} fontSize={10}>
                   {statusPie.map((entry, i) => <Cell key={i} fill={entry.color} />)}
@@ -184,7 +185,7 @@ export function WBSAnalyticsPage() {
           <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Budget & Delivery Health</h3>
           {[
             { label: 'Hours Completed', pct: totalHours > 0 ? completedHours / totalHours : 0, color: 'bg-emerald-500', fmt: `${Math.round(completedHours)}h / ${Math.round(totalHours)}h` },
-            { label: 'On-Time Delivery', pct: flat.length > 0 ? (flat.length - overdue) / flat.length : 1, color: overdue > 0 ? 'bg-red-500' : 'bg-emerald-500', fmt: `${flat.length - overdue} / ${flat.length} on track` },
+            { label: 'On-Time Delivery', pct: leafItems.length > 0 ? (leafItems.length - overdue) / leafItems.length : 1, color: overdue > 0 ? 'bg-red-500' : 'bg-emerald-500', fmt: `${leafItems.length - overdue} / ${leafItems.length} leaf tasks on track` },
             { label: 'Revenue vs Target', pct: s3tTotals.revenue > 0 ? Math.min(1, marginPct / 0.4) : 0, color: marginPct >= 0.4 ? 'bg-emerald-500' : 'bg-amber-500', fmt: marginPct > 0 ? formatPercent(marginPct) + ' margin' : 'No S3T data' },
           ].map(item => (
             <div key={item.label} className="space-y-1.5">

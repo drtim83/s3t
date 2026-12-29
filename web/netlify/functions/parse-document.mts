@@ -114,21 +114,6 @@ export default async (req: Request) => {
   }
 
   const body = parsed as RequestBody;
-  if (typeof body.text !== 'string') {
-    return json({ ok: false, code: 'INVALID_TEXT', error: 'Document text must be a string' }, 400);
-  }
-  const text = body.text.trim();
-  if (text.length < 20) return json({ ok: false, error: 'Document text is too short' }, 400);
-
-  if (body.mode !== undefined && (typeof body.mode !== 'string' || !VALID_MODES.has(body.mode))) {
-    return json({ ok: false, code: 'INVALID_MODE', error: 'Mode must be sow, rfp, or rfp_response' }, 400);
-  }
-  const mode = body.mode ?? 'sow';
-
-  if (body.referenceRfpText !== undefined && typeof body.referenceRfpText !== 'string') {
-    return json({ ok: false, code: 'INVALID_REF', error: 'referenceRfpText must be a string' }, 400);
-  }
-  const referenceRfpText = body.referenceRfpText ?? '';
 
   // BYOK headers are read once and never logged or persisted.
   const byokKey = req.headers.get('x-user-ai-key')?.trim() ?? '';
@@ -147,6 +132,22 @@ export default async (req: Request) => {
       401
     );
   }
+
+  if (typeof body.text !== 'string') {
+    return json({ ok: false, code: 'INVALID_TEXT', error: 'Document text must be a string' }, 400);
+  }
+  const text = body.text.trim();
+  if (text.length < 20) return json({ ok: false, error: 'Document text is too short' }, 400);
+
+  if (body.mode !== undefined && (typeof body.mode !== 'string' || !VALID_MODES.has(body.mode))) {
+    return json({ ok: false, code: 'INVALID_MODE', error: 'Mode must be sow, rfp, or rfp_response' }, 400);
+  }
+  const mode = body.mode ?? 'sow';
+
+  if (body.referenceRfpText !== undefined && typeof body.referenceRfpText !== 'string') {
+    return json({ ok: false, code: 'INVALID_REF', error: 'referenceRfpText must be a string' }, 400);
+  }
+  const referenceRfpText = body.referenceRfpText ?? '';
 
   if (useByok) {
     if (byokKey.length > 512) {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ClipboardCheck, Upload, Sparkles, ShieldAlert, FileSpreadsheet, FileText,
@@ -22,9 +22,10 @@ import {
   exportComplianceExcel,
   parseComplianceFile,
 } from '../../lib/complianceParser';
+import { getFileBlob } from '../../lib/fileBlobStore';
 import { Modal } from '../ui/Modal';
 
-const BATCH_SIZE = 25;
+const BATCH_SIZE = 30;
 const PRIORITIES: CompliancePriority[] = ['M', 'O', 'I'];
 const STATUSES: ComplianceStatus[] = ['Comply', 'Partially Comply', 'Non-Comply', 'Noted', 'Pending'];
 
@@ -48,6 +49,7 @@ const PRIORITY_BADGE: Record<CompliancePriority, string> = {
 };
 
 function estimateCredits(rows: ComplianceRow[], refChars: number, tier: ModelTier): number {
+  if (rows.length === 0) return 0;
   // Helium: $1.50/1M in, $7.50/1M out (1 credit = $0.01). Neon: 2x.
   const mult = tier === 'deep' ? 2 : 1;
   const batches = Math.max(1, Math.ceil(rows.length / BATCH_SIZE));
@@ -92,6 +94,7 @@ export function CompliancePage() {
   const [modelTier, setModelTier] = useState<ModelTier>('standard');
   const [language, setLanguage] = useState<LanguageMode>('match');
   const [selectedRefDocIds, setSelectedRefDocIds] = useState<Set<string>>(new Set());
+  const [loadedRefTexts, setLoadedRefTexts] = useState<Record<string, string>>({});
   const [singleTargetId, setSingleTargetId] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [progress, setProgress] = useState({ batch: 0, totalBatches: 0, doneRows: 0, totalRows: 0 });
@@ -127,21 +130,51 @@ export function CompliancePage() {
   }, [rows, clausesOnly, search, priorityFilter, statusFilter]);
 
   const refDocs = useMemo(
-    () => documents.filter(d => d.extracted_text && d.extracted_text.trim().length > 20),
+    () => documents.filter(d => (d.text_length ?? d.extracted_text?.length ?? 0) > 20),
     [documents]
   );
+
+  // Hydrate full text from IndexedDB for selected Vault reference docs
+  useEffect(() => {
+    const missing = refDocs.filter(
+      d => selectedRefDocIds.has(d.id) && d.text_blob_id && !(d.id in loadedRefTexts)
+    );
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void Promise.all(
+      missing.map(async d => {
+        const rec = await getFileBlob(d.text_blob_id!);
+        return [d.id, rec?.text ?? d.extracted_text] as const;
+      })
+    ).then(entries => {
+      if (cancelled) return;
+      setLoadedRefTexts(prev => {
+        const next = { ...prev };
+        for (const [id, text] of entries) next[id] = text;
+        return next;
+      });
+    });
+    return () => { cancelled = true; };
+  }, [refDocs, selectedRefDocIds, loadedRefTexts]);
 
   const maxRefDocs = entitlement.gated && !entitlement.isPro ? 1 : 3;
 
   const rawRefCharCount = useMemo(
-    () => refDocs.filter(d => selectedRefDocIds.has(d.id)).slice(0, maxRefDocs).reduce((s, d) => s + d.extracted_text.length + d.name.length + 12, 0),
-    [refDocs, selectedRefDocIds, maxRefDocs]
+    () =>
+      refDocs
+        .filter(d => selectedRefDocIds.has(d.id))
+        .slice(0, maxRefDocs)
+        .reduce((s, d) => s + (loadedRefTexts[d.id]?.length ?? d.text_length ?? d.extracted_text.length) + d.name.length + 12, 0),
+    [refDocs, selectedRefDocIds, maxRefDocs, loadedRefTexts]
   );
 
   const activeRefContext = useMemo(() => {
     const chosen = refDocs.filter(d => selectedRefDocIds.has(d.id)).slice(0, maxRefDocs);
-    return chosen.map(d => `=== ${d.name} (${d.category}) ===\n${d.extracted_text}`).join('\n\n').slice(0, 50000);
-  }, [refDocs, selectedRefDocIds, maxRefDocs]);
+    return chosen
+      .map(d => `=== ${d.name} (${d.category}) ===\n${loadedRefTexts[d.id] ?? d.extracted_text}`)
+      .join('\n\n')
+      .slice(0, 50000);
+  }, [refDocs, selectedRefDocIds, maxRefDocs, loadedRefTexts]);
 
   const targetDraftRows = useMemo(() => {
     if (singleTargetId) return clausesOnly.filter(r => r.id === singleTargetId);
@@ -181,13 +214,13 @@ export function CompliancePage() {
       project_id: pid,
       row_no: nextNo,
       section: clausesOnly[clausesOnly.length - 1]?.section || 'GENERAL',
-      requirement: 'Enter tender clause or specification requirement…',
+      requirement: '',
       priority: 'M',
       status: 'Pending',
       response: '',
       reference: '',
     };
-    setComplianceRows(pid, [newRow, ...rows]);
+    setComplianceRows(pid, [...rows, newRow]);
   }
 
   function toggleSelect(id: string) {
@@ -722,11 +755,11 @@ export function CompliancePage() {
                     />
                   </th>
                   <th className="w-16">Bil./No.</th>
-                  <th className="min-w-[260px]">Skop Kerja &amp; Spesifikasi / Requirement</th>
+                  <th className="min-w-[200px]">Skop Kerja &amp; Spesifikasi / Requirement</th>
                   <th className="w-16 text-center">M / O</th>
-                  <th className="w-36">Pematuhan / Status</th>
-                  <th className="min-w-[260px]">Cadangan &amp; Maklum Balas / Response</th>
-                  <th className="w-40">Rujukan / Reference</th>
+                  <th className="w-32">Pematuhan / Status</th>
+                  <th className="min-w-[200px]">Cadangan &amp; Maklum Balas / Response</th>
+                  <th className="w-32">Rujukan / Reference</th>
                   <th className="w-20 text-right">Actions</th>
                 </tr>
               </thead>
@@ -763,6 +796,7 @@ export function CompliancePage() {
                         <textarea
                           aria-label={`Requirement for clause ${r.row_no}`}
                           rows={3}
+                          placeholder="Enter tender clause or specification requirement…"
                           className="w-full bg-transparent border border-transparent hover:border-border focus:border-brand-500 rounded-md p-1 text-xs text-foreground leading-relaxed resize-y focus:outline-none"
                           value={r.requirement}
                           onChange={e => updateRow(r.id, { requirement: e.target.value })}
@@ -930,7 +964,7 @@ export function CompliancePage() {
                       onChange={() => toggleRefDoc(doc.id)}
                     />
                     <span className="font-medium text-foreground truncate flex-1">{doc.name}</span>
-                    <span className="text-[10px] text-muted-foreground shrink-0">{doc.category} · {(doc.extracted_text.length / 1000).toFixed(1)}k chars</span>
+                    <span className="text-[10px] text-muted-foreground shrink-0">{doc.category} · {((doc.text_length ?? doc.extracted_text.length) / 1000).toFixed(1)}k chars</span>
                   </label>
                 ))}
               </div>
@@ -952,13 +986,13 @@ export function CompliancePage() {
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Chunked Batches</p>
-              <p className="text-lg font-black text-foreground tabular-nums">{Math.max(1, Math.ceil(targetDraftRows.length / BATCH_SIZE))}</p>
+              <p className="text-lg font-black text-foreground tabular-nums">{targetDraftRows.length === 0 ? 0 : Math.ceil(targetDraftRows.length / BATCH_SIZE)}</p>
               <p className="text-[10px] text-muted-foreground">@ {BATCH_SIZE} rows/batch</p>
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Est. AI Credits</p>
               <p className="text-lg font-black text-brand-400 tabular-nums">
-                {byokConfigured ? '0 (BYOK)' : `~${estCredits}`}
+                {targetDraftRows.length === 0 ? '0' : byokConfigured ? '0 (BYOK)' : `~${estCredits}`}
               </p>
               <p className="text-[10px] text-muted-foreground">
                 {byokConfigured ? 'Billed to your key' : 'Demo falls back to 0'}

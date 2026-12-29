@@ -155,9 +155,9 @@ export function DashboardPage() {
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard icon={<BarChart3 className="w-5 h-5" />}  label="WBS Elements"  value={flat.length}             sub={`${leafItems.length} leaf tasks`} color="brand" onClick={() => navigate('/wbs')} />
-            <StatCard icon={<CheckCircle2 className="w-5 h-5" />} label="Completed"   value={byStatus.completed ?? 0}   sub={`of ${leafItems.length} leaf tasks`} color="green" />
-            <StatCard icon={<Clock className="w-5 h-5" />}      label="Total Effort"  value={formatHours(totalHours)}  sub={`${completionPct}% done`} color="cyan" />
-            <StatCard icon={<AlertCircle className="w-5 h-5" />} label="Overdue"      value={overdue}                  sub="leaf tasks past due" color={overdue > 0 ? 'red' : 'green'} />
+            <StatCard icon={<CheckCircle2 className="w-5 h-5" />} label="Completed"   value={byStatus.completed ?? 0}   sub={`of ${leafItems.length} leaf tasks`} color="green" onClick={() => navigate('/wbs')} />
+            <StatCard icon={<Clock className="w-5 h-5" />}      label="Total Effort"  value={formatHours(totalHours)}  sub={`${completionPct}% done`} color="cyan" onClick={() => navigate('/effort')} />
+            <StatCard icon={<AlertCircle className="w-5 h-5" />} label="Overdue"      value={overdue}                  sub="leaf tasks past due" color={overdue > 0 ? 'red' : 'green'} onClick={() => navigate('/gantt')} />
           </div>
         )}
       </div>
@@ -167,7 +167,7 @@ export function DashboardPage() {
         <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">S3T Financial Summary</p>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard icon={<DollarSign className="w-5 h-5" />}  label="Total Rev (MYR)"   value={s3tTotals.revenue > 0 ? `RM ${formatCurrency(s3tTotals.revenue)}` : '—'} color="brand" onClick={() => navigate('/summary')} />
-          <StatCard icon={<Percent className="w-5 h-5" />}      label="Net Margin"         value={s3tTotals.revenue > 0 ? formatPercent(marginPct) : '—'} color={marginPct >= stdFloor ? 'green' : marginPct >= execFloor ? 'amber' : 'red'} />
+          <StatCard icon={<Percent className="w-5 h-5" />}      label="Net Margin"         value={s3tTotals.revenue > 0 ? formatPercent(marginPct) : '—'} color={marginPct >= stdFloor ? 'green' : marginPct >= execFloor ? 'amber' : 'red'} onClick={() => navigate('/approval')} />
           <StatCard icon={<Users className="w-5 h-5" />}        label="Resources"           value={resources.filter(r => r.code).length} sub={`${s3tTotals.pm.toFixed(1)} PM total`} color="purple" onClick={() => navigate('/effort')} />
           <StatCard icon={<Zap className="w-5 h-5" />}          label="Other Costs"          value={s3tTotals.expenseCost > 0 ? `RM ${formatCurrency(s3tTotals.expenseCost)}` : '—'} color="amber" onClick={() => navigate('/procurement')} />
         </div>

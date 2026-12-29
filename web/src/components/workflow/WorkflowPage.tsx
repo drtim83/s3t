@@ -159,29 +159,31 @@ export function WorkflowPage() {
 
   const handleTestEndpoint = () => {
     const trimmed = webhookUrl.trim();
-    if (trimmed) {
-      try {
-        const parsed = new URL(trimmed);
-        if (!['http:', 'https:'].includes(parsed.protocol)) {
-          throw new Error('Use http:// or https://');
-        }
-      } catch {
-        toastError('Invalid webhook URL', 'Enter a valid https:// endpoint URL before testing.');
-        pushEvent('muted', `Webhook validation failed: ${trimmed}`);
-        return;
-      }
+    if (!trimmed) {
+      toastError('Webhook URL required', 'Enter a valid https:// endpoint URL before testing.');
+      pushEvent('muted', 'Webhook test skipped: empty endpoint URL');
+      return;
     }
-
-    if (isDemoMode) {
-      const target = trimmed || 'https://hooks.s3t-demo.local/test';
-      success('Simulated 200 OK', `Demo test payload logged for ${target}`);
-      pushEvent('success', `Simulated webhook POST → 200 OK (${target})`);
+    try {
+      const parsed = new URL(trimmed);
+      const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+      if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) {
+        throw new Error('Use https://');
+      }
+    } catch {
+      toastError('Invalid webhook URL', 'Enter a valid https:// endpoint URL before testing.');
+      pushEvent('muted', `Webhook validation failed: ${trimmed}`);
       return;
     }
 
-    const target = trimmed || 'unconfigured endpoint';
-    info('Webhook test queued', `Configure a Cloud Function proxy to dispatch live POST requests to ${target}.`);
-    pushEvent('info', `Webhook test logged (${target})`);
+    if (isDemoMode) {
+      success('Simulated 200 OK', `Demo test payload logged for ${trimmed}`);
+      pushEvent('success', `Simulated webhook POST → 200 OK (${trimmed})`);
+      return;
+    }
+
+    info('Webhook test queued', `Configure a Cloud Function proxy to dispatch live POST requests to ${trimmed}.`);
+    pushEvent('info', `Webhook test logged (${trimmed})`);
   };
 
   const activeCount = rules.filter(r => r.enabled).length;

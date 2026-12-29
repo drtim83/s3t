@@ -180,7 +180,7 @@ export function SummaryPage() {
           <button
             onClick={async () => {
               try {
-                await exportPLSummaryPDF(activeProject.name, calcResources, expenses, totals, config);
+                await exportPLSummaryPDF(activeProject.name, calcResources, expenses, totals, config, sellFxRate);
               } catch (err) {
                 error('PDF export failed', err instanceof Error ? err.message : 'Unable to generate PDF file.');
               }
@@ -219,10 +219,10 @@ export function SummaryPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Total Revenue" value={`RM ${formatCurrency(totals.revenue)}`} secondary={`${secondaryCurrency} ${formatCurrency(totals.revenue, secondaryCurrency, fxRate)}`} icon={TrendingUp} color="blue" />
+        <StatCard label="Total Revenue" value={totals.revenue === 0 ? 'RM 0' : `RM ${formatCurrency(totals.revenue)}`} secondary={`${secondaryCurrency} ${totals.revenue === 0 ? '0.00' : formatCurrency(totals.revenue, secondaryCurrency, fxRate)}`} icon={TrendingUp} color="blue" />
         <StatCard label="Total Effort" value={`${formatPM(totals.pm)} PM`} secondary={`${Math.round(totalManDays).toLocaleString()} MD · ${totals.hours.toLocaleString()} hrs`} icon={Users} color="green" />
-        <StatCard label="Other Costs" value={`RM ${formatCurrency(totals.expenseCost)}`} secondary="Procurement & Expenses" icon={Briefcase} color="orange" />
-        <StatCard label="Net Margin" value={formatPercent(marginPct)} secondary={`RM ${formatCurrency(totals.margin)}`} icon={Calculator} color="emerald" />
+        <StatCard label="Other Costs" value={totals.expenseCost === 0 ? 'RM 0' : `RM ${formatCurrency(totals.expenseCost)}`} secondary="Procurement & Expenses" icon={Briefcase} color="orange" />
+        <StatCard label="Net Margin" value={formatPercent(marginPct)} secondary={totals.margin === 0 ? 'RM 0' : `RM ${formatCurrency(totals.margin)}`} icon={Calculator} color="emerald" />
       </div>
 
       {/* Resource Table */}
@@ -263,18 +263,22 @@ export function SummaryPage() {
                   </td>
                 </tr>
               ))}
-              {expenses.map(exp => (
+              {expenses.map(exp => {
+                const expMarginPct = exp.sell > 0 ? (exp.sell - exp.cost) / exp.sell : 0;
+                const expMarginColor = expMarginPct >= 0.2 ? 'text-emerald-600 dark:text-emerald-400' : expMarginPct >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400';
+                return (
                 <tr key={exp.id} className="bg-amber-500/5">
                   <td className="font-semibold text-amber-700 dark:text-amber-300 italic">{exp.description}</td>
                   <td><span className="badge-amber text-[10px] uppercase">{exp.category}</span></td>
                   <td className="text-center text-muted-foreground/80">—</td>
                   <td className="text-right tabular-nums text-foreground">{formatCurrency(exp.sell)}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{formatCurrency(exp.cost)}</td>
-                  <td className="text-right tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
-                    {formatPercent(exp.sell > 0 ? (exp.sell - exp.cost) / exp.sell : 0)}
+                  <td className={`text-right tabular-nums font-bold ${expMarginColor}`}>
+                    {formatPercent(expMarginPct)}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {totals.baseCost > 0 && (
                 <tr className="bg-secondary/40 border-t border-border">
                   <td colSpan={3} className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">Base Cost Subtotal (Labor + Expenses)</td>

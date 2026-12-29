@@ -60,7 +60,7 @@ function Comment({ comment, wbsElementId, projectId, depth = 0 }: CommentProps) 
             {comment.is_edited && <span className="text-xs text-gray-600">(edited)</span>}
           </div>
           <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap">{comment.body}</p>
-          <div className="flex items-center gap-3 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center gap-3 mt-2 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
             {depth === 0 && (
               <button onClick={() => setShowReply(!showReply)} className="flex items-center gap-1 text-xs text-muted-foreground/80 hover:text-brand-400 transition-colors">
                 <Reply className="w-3 h-3" /> Reply
@@ -87,7 +87,7 @@ function Comment({ comment, wbsElementId, projectId, depth = 0 }: CommentProps) 
                 onChange={(e) => setReplyText(e.target.value)}
                 autoFocus
               />
-              <button type="submit" className="btn-primary btn-sm" disabled={createDiscussion.isPending}>
+              <button type="submit" className="btn-primary btn-sm" disabled={!replyText.trim() || createDiscussion.isPending} aria-label="Send reply">
                 <Send className="w-3 h-3" />
               </button>
             </form>

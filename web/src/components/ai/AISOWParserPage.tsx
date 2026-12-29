@@ -10,6 +10,12 @@ import { aiRequestHeaders, getByok } from '../../lib/billing';
 import { useEngagementStore } from '../../store/engagementStore';
 import { useCreateWBSElement, useWBSElements } from '../../hooks/useWBS';
 import { extractDocumentText } from '../../lib/documentTextExtractor';
+import {
+  getFileBlob,
+  INLINE_TEXT_LIMIT,
+  saveFileBlob,
+  TEXT_PREVIEW_LIMIT,
+} from '../../lib/fileBlobStore';
 import type {
   PaymentMilestone,
   ProjectDocument,
@@ -433,11 +439,43 @@ export function AISOWParserPage() {
   const [coverageChecks, setCoverageChecks] = useState<CoverageCheck[]>([]);
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState({ wbs: 0, raid: 0, ms: 0 });
+  const [refRfpCache, setRefRfpCache] = useState<{ id: string; text: string } | null>(null);
 
   const referenceRfpDoc = useMemo(
     () => projectDocs.find(d => d.category === 'RFP' && d.id !== sourceDocId) ?? null,
     [projectDocs, sourceDocId]
   );
+
+  const refRfpFullText = referenceRfpDoc
+    ? (refRfpCache?.id === referenceRfpDoc.id ? refRfpCache.text : referenceRfpDoc.extracted_text)
+    : '';
+
+  // Hydrate full text for initial ?docId= query doc when offloaded to IndexedDB
+  useEffect(() => {
+    const qTextId = initialQueryDoc?.text_blob_id;
+    if (!qTextId) return;
+    let cancelled = false;
+    void getFileBlob(qTextId).then(rec => {
+      if (!cancelled && rec?.text) {
+        setSowText(rec.text);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [initialQueryDoc?.id, initialQueryDoc?.text_blob_id]);
+
+  // Hydrate reference RFP text for coverage checks when offloaded to IndexedDB
+  useEffect(() => {
+    const docId = referenceRfpDoc?.id;
+    const textBlobId = referenceRfpDoc?.text_blob_id;
+    if (!docId || !textBlobId) return;
+    let cancelled = false;
+    void getFileBlob(textBlobId).then(rec => {
+      if (!cancelled && rec?.text) {
+        setRefRfpCache({ id: docId, text: rec.text });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [referenceRfpDoc?.id, referenceRfpDoc?.text_blob_id]);
 
   // Reset parser state when active project changes so previous-project docs never leak across projects
   const prevPidRef = useRef(pid);
@@ -474,6 +512,11 @@ export function AISOWParserPage() {
     else if (doc.category === 'RFP Response') setMode('rfp_response');
     else setMode('sow');
     setStep('input');
+    if (doc.text_blob_id) {
+      void getFileBlob(doc.text_blob_id).then(rec => {
+        if (rec?.text) setSowText(rec.text);
+      });
+    }
   }
 
   async function handleDirectFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -482,8 +525,35 @@ export function AISOWParserPage() {
     setExtractingFile(true);
     try {
       const extracted = await extractDocumentText(file);
+      const docId = `doc-${crypto.randomUUID().slice(0, 8)}`;
+      const blobId = `bin-${docId}`;
+      const storedBin = await saveFileBlob({
+        id: blobId,
+        projectId: pid,
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+        blob: file,
+      });
+      let textBlobId: string | undefined;
+      let inlineText = extracted;
+      if (extracted.length > INLINE_TEXT_LIMIT) {
+        const candidateTextId = `txt-${docId}`;
+        const storedText = await saveFileBlob({
+          id: candidateTextId,
+          projectId: pid,
+          name: `${file.name}.extracted.txt`,
+          mimeType: 'text/plain;charset=utf-8',
+          size: extracted.length,
+          text: extracted,
+        });
+        if (storedText) {
+          textBlobId = candidateTextId;
+          inlineText = extracted.slice(0, TEXT_PREVIEW_LIMIT);
+        }
+      }
       const newDoc: ProjectDocument = {
-        id: `doc-${crypto.randomUUID().slice(0, 8)}`,
+        id: docId,
         project_id: pid,
         name: file.name,
         category: mode === 'rfp' ? 'RFP' : mode === 'rfp_response' ? 'RFP Response' : 'SOW',
@@ -493,7 +563,10 @@ export function AISOWParserPage() {
         mime_type: file.type || 'application/octet-stream',
         size: file.size,
         uploaded_at: new Date().toISOString(),
-        extracted_text: extracted,
+        extracted_text: inlineText,
+        text_length: extracted.length,
+        ...(textBlobId ? { text_blob_id: textBlobId } : {}),
+        ...(storedBin ? { blob_id: blobId } : {}),
       };
       setDocuments(pid, [newDoc, ...getDocuments(pid)]);
       setSourceDocId(newDoc.id);
@@ -528,7 +601,7 @@ export function AISOWParserPage() {
             body: JSON.stringify({
               text: sowText,
               mode,
-              referenceRfpText: referenceRfpDoc?.extracted_text ?? '',
+              referenceRfpText: refRfpFullText || referenceRfpDoc?.extracted_text || '',
             }),
           });
           if (!res.ok) {
@@ -564,7 +637,7 @@ export function AISOWParserPage() {
         bundle = await parseDocumentWithAI(
           sowText,
           mode,
-          referenceRfpDoc?.extracted_text ?? ''
+          refRfpFullText || referenceRfpDoc?.extracted_text || ''
         );
         engine = 'local';
       }
@@ -755,9 +828,14 @@ export function AISOWParserPage() {
             </p>
           </div>
         </div>
-        <Link to="/documents" className="btn-secondary btn-sm">
-          <FolderUp className="w-3.5 h-3.5" /> RFP Document Vault
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/architecture?generate=1" className="btn-secondary btn-sm">
+            <Sparkles className="w-3.5 h-3.5 text-brand-500" /> Generate Architecture →
+          </Link>
+          <Link to="/documents" className="btn-secondary btn-sm">
+            <FolderUp className="w-3.5 h-3.5" /> RFP Document Vault
+          </Link>
+        </div>
       </div>
 
       {/* Mode Tabs */}

@@ -16,7 +16,7 @@ export function RatesPage() {
   const rateCard = getRateCard(pid);
 
   const filtered = useMemo(() => {
-    const s = search.toLowerCase();
+    const s = search.trim().toLowerCase();
     return rateCard.filter(r =>
       r.code.toLowerCase().includes(s) ||
       r.title.toLowerCase().includes(s) ||
@@ -72,7 +72,7 @@ export function RatesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Standard Rate Card</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">{activeProject.name} · MYR / hr</p>
+          <p className="text-sm text-muted-foreground mt-0.5">{activeProject.name} · Base Rate Card (MYR / hr)</p>
         </div>
         <button onClick={addRole} className="btn-primary">
           <Plus className="w-4 h-4" /> Add Role

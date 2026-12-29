@@ -171,7 +171,8 @@ export interface ProjectAttachment {
   name: string;
   type: string;
   size: number;
-  data: string; // base64
+  data?: string; // legacy base64 fallback (migrated to IndexedDB on boot)
+  blob_id?: string; // IndexedDB key in s3t-file-blobs-v1
   uploaded_at: string;
 }
 
@@ -695,7 +696,10 @@ export interface ProjectDocument {
   uploaded_at: string;
   notes?: string;
   extracted_text: string;
-  data_url?: string;
+  text_blob_id?: string; // IndexedDB key when full extracted text > INLINE_TEXT_LIMIT
+  text_length?: number; // original extracted character count
+  data_url?: string; // legacy inline base64 fallback (migrated to IndexedDB on boot)
+  blob_id?: string; // IndexedDB key for raw binary Blob
   parsed_at?: string;
 }
 

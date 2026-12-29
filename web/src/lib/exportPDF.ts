@@ -19,8 +19,10 @@ async function getJsPDF() {
   return { jsPDF, autoTable };
 }
 
-function fmtMYR(n: number): string {
-  return `MYR ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function fmtMoney(n: number, currency = 'MYR', fxRate = 1): string {
+  const val = n * fxRate;
+  const formatted = val.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${currency} ${formatted}`;
 }
 
 const BRAND = [99, 102, 241] as [number, number, number];   // indigo-500
@@ -81,19 +83,23 @@ export async function exportPLSummaryPDF(
   calcResources: CalcResourceResult[],
   expenses: ExpenseItem[],
   totals: { revenue: number; cost: number; margin: number; pm: number; hours: number; expenseCost: number; riskBuffer?: number },
-  config: ProjectEngagementConfig
+  config: ProjectEngagementConfig,
+  sellFxRate = 1
 ) {
   const { jsPDF, autoTable } = await getJsPDF();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const marginPct = totals.revenue > 0 ? totals.margin / totals.revenue : 0;
+  const cur = config.sell_currency || 'MYR';
+  const fx = cur === 'MYR' ? 1 : (sellFxRate > 0 ? sellFxRate : 1);
+  const money = (v: number) => fmtMoney(v, cur, fx);
 
   addHeader(doc, 'P&L Summary', projectName);
 
   // KPI summary boxes (symmetric 14mm margins on 210mm A4 portrait)
   const kpis = [
-    { label: 'Total Revenue', value: fmtMYR(totals.revenue) },
-    { label: 'Total Cost',    value: fmtMYR(totals.cost) },
-    { label: 'Net Margin',    value: fmtMYR(totals.margin) },
+    { label: 'Total Revenue', value: money(totals.revenue) },
+    { label: 'Total Cost',    value: money(totals.cost) },
+    { label: 'Net Margin',    value: money(totals.margin) },
     { label: 'Margin %',      value: `${(marginPct * 100).toFixed(1)}%` },
     { label: 'Total Effort',  value: `${totals.pm.toFixed(2)} PM` },
     { label: 'Total Hours',   value: `${totals.hours.toLocaleString()} hrs` },
@@ -104,14 +110,14 @@ export async function exportPLSummaryPDF(
     const boxX = 14 + i * (boxW + 2.2);
     doc.setFillColor(26, 26, 38);
     doc.roundedRect(boxX, 34, boxW, 18, 2, 2, 'F');
-    doc.setFontSize(6.5);
-    doc.setTextColor(107, 114, 128);
+    doc.setFontSize(6);
+    doc.setTextColor(156, 163, 175);
     doc.setFont('helvetica', 'normal');
     doc.text(kpi.label.toUpperCase(), boxX + boxW / 2, 40, { align: 'center' });
-    doc.setFontSize(8);
+    doc.setFontSize(kpi.value.length > 14 ? 6.2 : kpi.value.length > 12 ? 6.8 : 7.8);
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.text(kpi.value, boxX + boxW / 2, 47, { align: 'center' });
+    doc.text(kpi.value, boxX + boxW / 2, 47, { align: 'center', maxWidth: boxW - 2.5 });
   });
 
   // Config row
@@ -119,7 +125,7 @@ export async function exportPLSummaryPDF(
   doc.setTextColor(107, 114, 128);
   doc.setFont('helvetica', 'normal');
   doc.text(
-    `Discount: ${((config.global_discount ?? 0) * 100).toFixed(1)}%  ·  Allowance: ${((config.global_allowance ?? 0) * 100).toFixed(1)}%  ·  Risk Reserve: ${((config.risk_reserve ?? 0) * 100).toFixed(1)}%  ·  Currency: ${config.sell_currency ?? 'MYR'}`,
+    `Discount: ${((config.global_discount ?? 0) * 100).toFixed(1)}%  ·  Allowance: ${((config.global_allowance ?? 0) * 100).toFixed(1)}%  ·  Risk Reserve: ${((config.risk_reserve ?? 0) * 100).toFixed(1)}%  ·  Currency: ${cur}`,
     14, 58
   );
 
@@ -128,8 +134,8 @@ export async function exportPLSummaryPDF(
     r.name,
     `${r.code} · ${r.title}`,
     r.totalPM.toFixed(2),
-    fmtMYR(r.revenue),
-    fmtMYR(r.costTotal),
+    money(r.revenue),
+    money(r.costTotal),
     `${(r.marginPct * 100).toFixed(1)}%`,
   ]);
 
@@ -137,8 +143,8 @@ export async function exportPLSummaryPDF(
     e.description,
     e.category,
     '—',
-    fmtMYR(e.sell),
-    fmtMYR(e.cost),
+    money(e.sell),
+    money(e.cost),
     e.sell > 0 ? `${(((e.sell - e.cost) / e.sell) * 100).toFixed(1)}%` : '—',
   ]);
 
@@ -148,30 +154,30 @@ export async function exportPLSummaryPDF(
         `${((config.risk_reserve ?? 0) * 100).toFixed(1)}% Contingency`,
         '—',
         '—',
-        fmtMYR(totals.riskBuffer!),
+        money(totals.riskBuffer!),
         '—',
       ]]
     : [];
 
   autoTable(doc, {
     startY: 62,
-    head: [['Resource / Item', 'Code · Role', 'PM / Qty', 'Revenue (MYR)', 'Cost (MYR)', 'Margin %']],
+    head: [['Resource / Item', 'Code · Role', 'PM / Qty', `Revenue (${cur})`, `Cost (${cur})`, 'Margin %']],
     body: [...resourceRows, ...expenseRows, ...riskRows],
     foot: [['TOTAL', '', `${totals.pm.toFixed(2)} PM`,
-      fmtMYR(totals.revenue),
-      fmtMYR(totals.cost),
+      money(totals.revenue),
+      money(totals.cost),
       `${(marginPct * 100).toFixed(1)}%`,
     ]],
     theme: 'grid',
     headStyles: { fillColor: BRAND, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.5 },
-    footStyles: { fillColor: [26, 26, 38], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
+    footStyles: { fillColor: [26, 26, 38], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.5 },
     bodyStyles: { fillColor: [20, 20, 30], textColor: LIGHT, fontSize: 7.5 },
     alternateRowStyles: { fillColor: [26, 26, 38] },
     columnStyles: {
-      2: { halign: 'center' },
-      3: { halign: 'right' },
-      4: { halign: 'right' },
-      5: { halign: 'right', textColor: [16, 185, 129] },
+      2: { halign: 'center', cellWidth: 16 },
+      3: { halign: 'right', cellWidth: 30 },
+      4: { halign: 'right', cellWidth: 30 },
+      5: { halign: 'right', cellWidth: 20, textColor: [16, 185, 129] },
     },
     margin: { left: 14, right: 14 },
   });

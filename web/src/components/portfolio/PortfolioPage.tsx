@@ -214,8 +214,8 @@ export function PortfolioPage() {
       {/* Pipeline Bar Chart */}
       <div className="card p-6 space-y-3">
         <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Pipeline Comparison by Engagement (MYR)</h3>
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="h-64 min-w-0">
+          <ResponsiveContainer width="100%" height={256} initialDimension={{ width: 800, height: 256 }}>
             <BarChart data={chartData} margin={{ top: 5, right: 16, left: 4, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
               <XAxis dataKey="name" fontSize={10} tick={{ fill: '#9ca3af' }} />

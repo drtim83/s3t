@@ -284,7 +284,7 @@ export function GanttChart({ elements, projectStart, projectEnd }: GanttChartPro
             {monthTicks.map((tick, i) => {
               const nextX = i + 1 < monthTicks.length ? monthTicks[i + 1].x : CHART_W;
               const colW = nextX - tick.x;
-              const showLabel = tick.x >= 0 && tick.x <= CHART_W && CHART_W - tick.x >= 24 && colW >= 24;
+              const showLabel = tick.x >= 0 && tick.x + colW / 2 + 14 <= CHART_W && colW >= 24;
               return (
                 <g key={`${tick.label}-${i}`}>
                   {tick.x >= 0 && tick.x <= CHART_W && !tick.isYearStart && (
