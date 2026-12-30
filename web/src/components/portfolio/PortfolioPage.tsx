@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Layers, TrendingUp, Percent, Users, ShieldAlert, Briefcase, Flame } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
-import { useUIStore } from '../../store';
+import { useAuthStore, useUIStore } from '../../store';
 import { useMyProjects } from '../../hooks/useProjects';
 import { useEngagementStore } from '../../store/engagementStore';
+import { hydrateProjectEngagement } from '../../lib/engagementCloudSync';
 import {
   calcRaidSummary,
   calcResource,
@@ -42,7 +43,16 @@ export function PortfolioPage() {
 
   const [horizon, setHorizon] = useState<12 | 24 | 36>(12);
 
+  const { isDemoMode } = useAuthStore();
   const projects = allProjects.filter(p => !p.is_template);
+  const projectIdsKey = projects.map(p => p.id).join(',');
+
+  useEffect(() => {
+    if (isDemoMode || !projectIdsKey) return;
+    for (const id of projectIdsKey.split(',')) {
+      if (id) void hydrateProjectEngagement(id);
+    }
+  }, [isDemoMode, projectIdsKey]);
   const fxRate = forex.find(f => f.code === secondaryCurrency)?.rate ?? 1;
 
   const projectSummaries = projects.map(p => {

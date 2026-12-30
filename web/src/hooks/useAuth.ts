@@ -19,6 +19,7 @@ import {
 } from '../lib/demoSandbox';
 import { useAuthStore, useUIStore } from '../store';
 import { useBillingStore } from '../store/billingStore';
+import { resetCloudSyncState } from '../lib/engagementCloudSync';
 
 function assertAuthConfigured(): void {
   if (!isFirebaseConfigured || !auth) {
@@ -51,6 +52,7 @@ export function useAuth() {
   }
 
   function enterDemoMode() {
+    resetCloudSyncState();
     seedDemoEngagementData(false);
     setDemoMode(true);
     setUser(DEMO_USER_PROFILE);
@@ -131,6 +133,7 @@ export function useAuth() {
       await firebaseSignOut(auth);
     }
     clearAuth();
+    resetCloudSyncState();
     useBillingStore.getState().reset();
     useUIStore.getState().setActiveProject(null);
     qc.clear();

@@ -20,6 +20,13 @@ import {
   saveFileBlob,
   TEXT_PREVIEW_LIMIT,
 } from '../lib/fileBlobStore';
+import {
+  registerCloudSyncAdapter,
+  scheduleEngagementSync,
+  schedulePreferencesSync,
+  type CloudSyncStatus,
+  type ProjectEngagementSnapshot,
+} from '../lib/engagementCloudSync';
 
 let lastStorageErrorAt = 0;
 
@@ -189,8 +196,11 @@ interface EngagementState {
   forex: ForexRate[];
   secondaryCurrency: string;
   isForexLoading: boolean;
+  cloudSyncStatus: CloudSyncStatus;
+  lastSyncedAt: string | null;
 
   // Actions
+  setCloudSyncStatus: (status: CloudSyncStatus, syncedAt?: string | null) => void;
   getRateCard: (projectId: string) => RateCardItem[];
   setRateCard: (projectId: string, rc: RateCardItem[]) => void;
   getResources: (projectId: string) => EngagementResource[];
@@ -244,64 +254,121 @@ export const useEngagementStore = create<EngagementState>()(
       forex: DEFAULT_FOREX,
       secondaryCurrency: 'USD',
       isForexLoading: false,
+      cloudSyncStatus: 'idle',
+      lastSyncedAt: null,
+
+      setCloudSyncStatus: (status, syncedAt) =>
+        set((s) => ({
+          cloudSyncStatus: status,
+          lastSyncedAt: syncedAt !== undefined ? syncedAt : s.lastSyncedAt,
+        })),
 
       getRateCard: (pid) => get().rateCards[pid] ?? DEFAULT_RATE_CARD.map(r => ({ ...r, project_id: pid })),
-      setRateCard: (pid, rc) => set(s => ({ rateCards: { ...s.rateCards, [pid]: rc } })),
+      setRateCard: (pid, rc) => {
+        set(s => ({ rateCards: { ...s.rateCards, [pid]: rc } }));
+        scheduleEngagementSync(pid, 'rateCard', rc);
+      },
 
       getResources: (pid) => get().resources[pid] ?? [],
-      setResources: (pid, res) => set(s => ({ resources: { ...s.resources, [pid]: res } })),
+      setResources: (pid, res) => {
+        set(s => ({ resources: { ...s.resources, [pid]: res } }));
+        scheduleEngagementSync(pid, 'resources', res);
+      },
 
       getConfig: (pid) => get().configs[pid] ?? { ...DEFAULT_ENGAGEMENT_CONFIG },
-      setConfig: (pid, cfg) => set(s => ({ configs: { ...s.configs, [pid]: cfg } })),
+      setConfig: (pid, cfg) => {
+        set(s => ({ configs: { ...s.configs, [pid]: cfg } }));
+        scheduleEngagementSync(pid, 'config', cfg);
+      },
       updateConfig: (pid, updates) => {
         const cur = get().configs[pid] ?? { ...DEFAULT_ENGAGEMENT_CONFIG };
-        set(s => ({ configs: { ...s.configs, [pid]: { ...cur, ...updates } } }));
+        const nextCfg = { ...cur, ...updates };
+        set(s => ({ configs: { ...s.configs, [pid]: nextCfg } }));
+        scheduleEngagementSync(pid, 'config', nextCfg);
       },
 
       getExpenses: (pid) => get().expenses[pid] ?? [],
-      setExpenses: (pid, exp) => set(s => ({ expenses: { ...s.expenses, [pid]: exp } })),
+      setExpenses: (pid, exp) => {
+        set(s => ({ expenses: { ...s.expenses, [pid]: exp } }));
+        scheduleEngagementSync(pid, 'expenses', exp);
+      },
 
       getAttachments: (pid) => get().attachments[pid] ?? [],
-      setAttachments: (pid, att) => set(s => ({ attachments: { ...s.attachments, [pid]: att } })),
+      setAttachments: (pid, att) => {
+        set(s => ({ attachments: { ...s.attachments, [pid]: att } }));
+        scheduleEngagementSync(pid, 'attachments', att);
+      },
 
       getMilestones: (pid) => get().milestones[pid] ?? [],
-      setMilestones: (pid, items) => set(s => ({ milestones: { ...s.milestones, [pid]: items } })),
+      setMilestones: (pid, items) => {
+        set(s => ({ milestones: { ...s.milestones, [pid]: items } }));
+        scheduleEngagementSync(pid, 'milestones', items);
+      },
 
       getRaidItems: (pid) => get().raidItems[pid] ?? [],
-      setRaidItems: (pid, items) => set(s => ({ raidItems: { ...s.raidItems, [pid]: items } })),
+      setRaidItems: (pid, items) => {
+        set(s => ({ raidItems: { ...s.raidItems, [pid]: items } }));
+        scheduleEngagementSync(pid, 'raidItems', items);
+      },
 
       getSnapshots: (pid) => get().snapshots[pid] ?? [],
-      setSnapshots: (pid, items) => set(s => ({ snapshots: { ...s.snapshots, [pid]: items } })),
+      setSnapshots: (pid, items) => {
+        set(s => ({ snapshots: { ...s.snapshots, [pid]: items } }));
+        scheduleEngagementSync(pid, 'snapshots', items);
+      },
 
       getDocuments: (pid) => get().documents[pid] ?? [],
-      setDocuments: (pid, items) => set(s => ({ documents: { ...s.documents, [pid]: items } })),
+      setDocuments: (pid, items) => {
+        set(s => ({ documents: { ...s.documents, [pid]: items } }));
+        scheduleEngagementSync(pid, 'documents', items);
+      },
 
       getComplianceRows: (pid) => get().complianceRows[pid] ?? [],
-      setComplianceRows: (pid, items) => set(s => ({ complianceRows: { ...s.complianceRows, [pid]: items } })),
+      setComplianceRows: (pid, items) => {
+        set(s => ({ complianceRows: { ...s.complianceRows, [pid]: items } }));
+        scheduleEngagementSync(pid, 'complianceRows', items);
+      },
 
       getArchitecture: (pid) => get().architectures[pid] ?? null,
-      setArchitecture: (pid, arch) =>
+      setArchitecture: (pid, arch) => {
         set(s => {
           const next = { ...s.architectures };
           if (arch) next[pid] = arch;
           else delete next[pid];
           return { architectures: next };
-        }),
+        });
+        scheduleEngagementSync(pid, 'architecture', arch);
+      },
 
       getApprovalLogs: (pid) => get().approvalLogs[pid] ?? [],
-      setApprovalLogs: (pid, items) => set(s => ({ approvalLogs: { ...s.approvalLogs, [pid]: items } })),
-      appendApprovalLog: (pid, entry) =>
+      setApprovalLogs: (pid, items) => {
+        set(s => ({ approvalLogs: { ...s.approvalLogs, [pid]: items } }));
+        scheduleEngagementSync(pid, 'approvalLogs', items);
+      },
+      appendApprovalLog: (pid, entry) => {
+        const nextList = [entry, ...(get().approvalLogs[pid] ?? [])];
         set(s => ({
           approvalLogs: {
             ...s.approvalLogs,
-            [pid]: [entry, ...(s.approvalLogs[pid] ?? [])],
+            [pid]: nextList,
           },
-        })),
-      setGovernancePolicy: (policy) => set({ governancePolicy: policy }),
+        }));
+        scheduleEngagementSync(pid, 'approvalLogs', nextList);
+      },
+      setGovernancePolicy: (policy) => {
+        set({ governancePolicy: policy });
+        schedulePreferencesSync();
+      },
 
-      setForex: (forex) => set({ forex }),
+      setForex: (forex) => {
+        set({ forex });
+        schedulePreferencesSync();
+      },
       setForexLoading: (v) => set({ isForexLoading: v }),
-      setSecondaryCurrency: (code) => set({ secondaryCurrency: code }),
+      setSecondaryCurrency: (code) => {
+        set({ secondaryCurrency: code });
+        schedulePreferencesSync();
+      },
 
       pruneProject: (projectId) => {
         void deleteProjectFileBlobs(projectId);
@@ -354,6 +421,23 @@ export const useEngagementStore = create<EngagementState>()(
     {
       name: 's3t-engagement-store',
       storage: createJSONStorage(() => safeLocalStorage),
+      partialize: (state) => ({
+        rateCards: state.rateCards,
+        resources: state.resources,
+        configs: state.configs,
+        expenses: state.expenses,
+        attachments: state.attachments,
+        milestones: state.milestones,
+        raidItems: state.raidItems,
+        snapshots: state.snapshots,
+        documents: state.documents,
+        complianceRows: state.complianceRows,
+        architectures: state.architectures,
+        approvalLogs: state.approvalLogs,
+        governancePolicy: state.governancePolicy,
+        forex: state.forex,
+        secondaryCurrency: state.secondaryCurrency,
+      }),
       onRehydrateStorage: () => () => {
         setTimeout(() => {
           void migrateLegacyInlineBlobs();
@@ -362,3 +446,68 @@ export const useEngagementStore = create<EngagementState>()(
     }
   )
 );
+
+registerCloudSyncAdapter({
+  setCloudSyncStatus: (status, syncedAt) => {
+    useEngagementStore.getState().setCloudSyncStatus(status, syncedAt);
+  },
+  getProjectSnapshot: (projectId): ProjectEngagementSnapshot => {
+    const s = useEngagementStore.getState();
+    return {
+      config: s.configs[projectId],
+      rateCard: s.rateCards[projectId],
+      resources: s.resources[projectId],
+      expenses: s.expenses[projectId],
+      attachments: s.attachments[projectId],
+      milestones: s.milestones[projectId],
+      raidItems: s.raidItems[projectId],
+      snapshots: s.snapshots[projectId],
+      documents: s.documents[projectId],
+      complianceRows: s.complianceRows[projectId],
+      architecture: s.architectures[projectId] ?? null,
+      approvalLogs: s.approvalLogs[projectId],
+    };
+  },
+  applyProjectSnapshot: (projectId, snap) => {
+    useEngagementStore.setState((s) => {
+      const nextArch = { ...s.architectures };
+      if ('architecture' in snap) {
+        if (snap.architecture) nextArch[projectId] = snap.architecture;
+        else delete nextArch[projectId];
+      }
+      return {
+        configs: snap.config ? { ...s.configs, [projectId]: snap.config } : s.configs,
+        rateCards: Array.isArray(snap.rateCard) ? { ...s.rateCards, [projectId]: snap.rateCard } : s.rateCards,
+        resources: Array.isArray(snap.resources) ? { ...s.resources, [projectId]: snap.resources } : s.resources,
+        expenses: Array.isArray(snap.expenses) ? { ...s.expenses, [projectId]: snap.expenses } : s.expenses,
+        attachments: Array.isArray(snap.attachments) ? { ...s.attachments, [projectId]: snap.attachments } : s.attachments,
+        milestones: Array.isArray(snap.milestones) ? { ...s.milestones, [projectId]: snap.milestones } : s.milestones,
+        raidItems: Array.isArray(snap.raidItems) ? { ...s.raidItems, [projectId]: snap.raidItems } : s.raidItems,
+        snapshots: Array.isArray(snap.snapshots) ? { ...s.snapshots, [projectId]: snap.snapshots } : s.snapshots,
+        documents: Array.isArray(snap.documents) ? { ...s.documents, [projectId]: snap.documents } : s.documents,
+        complianceRows: Array.isArray(snap.complianceRows)
+          ? { ...s.complianceRows, [projectId]: snap.complianceRows }
+          : s.complianceRows,
+        architectures: nextArch,
+        approvalLogs: Array.isArray(snap.approvalLogs)
+          ? { ...s.approvalLogs, [projectId]: snap.approvalLogs }
+          : s.approvalLogs,
+      };
+    });
+  },
+  getUserPreferences: () => {
+    const s = useEngagementStore.getState();
+    return {
+      governancePolicy: s.governancePolicy,
+      forex: s.forex,
+      secondaryCurrency: s.secondaryCurrency,
+    };
+  },
+  applyUserPreferences: (prefs) => {
+    useEngagementStore.setState({
+      governancePolicy: prefs.governancePolicy,
+      forex: prefs.forex,
+      secondaryCurrency: prefs.secondaryCurrency,
+    });
+  },
+});

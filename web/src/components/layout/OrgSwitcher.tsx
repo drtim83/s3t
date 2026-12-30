@@ -9,7 +9,7 @@ interface OrgOption { id: string; name: string; slug: string; }
 // For now we derive org from the user's profile
 // In a full SaaS setup this would be an org switcher with useOrgs()
 export function OrgSwitcher({ collapsed }: { collapsed: boolean }) {
-  const { user } = useAuthStore();
+  const { user, isDemoMode } = useAuthStore();
   const { info } = useToast();
   const [open, setOpen] = useState(false);
 
@@ -22,7 +22,12 @@ export function OrgSwitcher({ collapsed }: { collapsed: boolean }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const orgName = 'S3T Enterprise';
+  const orgName = isDemoMode
+    ? 'S3T Enterprise'
+    : user?.full_name?.trim()
+      ? `${user.full_name.trim()}'s Workspace`
+      : 'Personal Workspace';
+  const orgSubtitle = isDemoMode ? 'Demo Workspace' : 'Isolated Tenant';
   const orgInitial = orgName.charAt(0).toUpperCase();
 
   // In future: fetch all orgs the user belongs to and allow switching
@@ -57,7 +62,7 @@ export function OrgSwitcher({ collapsed }: { collapsed: boolean }) {
         </div>
         <div className="flex-1 min-w-0 text-left">
           <p className="text-xs font-semibold text-foreground truncate leading-tight">{orgName}</p>
-          <p className="text-[9px] text-muted-foreground">Workspace</p>
+          <p className="text-[9px] text-muted-foreground">{orgSubtitle}</p>
         </div>
         <ChevronDown className={cn('w-3 h-3 text-muted-foreground transition-transform shrink-0', open && 'rotate-180')} />
       </button>

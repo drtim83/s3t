@@ -8,12 +8,20 @@ rules_version = '2';
 // Document ID: Firebase Auth UID
 // Fields (all 8 required, exact schema):
 //   - id: string (required, immutable, must equal userId)
-//   - org_id: string (required, immutable, 1..100 chars; must be 'default-org' on create)
+//   - org_id: string (required, immutable, 1..100 chars; must equal 'org-' + userId on create)
 //   - email: string | null (required, immutable, <= 254 chars; matches token email lowercased on create)
 //   - full_name: string | null (required, <= 120 chars)
 //   - avatar_url: string | null (required, <= 500 chars, empty or http(s) URL)
 //   - job_title: string | null (required, <= 120 chars)
 //   - created_at: string (required, immutable, timestamp string 1..64 chars)
+//   - updated_at: string (required, timestamp string 1..64 chars)
+//
+// Subcollection: users/{userId}/preferences/{prefId}
+// Document ID: 'commercial'
+// Fields (all 4 required, exact schema):
+//   - governancePolicy: map (required)
+//   - forex: list (required, <= 50 items)
+//   - secondaryCurrency: string (required, 1..10 chars)
 //   - updated_at: string (required, timestamp string 1..64 chars)
 //
 // Collection: organizations/{orgId}
@@ -95,6 +103,16 @@ rules_version = '2';
 //   - reviewed_at: string | null (optional, timestamp string 1..64 chars; null/absent on create)
 //   - created_at: string (required, immutable, timestamp string 1..64 chars)
 //   - updated_at: string | null (optional, timestamp string 1..64 chars)
+//
+// Subcollection: projects/{projectId}/engagement/{moduleId}
+// Document ID: One of 'config' | 'rateCard' | 'resources' | 'expenses' | 'attachments' |
+//              'milestones' | 'raidItems' | 'snapshots' | 'documents' |
+//              'complianceRows' | 'architecture' | 'approvalLogs'
+// Fields (all 4 required, exact schema):
+//   - module: string (required, must equal moduleId)
+//   - payload: map | list | null (required)
+//   - updated_at: string (required, timestamp string 1..64 chars)
+//   - updated_by: string (required, 1..128 chars; equals auth.uid on create/update)
 //
 // Collection: shared_projects/{shareToken}
 // Document ID: High-entropy capability token (16..128 chars)
@@ -274,6 +292,15 @@ service cloud.firestore {
         && isTimestampString(data.updated_at);
     }
 
+    function isValidCommercialPreferences(data) {
+      return hasExactKeys(data, ['governancePolicy', 'forex', 'secondaryCurrency', 'updated_at'])
+        && data.governancePolicy is map
+        && data.forex is list
+        && data.forex.size() <= 50
+        && isNonEmptyString(data.secondaryCurrency, 10)
+        && isTimestampString(data.updated_at);
+    }
+
     function isValidOrganization(data, orgId) {
       return hasExactKeys(data, ['id', 'name', 'slug', 'logo_url', 'created_at', 'updated_at'])
         && data.id == orgId
@@ -369,6 +396,20 @@ service cloud.firestore {
         && isOptionalNullableTimestampString(data, 'updated_at');
     }
 
+    function isValidEngagementModule(data, moduleId) {
+      return moduleId in [
+          'config', 'rateCard', 'resources', 'expenses', 'attachments',
+          'milestones', 'raidItems', 'snapshots', 'documents',
+          'complianceRows', 'architecture', 'approvalLogs'
+        ]
+        && hasExactKeys(data, ['module', 'payload', 'updated_at', 'updated_by'])
+        && data.module == moduleId
+        && (data.payload is map || data.payload is list || data.payload == null)
+        && isTimestampString(data.updated_at)
+        && isNonEmptyString(data.updated_by, 128)
+        && data.updated_by == request.auth.uid;
+    }
+
     function isValidSharedProject(data) {
       return hasExactKeys(data, [
           'project_id', 'name', 'description', 'status', 'start_date', 'end_date', 'wbs', 'updated_at'
@@ -443,19 +484,31 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.auth.uid == userId
         && isValidUserProfile(request.resource.data, userId)
-        && request.resource.data.org_id == 'default-org'
+        && request.resource.data.org_id == ('org-' + userId)
         && emailMatchesAuthToken(request.resource.data.email);
       allow update: if isSignedIn()
         && request.auth.uid == userId
         && isValidUserProfile(request.resource.data, userId)
         && areImmutableFieldsUnchanged(['id', 'org_id', 'email', 'created_at']);
       allow delete: if false;
+
+      match /preferences/{prefId} {
+        allow read: if isSignedIn() && request.auth.uid == userId && prefId == 'commercial';
+        allow create, update: if isSignedIn()
+          && request.auth.uid == userId
+          && prefId == 'commercial'
+          && isValidCommercialPreferences(request.resource.data);
+        allow delete: if false;
+      }
     }
 
     // 2. Organizations
     match /organizations/{orgId} {
       allow read: if isSignedIn() && isOrgMember(orgId);
-      allow create: if false;
+      allow create: if isSignedIn()
+        && orgId == ('org-' + request.auth.uid)
+        && isValidOrganization(request.resource.data, orgId)
+        && getAfter(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'Admin';
       allow update: if isSignedIn()
         && isOrgAdmin(orgId)
         && isValidOrganization(request.resource.data, orgId)
@@ -465,8 +518,17 @@ service cloud.firestore {
       match /members/{memberId} {
         allow read: if isSignedIn() && isOrgMember(orgId);
         allow create: if isSignedIn()
-          && isOrgAdmin(orgId)
-          && isValidOrgMember(request.resource.data, orgId, memberId);
+          && isValidOrgMember(request.resource.data, orgId, memberId)
+          && (
+            isOrgAdmin(orgId)
+            || (
+              !exists(/databases/$(database)/documents/organizations/$(orgId))
+              && orgId == ('org-' + request.auth.uid)
+              && memberId == request.auth.uid
+              && request.resource.data.role == 'Admin'
+              && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.id == orgId
+            )
+          );
         allow update: if isSignedIn()
           && isOrgAdmin(orgId)
           && isValidOrgMember(request.resource.data, orgId, memberId)
@@ -569,9 +631,18 @@ service cloud.firestore {
                   && request.resource.data.reviewed_by == resource.data.reviewed_by));
         allow delete: if false;
       }
+
+      // 7. Project Commercial Engagement Modules
+      match /engagement/{moduleId} {
+        allow read: if isSignedIn() && isProjectMember(projectId);
+        allow create, update: if isSignedIn()
+          && canEditProjectContent(projectId)
+          && isValidEngagementModule(request.resource.data, moduleId);
+        allow delete: if isSignedIn() && isProjectAdmin(projectId);
+      }
     }
 
-    // 7. Shared Projects (zero-enumeration public client portal)
+    // 8. Shared Projects (zero-enumeration public client portal)
     match /shared_projects/{shareToken} {
       allow get: if isValidShareToken(shareToken);
       allow list: if false;
@@ -591,7 +662,7 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isProjectAdminOrPM(resource.data.project_id);
     }
 
-    // 8. WBS Elements (Work Breakdown Structure)
+    // 9. WBS Elements (Work Breakdown Structure)
     match /wbs_elements/{elementId} {
       allow get, list: if isSignedIn() && isProjectMember(resource.data.project_id);
       allow create: if isSignedIn()
@@ -606,7 +677,7 @@ service cloud.firestore {
       allow delete: if isSignedIn() && canEditProjectContent(resource.data.project_id);
     }
 
-    // 9. Discussions & Task Comments
+    // 10. Discussions & Task Comments
     match /discussions/{commentId} {
       allow get, list: if isSignedIn() && isProjectMember(resource.data.project_id);
       allow create: if isSignedIn()
@@ -629,7 +700,7 @@ service cloud.firestore {
             || isProjectAdminOrPM(resource.data.project_id));
     }
 
-    // 10. Default Deny Catch-All
+    // 11. Default Deny Catch-All
     match /{document=**} {
       allow read, write: if false;
     }

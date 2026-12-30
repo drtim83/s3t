@@ -10,7 +10,6 @@ import {
   query,
   where,
   orderBy,
-  runTransaction,
   writeBatch,
   arrayUnion,
   arrayRemove,
@@ -66,6 +65,16 @@ function assertFirestoreConfigured(): void {
   }
 }
 
+export function personalOrgId(userId: string): string {
+  return `org-${userId}`;
+}
+
+function deriveWorkspaceName(fullName?: string | null): string {
+  const trimmed = fullName?.trim();
+  const base = trimmed ? `${trimmed}'s Workspace` : 'My S3T Workspace';
+  return base.slice(0, 120);
+}
+
 // ─── User Profile Services ────────────────────────────────────────────────────
 
 export async function getProfile(userId: string): Promise<Profile | null> {
@@ -80,42 +89,91 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 export async function ensureProfile(profile: Partial<Profile> & { id: string }): Promise<Profile> {
   if (isDemoMode()) return demoEnsureProfile(profile);
   assertFirestoreConfigured();
-  const ref = doc(db, 'users', profile.id);
-  return runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    if (snap.exists()) {
-      return { id: snap.id, ...snap.data() } as Profile;
+  const userRef = doc(db, 'users', profile.id);
+  const existingSnap = await getDoc(userRef);
+  if (existingSnap.exists()) {
+    const existing = { id: existingSnap.id, ...existingSnap.data() } as Profile;
+    // Best-effort backfill of personal org doc for existing accounts lacking one
+    if (existing.org_id === personalOrgId(profile.id)) {
+      try {
+        const orgRef = doc(db, 'organizations', existing.org_id);
+        const orgSnap = await getDoc(orgRef);
+        if (!orgSnap.exists()) {
+          const now = new Date().toISOString();
+          const b = writeBatch(db);
+          b.set(orgRef, {
+            id: existing.org_id,
+            name: deriveWorkspaceName(existing.full_name),
+            slug: `org-${profile.id.slice(0, 12).toLowerCase()}`,
+            logo_url: null,
+            created_at: now,
+            updated_at: now,
+          });
+          b.set(doc(db, 'organizations', existing.org_id, 'members', profile.id), {
+            org_id: existing.org_id,
+            user_id: profile.id,
+            role: 'Admin',
+            joined_at: now,
+          });
+          await b.commit();
+        }
+      } catch {
+        // Non-fatal if org doc already exists or caller lacks permission
+      }
     }
-    const now = new Date().toISOString();
-    const data: Profile = {
-      id: profile.id,
-      org_id: profile.org_id ?? 'default-org',
-      email: profile.email?.toLowerCase() ?? null,
-      full_name: profile.full_name ?? null,
-      avatar_url: profile.avatar_url ?? null,
-      job_title: profile.job_title ?? null,
-      created_at: now,
-      updated_at: now,
-    };
-    tx.set(ref, data);
-    return data;
+    return existing;
+  }
+
+  // Atomic multi-tenant bootstrap: isolated personal org + Admin membership + user profile
+  const now = new Date().toISOString();
+  const orgId = personalOrgId(profile.id);
+  const data: Profile = {
+    id: profile.id,
+    org_id: orgId,
+    email: profile.email?.toLowerCase() ?? null,
+    full_name: profile.full_name ?? null,
+    avatar_url: profile.avatar_url ?? null,
+    job_title: profile.job_title ?? null,
+    created_at: now,
+    updated_at: now,
+  };
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'organizations', orgId), {
+    id: orgId,
+    name: deriveWorkspaceName(profile.full_name),
+    slug: `org-${profile.id.slice(0, 12).toLowerCase()}`,
+    logo_url: null,
+    created_at: now,
+    updated_at: now,
   });
+  batch.set(doc(db, 'organizations', orgId, 'members', profile.id), {
+    org_id: orgId,
+    user_id: profile.id,
+    role: 'Admin',
+    joined_at: now,
+  });
+  batch.set(userRef, data);
+  await batch.commit();
+  return data;
 }
 
 export async function upsertProfile(profile: Partial<Profile> & { id: string }): Promise<Profile> {
   if (isDemoMode()) return demoUpsertProfile(profile);
   assertFirestoreConfigured();
-  const ref = doc(db, 'users', profile.id);
   const existing = await getProfile(profile.id);
+  if (!existing) {
+    return ensureProfile(profile);
+  }
+  const ref = doc(db, 'users', profile.id);
   const now = new Date().toISOString();
   const data: Profile = {
     id: profile.id,
-    org_id: profile.org_id ?? existing?.org_id ?? 'default-org',
-    email: profile.email?.toLowerCase() ?? existing?.email ?? null,
-    full_name: profile.full_name ?? existing?.full_name ?? null,
-    avatar_url: profile.avatar_url ?? existing?.avatar_url ?? null,
-    job_title: profile.job_title ?? existing?.job_title ?? null,
-    created_at: existing?.created_at ?? now,
+    org_id: existing.org_id || personalOrgId(profile.id),
+    email: existing.email ?? profile.email?.toLowerCase() ?? null,
+    full_name: profile.full_name ?? existing.full_name ?? null,
+    avatar_url: profile.avatar_url ?? existing.avatar_url ?? null,
+    job_title: profile.job_title ?? existing.job_title ?? null,
+    created_at: existing.created_at ?? now,
     updated_at: now,
   };
   await setDoc(ref, data, { merge: true });
@@ -231,7 +289,7 @@ export async function createProjectDoc(payload: Partial<Project>, currentUserId?
     throw new Error('You must be signed in to create a project.');
   }
   const now = new Date().toISOString();
-  const orgId = payload.org_id || useAuthStore.getState().user?.org_id || 'default-org';
+  const orgId = payload.org_id || useAuthStore.getState().user?.org_id || personalOrgId(creatorId);
   const projectData: Omit<Project, 'id'> = {
     org_id: orgId,
     name: payload.name || 'Untitled Engagement',
@@ -333,7 +391,7 @@ export async function updateProjectDoc(id: string, payload: Partial<Project>): P
 export async function deleteProjectDoc(id: string): Promise<string> {
   if (isDemoMode()) return demoDeleteProjectDoc(id);
   assertFirestoreConfigured();
-  // Remove public snapshot first while caller is still a project Admin.
+  // Remove public snapshot & engagement subcollection docs first while caller is still a project Admin.
   try {
     const existing = await fetchProject(id);
     if (existing.share_token) {
@@ -341,6 +399,16 @@ export async function deleteProjectDoc(id: string): Promise<string> {
     }
   } catch {
     // Best-effort cleanup if project or snapshot is already absent.
+  }
+  try {
+    const engSnap = await getDocs(collection(db, 'projects', id, 'engagement'));
+    if (!engSnap.empty) {
+      const batch = writeBatch(db);
+      engSnap.docs.forEach(d => batch.delete(d.ref));
+      await batch.commit();
+    }
+  } catch {
+    // Best-effort cleanup of synced engagement modules.
   }
   const ref = doc(db, 'projects', id);
   await deleteDoc(ref);
@@ -747,7 +815,11 @@ export async function removeMember(projectId: string, userId: string): Promise<v
 export async function addMemberByEmail(projectId: string, email: string, role: ProjectRole): Promise<void> {
   if (isDemoMode()) return demoAddMemberByEmail(projectId, email, role);
   assertFirestoreConfigured();
-  const callerOrgId = useAuthStore.getState().user?.org_id || 'default-org';
+  const uid = resolveCurrentUid() || '';
+  const callerOrgId = useAuthStore.getState().user?.org_id || (uid ? personalOrgId(uid) : '');
+  if (!callerOrgId) {
+    throw new Error('Unable to resolve your workspace organisation.');
+  }
   const q = query(
     collection(db, 'users'),
     where('org_id', '==', callerOrgId),

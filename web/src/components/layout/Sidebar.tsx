@@ -24,6 +24,35 @@ import { OrgSwitcher } from './OrgSwitcher';
 import { S3TLogoMark } from '../ui/S3TLogo';
 import { useEntitlement } from '../../hooks/useEntitlement';
 import { BILLING_ENABLED } from '../../lib/billing';
+import { useEngagementStore } from '../../store/engagementStore';
+import { buildSupportMailto, SUPPORT_EMAIL } from '../../lib/support';
+
+function CloudSyncBadge() {
+  const status = useEngagementStore((s) => s.cloudSyncStatus);
+  const label =
+    status === 'syncing'
+      ? 'Syncing to cloud…'
+      : status === 'synced'
+        ? 'Cloud synced'
+        : status === 'error'
+          ? 'Sync offline (saved locally)'
+          : 'Cloud ready';
+  const dotColor =
+    status === 'syncing'
+      ? 'bg-brand-500 animate-pulse'
+      : status === 'synced'
+        ? 'bg-emerald-500'
+        : status === 'error'
+          ? 'bg-amber-500'
+          : 'bg-slate-400';
+
+  return (
+    <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+      <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', dotColor)} />
+      <span>{label}</span>
+    </div>
+  );
+}
 
 const coreNav = [
   { to: '/dashboard',   icon: LayoutDashboard, label: 'Dashboard' },
@@ -257,9 +286,28 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Footer attribution */}
+      {/* Footer attribution + Support + Cloud sync indicator */}
       {expanded && (
-        <div className="px-3 pb-3">
+        <div className="px-3 pb-3 space-y-2">
+          {!isDemoMode && <CloudSyncBadge />}
+          <div className="flex flex-col items-center gap-0.5 pt-1.5 border-t border-border/60">
+            <NavLink
+              to="/help#support"
+              onClick={isMobileDrawer ? onCloseMobile : undefined}
+              className="text-[10px] font-medium text-brand-600 dark:text-brand-400 hover:underline"
+            >
+              Support &amp; Bug Report
+            </NavLink>
+            <a
+              href={buildSupportMailto('question', {
+                userEmail: user?.email,
+                isDemoMode,
+              })}
+              className="text-[9px] text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {SUPPORT_EMAIL}
+            </a>
+          </div>
           <p className="text-[9px] text-muted-foreground text-center leading-relaxed">
             S3T v1.0 · Dr Ming Chan Tok<br />© 1 May 2026
           </p>

@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles, Layers, Volume2, ClipboardCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles, Layers, Volume2, ClipboardCheck, Mail, Bug, LifeBuoy, Copy, Check, CreditCard } from 'lucide-react';
 import { S3TLogoMark } from '../ui/S3TLogo';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuthStore, useUIStore, useToast } from '../../store';
+import { buildBugReportTemplate, buildSupportMailto, SUPPORT_EMAIL, SUPPORT_SLA } from '../../lib/support';
 
 interface DemoRecording {
   id: string;
@@ -99,18 +101,70 @@ const gettingStarted = [
 
 export function HelpPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user, isDemoMode } = useAuthStore();
+  const { activeProject } = useUIStore();
+  const { success, error: toastError } = useToast();
   const [activeRecordingId, setActiveRecordingId] = useState(demoRecordings[0].id);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedTemplate, setCopiedTemplate] = useState(false);
   const activeRecording = demoRecordings.find(r => r.id === activeRecordingId) ?? demoRecordings[0];
+
+  const supportCtx = {
+    route: `${location.pathname}${location.search}`,
+    projectName: activeProject?.name,
+    userEmail: user?.email,
+    isDemoMode,
+  };
+
+  useEffect(() => {
+    if (location.hash === '#support') {
+      setTimeout(() => {
+        document.getElementById('support')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [location.hash]);
+
+  async function copySupportEmail() {
+    try {
+      await navigator.clipboard.writeText(SUPPORT_EMAIL);
+      setCopiedEmail(true);
+      success('Support email copied', SUPPORT_EMAIL);
+      setTimeout(() => setCopiedEmail(false), 1800);
+    } catch {
+      toastError('Copy failed', `Email us manually at ${SUPPORT_EMAIL}`);
+    }
+  }
+
+  async function copyBugTemplate() {
+    try {
+      await navigator.clipboard.writeText(buildBugReportTemplate(supportCtx));
+      setCopiedTemplate(true);
+      success('Bug report template copied', `Paste into an email to ${SUPPORT_EMAIL}`);
+      setTimeout(() => setCopiedTemplate(false), 1800);
+    } catch {
+      toastError('Copy failed', 'Unable to access clipboard. Click Report a Bug to open your email app.');
+    }
+  }
 
   return (
     <div className="space-y-8 animate-fade-in max-w-5xl">
       {/* Header */}
-      <div className="flex items-start gap-4">
-        <S3TLogoMark size="lg" />
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">S3T — Solutioning, Sizing and Scoping Tool</h1>
-          <p className="text-muted-foreground mt-1 text-sm">User Guide · Created by Dr Ming Chan Tok · 1 May 2026</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-4">
+          <S3TLogoMark size="lg" />
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">S3T — Solutioning, Sizing and Scoping Tool</h1>
+            <p className="text-muted-foreground mt-1 text-sm">User Guide · Created by Dr Ming Chan Tok · 1 May 2026</p>
+          </div>
         </div>
+        <a
+          href="#support"
+          className="btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 shrink-0"
+        >
+          <LifeBuoy className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+          Need Help? Contact Support
+        </a>
       </div>
 
       {/* What is S3T */}
@@ -235,6 +289,130 @@ export function HelpPage() {
               />
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Support & Bug Reporting */}
+      <div id="support" className="card p-6 space-y-5 border border-emerald-500/30 bg-emerald-500/5 scroll-mt-20">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0 mt-0.5">
+              <LifeBuoy className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-foreground">Support &amp; Bug Reporting</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Questions about sizing, exports, or found a bug? Reach us directly and include a quick diagnostic snapshot for fastest help.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+            <Clock className="w-3 h-3" />
+            Target reply: 1 business day
+          </span>
+        </div>
+
+        {/* Support Email Bar */}
+        <div className="rounded-xl border border-border bg-card p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Mail className="w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Support Email</p>
+              <a
+                href={buildSupportMailto('question', supportCtx)}
+                className="text-sm font-bold text-brand-600 dark:text-brand-400 hover:underline break-all"
+              >
+                {SUPPORT_EMAIL}
+              </a>
+              <p className="text-[11px] text-muted-foreground mt-0.5">{SUPPORT_SLA}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void copySupportEmail()}
+              className="btn-secondary btn-sm text-xs"
+            >
+              {copiedEmail ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedEmail ? 'Copied' : 'Copy Email'}
+            </button>
+            <a
+              href={buildSupportMailto('question', supportCtx)}
+              className="btn-secondary btn-sm text-xs"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              Email Support
+            </a>
+            <a
+              href={buildSupportMailto('bug', supportCtx)}
+              className="btn-primary btn-sm text-xs"
+            >
+              <Bug className="w-3.5 h-3.5" />
+              Report a Bug
+            </a>
+            <button
+              type="button"
+              onClick={() => void copyBugTemplate()}
+              className="btn-secondary btn-sm text-xs"
+            >
+              {copiedTemplate ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedTemplate ? 'Template Copied' : 'Copy Bug Template'}
+            </button>
+          </div>
+        </div>
+
+        {/* 3-Column How to Get Support Guide */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="p-4 rounded-xl border border-border bg-card space-y-1.5">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
+              <h3 className="text-xs font-bold text-foreground">1. Product Questions</h3>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Need help with pricing formulas, Compliance Matrix imports, Architecture exports, or BYOK keys? Email <strong className="text-foreground">{SUPPORT_EMAIL}</strong> with the module name and what you&apos;re trying to build.
+            </p>
+          </div>
+
+          <div className="p-4 rounded-xl border border-border bg-card space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Bug className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+              <h3 className="text-xs font-bold text-foreground">2. Reporting a Bug</h3>
+            </div>
+            <ul className="text-xs text-muted-foreground leading-relaxed space-y-1 list-disc pl-4">
+              <li>Page URL / module name</li>
+              <li>Steps to reproduce the issue</li>
+              <li>Expected vs. actual result</li>
+              <li>Screenshot or error text (if any)</li>
+            </ul>
+          </div>
+
+          <div className="p-4 rounded-xl border border-border bg-card space-y-1.5">
+            <div className="flex items-center gap-2">
+              <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <h3 className="text-xs font-bold text-foreground">3. Billing &amp; Account</h3>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Include your registered account email and plan tier (<strong className="text-foreground">Basic</strong> / <strong className="text-foreground">Pro</strong>). You can manage invoices and cancellations anytime on{' '}
+              <button
+                type="button"
+                onClick={() => navigate('/billing')}
+                className="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+              >
+                Plans &amp; Billing
+              </button>.
+            </p>
+          </div>
+        </div>
+
+        {/* Quick Self-Service Checks */}
+        <div className="rounded-xl border border-border bg-background/60 p-4 space-y-1.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Quick Checks Before Emailing</p>
+          <ul className="text-xs text-muted-foreground leading-relaxed space-y-1 list-disc pl-4">
+            <li><strong className="text-foreground">Hard-refresh the page</strong> (<code className="text-[11px] px-1 py-0.5 rounded bg-secondary text-foreground">Cmd+Shift+R</code> / <code className="text-[11px] px-1 py-0.5 rounded bg-secondary text-foreground">Ctrl+Shift+R</code>) to make sure you&apos;re on the latest version.</li>
+            <li><strong className="text-foreground">In Demo Mode:</strong> click <strong className="text-foreground">Reset Demo Data</strong> in the top banner if sample numbers look modified.</li>
+            <li><strong className="text-foreground">AI Parser / Compliance issues:</strong> check your AI credits or BYOK API key on <button type="button" onClick={() => navigate('/billing')} className="text-brand-600 dark:text-brand-400 hover:underline font-medium">/billing</button>.</li>
+          </ul>
         </div>
       </div>
 
@@ -372,7 +550,7 @@ export function HelpPage() {
 
       {/* Footer */}
       <div className="text-center py-4 border-t border-border">
-        <p className="text-xs text-gray-600">S3T v1.0 · Created by Dr Ming Chan Tok · © 1 May 2026 · Built on React + Firebase + Netlify</p>
+        <p className="text-xs text-muted-foreground">S3T v1.0 · Created by Dr Ming Chan Tok · © 1 May 2026 · Built on React + Firebase + Netlify</p>
       </div>
     </div>
   );

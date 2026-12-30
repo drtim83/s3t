@@ -8,6 +8,7 @@ import { OnboardingModal } from '../onboarding/OnboardingModal';
 import { useAuthStore, useUIStore, useToast } from '../../store';
 import { useAuth } from '../../hooks/useAuth';
 import { resetDemoSandbox } from '../../lib/demoSandbox';
+import { hydrateProjectEngagement, hydrateUserPreferences } from '../../lib/engagementCloudSync';
 
 const ONBOARDING_KEY = 's3t-onboarding-seen';
 
@@ -25,6 +26,15 @@ export function AppLayout() {
     window.addEventListener('s3t-storage-error', onStorageError);
     return () => window.removeEventListener('s3t-storage-error', onStorageError);
   }, [toastError]);
+
+  // Hydrate cloud-synced commercial preferences & active project engagement data for signed-in accounts
+  useEffect(() => {
+    if (isDemoMode || !user?.id) return;
+    void hydrateUserPreferences();
+    if (activeProject?.id) {
+      void hydrateProjectEngagement(activeProject.id);
+    }
+  }, [isDemoMode, user?.id, activeProject?.id]);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [dismissed, setDismissed] = useState(false);
