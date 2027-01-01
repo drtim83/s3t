@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, CreditCard, KeyRound, Loader2, Lock, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useEntitlement } from '../../hooks/useEntitlement';
@@ -292,7 +292,7 @@ export function BillingPage() {
         </div>
       )}
 
-      <div className="card p-5 text-xs text-muted-foreground leading-relaxed space-y-1">
+      <div className="card p-5 text-xs text-muted-foreground leading-relaxed space-y-2">
         <p className="font-semibold text-foreground flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5 text-brand-400" /> How AI credits work
         </p>
@@ -300,6 +300,13 @@ export function BillingPage() {
           One credit equals about US$0.01 of model usage at list price, measured from the real tokens each request uses (including thinking tokens). Parsing an RFP
           typically costs a few credits; a very large tender can cost a few dozen. Re-running a document costs credits again, so edit rows instead of re-running whole files when you can.
         </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 border-t border-border/60">
+          <Link to="/terms" className="text-brand-600 dark:text-brand-400 hover:underline font-medium">Terms of Service</Link>
+          <span>·</span>
+          <Link to="/privacy" className="text-brand-600 dark:text-brand-400 hover:underline font-medium">Privacy Policy</Link>
+          <span>·</span>
+          <Link to="/help#support" className="text-brand-600 dark:text-brand-400 hover:underline font-medium">Billing Support</Link>
+        </div>
       </div>
     </div>
   );

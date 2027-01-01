@@ -1,6 +1,7 @@
-import { useState, useCallback } from 'react';
-import { Bell, Zap, Mail, CheckCircle2, AlertCircle, ChevronRight, Info, Trash2 } from 'lucide-react';
+import { useState, useCallback, useEffect } from 'react';
+import { Bell, Zap, Mail, CheckCircle2, AlertCircle, ChevronRight, Info, Trash2, Loader2, Send } from 'lucide-react';
 import { useAuthStore, useUIStore, useToast } from '../../store';
+import { auth, isFirebaseConfigured } from '../../lib/firebase';
 
 interface WebhookRule {
   id: string;
@@ -78,7 +79,7 @@ function loadWorkflowState(projectId: string | undefined): StoredWorkflowState {
 
 export function WorkflowPage() {
   const { activeProject } = useUIStore();
-  const { isDemoMode } = useAuthStore();
+  const { isDemoMode, user } = useAuthStore();
   const { success, error: toastError, info } = useToast();
   const storageKey = storageKeyFor(activeProject?.id);
 
@@ -86,12 +87,44 @@ export function WorkflowPage() {
     key: storageKey,
     data: loadWorkflowState(activeProject?.id),
   }));
-  const [smtpConfigured] = useState(false);
+  const [emailConfigured, setEmailConfigured] = useState(false);
+  const [emailFromLabel, setEmailFromLabel] = useState('');
+  const [testingWebhook, setTestingWebhook] = useState(false);
+  const [testingEmail, setTestingEmail] = useState(false);
 
   const current = stateRecord.key === storageKey
     ? stateRecord.data
     : loadWorkflowState(activeProject?.id);
   const { rules, webhookUrl, events } = current;
+
+  const firstRuleEmail = rules.find(
+    r => r.action === 'Send Email Notification' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.recipient.trim())
+  )?.recipient.trim();
+  const [testEmailTo, setTestEmailTo] = useState(() => firstRuleEmail || user?.email || '');
+
+  useEffect(() => {
+    if (isDemoMode || !isFirebaseConfigured || !auth?.currentUser) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        if (!token || cancelled) return;
+        const res = await fetch('/api/workflow/dispatch', {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { emailConfigured?: boolean; fromEmail?: string };
+        if (!cancelled) {
+          setEmailConfigured(Boolean(data.emailConfigured));
+          if (data.fromEmail) setEmailFromLabel(data.fromEmail);
+        }
+      } catch {
+        // Non-fatal status probe failure
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isDemoMode]);
 
   const persist = useCallback((nextRules: WebhookRule[], nextUrl: string, nextEvents: EventLogEntry[]) => {
     const nextData: StoredWorkflowState = {
@@ -157,7 +190,7 @@ export function WorkflowPage() {
     persist(rules, val, events);
   };
 
-  const handleTestEndpoint = () => {
+  const handleTestEndpoint = async () => {
     const trimmed = webhookUrl.trim();
     if (!trimmed) {
       toastError('Webhook URL required', 'Enter a valid https:// endpoint URL before testing.');
@@ -182,8 +215,95 @@ export function WorkflowPage() {
       return;
     }
 
-    info('Webhook test queued', `Configure a Cloud Function proxy to dispatch live POST requests to ${trimmed}.`);
-    pushEvent('info', `Webhook test logged (${trimmed})`);
+    setTestingWebhook(true);
+    try {
+      const token = await auth?.currentUser?.getIdToken();
+      if (!token) {
+        toastError('Sign in required', 'Sign in to dispatch live webhook requests.');
+        return;
+      }
+      const res = await fetch('/api/workflow/dispatch', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'webhook',
+          url: trimmed,
+          event: 'Test Webhook',
+          projectName: activeProject?.name ?? 'S3T Project',
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; status?: number; error?: string };
+      if (res.ok && data.ok) {
+        success('Webhook delivered', `HTTP ${data.status ?? 200} from ${trimmed}`);
+        pushEvent('success', `Webhook POST → HTTP ${data.status ?? 200} (${trimmed})`);
+      } else {
+        const msg = data.error || `HTTP ${data.status ?? res.status}`;
+        toastError('Webhook failed', msg);
+        pushEvent('muted', `Webhook failed: ${msg}`);
+      }
+    } catch {
+      toastError('Webhook error', 'Could not reach /api/workflow/dispatch.');
+      pushEvent('muted', 'Webhook dispatch error');
+    } finally {
+      setTestingWebhook(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    const to = testEmailTo.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      toastError('Valid email required', 'Enter a valid recipient email address to send a test notification.');
+      pushEvent('muted', 'Email test skipped: invalid recipient');
+      return;
+    }
+
+    if (isDemoMode) {
+      success('Simulated email sent', `Demo notification logged for ${to}`);
+      pushEvent('success', `Simulated test email → ${to}`);
+      return;
+    }
+
+    setTestingEmail(true);
+    try {
+      const token = await auth?.currentUser?.getIdToken();
+      if (!token) {
+        toastError('Sign in required', 'Sign in to send live workflow emails.');
+        return;
+      }
+      const res = await fetch('/api/workflow/dispatch', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'email',
+          to,
+          subject: `[S3T Workflow] Test notification — ${activeProject?.name ?? 'Workspace'}`,
+          text: `Hi,\n\nThis is a test workflow notification from S3T for project "${activeProject?.name ?? 'Workspace'}".\n\nActive rules: ${rules.filter(r => r.enabled).length} / ${rules.length}`,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string; code?: string };
+      if (res.ok && data.ok) {
+        success('Test email sent', `Delivered via Resend to ${to}`);
+        pushEvent('success', `Test email sent → ${to}`);
+      } else if (data.code === 'EMAIL_NOT_CONFIGURED') {
+        info('Email not configured', 'Set RESEND_API_KEY in Netlify site environment variables to enable live emails.');
+        pushEvent('muted', 'Email skipped: RESEND_API_KEY not configured');
+      } else {
+        const msg = data.error || `HTTP ${res.status}`;
+        toastError('Email failed', msg);
+        pushEvent('muted', `Email failed: ${msg}`);
+      }
+    } catch {
+      toastError('Email error', 'Could not reach /api/workflow/dispatch.');
+      pushEvent('muted', 'Email dispatch error');
+    } finally {
+      setTestingEmail(false);
+    }
   };
 
   const activeCount = rules.filter(r => r.enabled).length;
@@ -206,12 +326,12 @@ export function WorkflowPage() {
             <p className="text-lg font-black text-foreground">{activeCount} / {rules.length}</p>
           </div>
         </div>
-        <div className={`card px-4 py-3 flex items-center gap-3 ${smtpConfigured ? 'border-emerald-500/30' : 'border-amber-500/20'}`}>
-          <Mail className={`w-4 h-4 ${smtpConfigured ? 'text-emerald-400' : 'text-amber-400'}`} />
+        <div className={`card px-4 py-3 flex items-center gap-3 ${emailConfigured ? 'border-emerald-500/30' : 'border-amber-500/20'}`}>
+          <Mail className={`w-4 h-4 ${emailConfigured ? 'text-emerald-400' : 'text-amber-400'}`} />
           <div>
-            <p className="text-[10px] text-muted-foreground/80 uppercase font-bold">Email (SMTP)</p>
-            <p className={`text-sm font-bold ${smtpConfigured ? 'text-emerald-400' : 'text-amber-400'}`}>
-              {smtpConfigured ? 'Configured' : 'Not connected'}
+            <p className="text-[10px] text-muted-foreground/80 uppercase font-bold">Email (Resend)</p>
+            <p className={`text-sm font-bold ${emailConfigured ? 'text-emerald-400' : 'text-amber-400'}`}>
+              {emailConfigured ? 'Connected (Resend)' : 'Not connected'}
             </p>
           </div>
         </div>
@@ -336,29 +456,59 @@ export function WorkflowPage() {
               value={webhookUrl}
               onChange={e => handleWebhookUrlChange(e.target.value)}
             />
-            <button type="button" onClick={handleTestEndpoint} className="btn-primary btn-sm w-full justify-center">
-              Test Endpoint
+            <button type="button" onClick={() => void handleTestEndpoint()} disabled={testingWebhook} className="btn-primary btn-sm w-full justify-center">
+              {testingWebhook ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Testing...</> : 'Test Endpoint'}
             </button>
           </div>
 
           <div className="card p-5 space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-              <Mail className="w-3.5 h-3.5" /> Email Setup (Firebase Functions)
+              <Mail className="w-3.5 h-3.5" /> Email Setup (Resend / Netlify)
             </h3>
             <p className="text-xs text-muted-foreground/80 leading-relaxed">
-              To enable email notifications, configure Firebase Cloud Functions with your SendGrid API key.
+              Send real workflow emails via <code className="text-foreground">/api/workflow/dispatch</code> by setting these Netlify environment variables:
             </p>
             <div className="bg-secondary rounded-lg p-3 font-mono text-[10px] text-muted-foreground space-y-1">
-              <p className="text-brand-400"># functions/.env</p>
-              <p>SENDGRID_API_KEY=SG.xxx...</p>
-              <p>FROM_EMAIL=noreply@s3t.app</p>
+              <p className="text-brand-600 dark:text-brand-400"># Netlify Site Env Vars</p>
+              <p>RESEND_API_KEY=re_xxx...</p>
+              <p>WORKFLOW_FROM_EMAIL=S3T &lt;notifications@s3t.app&gt;</p>
             </div>
-            <div className="flex items-start gap-2 bg-amber-500/10 rounded-lg p-3 border border-amber-500/20">
-              <Info className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-              <p className="text-[10px] text-amber-300 leading-relaxed">
-                Deploy the <code className="text-amber-400">notifyOnStatusChange</code> Cloud Function from your Firebase project to activate email triggers.
-              </p>
+            <div className="space-y-2 pt-1">
+              <label htmlFor="workflow-test-email" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block">
+                Send Test Email
+              </label>
+              <input
+                id="workflow-test-email"
+                type="email"
+                className="input text-xs"
+                placeholder="recipient@company.com"
+                value={testEmailTo}
+                onChange={e => setTestEmailTo(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => void handleTestEmail()}
+                disabled={testingEmail}
+                className="btn-secondary btn-sm w-full justify-center"
+              >
+                {testingEmail ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Sending...</> : <><Send className="w-3.5 h-3.5" /> Send Test Email</>}
+              </button>
             </div>
+            {emailConfigured ? (
+              <div className="flex items-start gap-2 bg-emerald-500/10 rounded-lg p-3 border border-emerald-500/20">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <p className="text-[10px] text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                  Resend is active{emailFromLabel ? ` (${emailFromLabel})` : ''}. Test emails dispatch live.
+                </p>
+              </div>
+            ) : (
+              <div className="flex items-start gap-2 bg-amber-500/10 rounded-lg p-3 border border-amber-500/20">
+                <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-[10px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                  Add <code className="text-foreground">RESEND_API_KEY</code> in Netlify to enable live emails. Demo Mode simulates delivery locally.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="glass p-5 space-y-3">

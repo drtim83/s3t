@@ -455,13 +455,13 @@ export function AISOWParserPage() {
     const qTextId = initialQueryDoc?.text_blob_id;
     if (!qTextId) return;
     let cancelled = false;
-    void getFileBlob(qTextId).then(rec => {
+    void getFileBlob(qTextId, pid).then(rec => {
       if (!cancelled && rec?.text) {
         setSowText(rec.text);
       }
     });
     return () => { cancelled = true; };
-  }, [initialQueryDoc?.id, initialQueryDoc?.text_blob_id]);
+  }, [initialQueryDoc?.id, initialQueryDoc?.text_blob_id, pid]);
 
   // Hydrate reference RFP text for coverage checks when offloaded to IndexedDB
   useEffect(() => {
@@ -469,13 +469,13 @@ export function AISOWParserPage() {
     const textBlobId = referenceRfpDoc?.text_blob_id;
     if (!docId || !textBlobId) return;
     let cancelled = false;
-    void getFileBlob(textBlobId).then(rec => {
+    void getFileBlob(textBlobId, pid).then(rec => {
       if (!cancelled && rec?.text) {
         setRefRfpCache({ id: docId, text: rec.text });
       }
     });
     return () => { cancelled = true; };
-  }, [referenceRfpDoc?.id, referenceRfpDoc?.text_blob_id]);
+  }, [referenceRfpDoc?.id, referenceRfpDoc?.text_blob_id, pid]);
 
   // Reset parser state when active project changes so previous-project docs never leak across projects
   const prevPidRef = useRef(pid);
@@ -513,7 +513,7 @@ export function AISOWParserPage() {
     else setMode('sow');
     setStep('input');
     if (doc.text_blob_id) {
-      void getFileBlob(doc.text_blob_id).then(rec => {
+      void getFileBlob(doc.text_blob_id, pid).then(rec => {
         if (rec?.text) setSowText(rec.text);
       });
     }

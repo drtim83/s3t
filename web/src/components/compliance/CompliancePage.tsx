@@ -143,7 +143,7 @@ export function CompliancePage() {
     let cancelled = false;
     void Promise.all(
       missing.map(async d => {
-        const rec = await getFileBlob(d.text_blob_id!);
+        const rec = await getFileBlob(d.text_blob_id!, pid);
         return [d.id, rec?.text ?? d.extracted_text] as const;
       })
     ).then(entries => {
@@ -155,7 +155,7 @@ export function CompliancePage() {
       });
     });
     return () => { cancelled = true; };
-  }, [refDocs, selectedRefDocIds, loadedRefTexts]);
+  }, [refDocs, selectedRefDocIds, loadedRefTexts, pid]);
 
   const maxRefDocs = entitlement.gated && !entitlement.isPro ? 1 : 3;
 

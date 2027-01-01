@@ -184,7 +184,7 @@ export function ProcurementPage() {
   const handleDownloadAttachment = async (att: ProjectAttachment) => {
     const key = att.blob_id ?? att.id;
     if (key) {
-      const rec = await getFileBlob(key);
+      const rec = await getFileBlob(key, pid);
       if (rec?.blob) {
         triggerBlobDownload(rec.blob, att.name);
         return;
@@ -203,7 +203,7 @@ export function ProcurementPage() {
   const deleteAttachment = (id: string) => {
     const target = attachments.find(a => a.id === id);
     if (target?.blob_id || id) {
-      void deleteFileBlob(target?.blob_id ?? `att-${id}`);
+      void deleteFileBlob(target?.blob_id ?? `att-${id}`, pid);
     }
     setAttachments(pid, attachments.filter(a => a.id !== id));
   };

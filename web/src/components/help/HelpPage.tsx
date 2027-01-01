@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles, Layers, Volume2, ClipboardCheck, Mail, Bug, LifeBuoy, Copy, Check, CreditCard } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Briefcase, Users, Calculator, TrendingUp, LineChart, FileCheck, Globe, Settings2, FileText, ListTree, CalendarDays, BarChart2, Workflow, ChevronRight, PlayCircle, Video, Download, Clock, Wallet, ShieldAlert, FolderUp, Sparkles, Layers, Volume2, ClipboardCheck, Mail, Bug, LifeBuoy, Copy, Check, CreditCard, Network } from 'lucide-react';
 import { S3TLogoMark } from '../ui/S3TLogo';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore, useUIStore, useToast } from '../../store';
 import { buildBugReportTemplate, buildSupportMailto, SUPPORT_EMAIL, SUPPORT_SLA } from '../../lib/support';
 
@@ -80,6 +80,7 @@ const sections = [
       { icon: FolderUp,        route: '/documents',     label: 'RFP Documents',   desc: 'Upload client RFPs, RFP Responses, SOWs, BoQs & Addenda (PDF/DOCX/XLSX/CSV/TXT) with auto text extraction.' },
       { icon: ClipboardCheck,  route: '/compliance',    label: 'Compliance Matrix', desc: 'Zero-token BM/EN Word & Excel Jadual Pematuhan import, Mandatory (M) disqualification alerts, chunked AI drafting & RAID push.' },
       { icon: Sparkles,        route: '/ai-parser',     label: 'AI RFP & SOW Parser', desc: 'Parse RFPs, RFP Responses, or SOWs directly from the Vault into WBS, RAID, Milestones & RFP Coverage Check.' },
+      { icon: Network,         route: '/architecture',  label: 'Solution Architecture', desc: 'Design AWS/Azure/GCP/On-Prem diagrams, edit nodes/links, manage BYO icon packs, and export Mermaid, .drawio, SVG, PNG & DOCX.' },
       { icon: ListTree,        route: '/wbs',           label: 'WBS Editor',      desc: 'Build your Work Breakdown Structure tree. Set codes, phases, effort hours, and dates.' },
       { icon: CalendarDays,    route: '/gantt',         label: 'Gantt Chart',     desc: 'Auto-generated timeline from WBS start/end dates. Hover bars for task details.' },
       { icon: BarChart2,       route: '/wbs-analytics', label: 'WBS Analytics',   desc: 'Effort by phase, effort by WBS level, status pie, and budget burn health bars.' },
@@ -413,6 +414,15 @@ export function HelpPage() {
             <li><strong className="text-foreground">In Demo Mode:</strong> click <strong className="text-foreground">Reset Demo Data</strong> in the top banner if sample numbers look modified.</li>
             <li><strong className="text-foreground">AI Parser / Compliance issues:</strong> check your AI credits or BYOK API key on <button type="button" onClick={() => navigate('/billing')} className="text-brand-600 dark:text-brand-400 hover:underline font-medium">/billing</button>.</li>
           </ul>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs text-muted-foreground">
+          <span>Your RFPs, pricing models, and BYOK keys remain confidential under our legal terms.</span>
+          <div className="flex items-center gap-3">
+            <Link to="/terms" className="text-brand-600 dark:text-brand-400 hover:underline font-medium">Terms of Service</Link>
+            <span>·</span>
+            <Link to="/privacy" className="text-brand-600 dark:text-brand-400 hover:underline font-medium">Privacy Policy</Link>
+          </div>
         </div>
       </div>
 

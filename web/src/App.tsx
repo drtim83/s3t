@@ -14,6 +14,8 @@ import { ToastContainer } from './components/ui/Toast';
 const SignupPage = lazy(() => import('./pages/auth/SignupPage').then(m => ({ default: m.SignupPage })));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
 const SharedProjectView = lazy(() => import('./pages/SharedProjectView').then(m => ({ default: m.SharedProjectView })));
+const TermsPage = lazy(() => import('./pages/LegalPages').then(m => ({ default: m.TermsPage })));
+const PrivacyPage = lazy(() => import('./pages/LegalPages').then(m => ({ default: m.PrivacyPage })));
 const DashboardPage = lazy(() => import('./components/dashboard/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const PortfolioPage = lazy(() => import('./components/portfolio/PortfolioPage').then(m => ({ default: m.PortfolioPage })));
 const WBSEditorPage = lazy(() => import('./components/wbs/WBSEditorPage').then(m => ({ default: m.WBSEditorPage })));
@@ -98,8 +100,10 @@ export default function App() {
                 <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
               </Route>
 
-              {/* Shared routes */}
+              {/* Shared & public legal routes */}
               <Route path="/share/:token" element={<SharedProjectView />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
 
               {/* Protected S3T app routes */}
               <Route element={<ProtectedRoute />}>

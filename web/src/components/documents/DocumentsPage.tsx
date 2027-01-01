@@ -226,8 +226,8 @@ export function DocumentsPage() {
     const target = documents.find(d => d.id === id);
     if (!target) return;
     if (!window.confirm(`Delete "${target.name}" from the Document Vault?`)) return;
-    if (target.blob_id) void deleteFileBlob(target.blob_id);
-    if (target.text_blob_id) void deleteFileBlob(target.text_blob_id);
+    if (target.blob_id) void deleteFileBlob(target.blob_id, pid);
+    if (target.text_blob_id) void deleteFileBlob(target.text_blob_id, pid);
     setDocuments(pid, documents.filter(d => d.id !== id));
     success('Document removed');
   }
@@ -237,7 +237,7 @@ export function DocumentsPage() {
     setPreviewFullText(doc.extracted_text);
     if (doc.text_blob_id) {
       setPreviewLoading(true);
-      const rec = await getFileBlob(doc.text_blob_id);
+      const rec = await getFileBlob(doc.text_blob_id, pid);
       if (rec?.text) {
         setPreviewFullText(rec.text);
       }
@@ -247,7 +247,7 @@ export function DocumentsPage() {
 
   async function downloadDoc(doc: ProjectDocument) {
     if (doc.blob_id) {
-      const rec = await getFileBlob(doc.blob_id);
+      const rec = await getFileBlob(doc.blob_id, pid);
       if (rec?.blob) {
         triggerBlobDownload(rec.blob, doc.name);
         return;
@@ -262,7 +262,7 @@ export function DocumentsPage() {
     }
     let textContent = doc.extracted_text;
     if (doc.text_blob_id) {
-      const rec = await getFileBlob(doc.text_blob_id);
+      const rec = await getFileBlob(doc.text_blob_id, pid);
       if (rec?.text) textContent = rec.text;
     }
     const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });

@@ -80,7 +80,14 @@ export function LoginPage() {
             ))}
           </div>
         </div>
-        <div className="relative z-10 text-gray-600 text-sm">© 2026 S3T · Dr Ming Chan Tok</div>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 text-muted-foreground text-sm">
+          <span>© 2026 S3T · Dr Ming Chan Tok</span>
+          <div className="flex items-center gap-3 text-xs">
+            <Link to="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+            <span>·</span>
+            <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
+          </div>
+        </div>
       </div>
 
       {/* Right panel */}
@@ -223,6 +230,12 @@ export function LoginPage() {
             <Link to="/auth/signup" className="text-primary hover:text-primary/80 font-medium transition-colors">
               Create one
             </Link>
+          </p>
+
+          <p className="text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+            <Link to="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link>
+            <span>·</span>
+            <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
           </p>
         </div>
       </div>

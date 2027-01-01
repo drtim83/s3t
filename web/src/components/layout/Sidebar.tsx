@@ -307,6 +307,15 @@ export function Sidebar({
             >
               {SUPPORT_EMAIL}
             </a>
+            <div className="flex items-center gap-2 text-[9px] text-muted-foreground mt-0.5">
+              <NavLink to="/terms" onClick={isMobileDrawer ? onCloseMobile : undefined} className="hover:text-foreground transition-colors">
+                Terms
+              </NavLink>
+              <span>·</span>
+              <NavLink to="/privacy" onClick={isMobileDrawer ? onCloseMobile : undefined} className="hover:text-foreground transition-colors">
+                Privacy
+              </NavLink>
+            </div>
           </div>
           <p className="text-[9px] text-muted-foreground text-center leading-relaxed">
             S3T v1.0 · Dr Ming Chan Tok<br />© 1 May 2026

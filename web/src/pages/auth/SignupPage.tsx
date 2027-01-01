@@ -116,6 +116,13 @@ export function SignupPage() {
           <button type="submit" disabled={loading} className="btn-primary w-full justify-center btn-lg mt-2">
             {loading ? <Spinner size="sm" /> : <>Create account <ArrowRight className="w-4 h-4" /></>}
           </button>
+
+          <p className="text-center text-[11px] text-muted-foreground leading-relaxed pt-1">
+            By creating an account, you agree to our{' '}
+            <Link to="/terms" className="text-primary hover:underline">Terms of Service</Link>{' '}
+            and{' '}
+            <Link to="/privacy" className="text-primary hover:underline">Privacy Policy</Link>.
+          </p>
         </form>
 
         <p className="text-center text-muted-foreground/80 text-sm">
